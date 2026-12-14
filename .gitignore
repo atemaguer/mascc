@@ -7,3 +7,6 @@ contributing/
 
 # Rust build output
 /target/
+
+# Release archives (scripts/release.sh)
+/dist/

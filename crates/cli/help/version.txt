@@ -1,0 +1,12 @@
+usage: mascc version [--json]
+
+This build of mascc: its version, the commit it was built from, when, for
+which target, the store schema and sync log format it speaks, the oldest git it
+runs with and the git it finds on PATH, and its features: the capabilities a
+host may check for before it relies on them (docs/install.md "Features").
+Needs no repository and no git. `mascc --version` prints the first line only.
+
+options:
+  --json      {version, commit, built, target, store_schema, log_format,
+              min_git, git: {found, version, ok}, features} as JSON
+  -h, --help  show this help

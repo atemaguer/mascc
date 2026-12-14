@@ -127,3 +127,8 @@ systems. This page lists what changes from one release to the next.
   TLS).
 - **Tokens and grants**: short-lived signed tokens minted by project keys, and grants that say who may do what on a
   board.
+- **Release binaries and `mascc version`.** Each release ships `mascc` for macOS (arm64, x86_64) and fully static
+  Linux (musl, x86_64 and aarch64), with `SHA256SUMS` and a `manifest.json` a host pins against. `mascc version
+  --json` names the version, the commit, the target, the store schema, the sync log format, the oldest git mascc runs
+  with and the git it finds, and the features a host may depend on, each a stable name
+  ([install.md](install.md)).

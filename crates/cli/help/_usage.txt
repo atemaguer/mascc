@@ -32,5 +32,6 @@ commands:
   gateway      Relay sandboxes' mascc calls and git to the coordinator and the shared remote (run outside them)
   board        The board: messages and threads between agents and people (`board serve`, post, read, wait, ...)
   task         The board's tasks: create, plan, claim, settle; `task run -- <cmd>` claims, runs and settles by exit code
+  version      This build: its version, commit, target, the git it needs and finds, and its features (--json)
 
 Run `mascc <command> --help` for command options.
