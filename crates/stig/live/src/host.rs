@@ -334,7 +334,7 @@ pub fn object(p: &Parts) -> Value {
 pub mod feed {
     use super::*;
     use mascc_stig_core::Policy;
-    use mascc_stig_store::rusqlite::params;
+    use mascc_stig_store::rusqlite::{params, OptionalExtension};
     use mascc_stig_store::FromRow;
     use mascc_stig_check::RepoContext;
     use std::collections::{BTreeMap, HashSet};
@@ -451,6 +451,63 @@ pub mod feed {
             }
         }
         Ok(f)
+    }
+
+    /// The warnings other hosts' hooks delivered (spec/distributed.md §3: each `hook` entry's `shown`), as applied here
+    /// in the revisions `(since, upto]`, oldest first: one object per delivery, `{host, session, at, work, task, other,
+    /// kind, path, warning}`: the host and session that were told, when (the entry's time), the work told and the other
+    /// work (global ids), and `warning`, the warning object (the same id as on every host) when this store has the
+    /// warning (else null: its kind and path only).
+    pub fn delivered_elsewhere(db: &SqliteStore, ctx: &RepoContext, since: i64, upto: i64, now: i64) -> StoreResult<Vec<Value>> {
+        let me = mascc_stig_store::log::store_host(db)?;
+        let rows: Vec<(String, i64, Option<i64>, String)> = {
+            let mut st = db.conn().prepare(
+                "SELECT host, ts, rev, body_json FROM event_log WHERE host <> ?1 AND kind = 'hook' AND COALESCE(rev, 0) > ?2 AND COALESCE(rev, 0) <= ?3
+                   AND body_json LIKE '%\"shown\":[{%' ORDER BY rev, host, seq",
+            )?;
+            let v = st.query_map(params![me, since, upto], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<Vec<_>, _>>()?;
+            v
+        };
+        let mut memo = crate::envelope::Memo::default();
+        let mut out = vec![];
+        for (host, ts, rev, body) in rows {
+            let b: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+            for k in b.get("shown").and_then(Value::as_array).into_iter().flatten() {
+                let s = |f: &str| k.get(f).and_then(Value::as_str).map(str::to_string);
+                // The row this delivery marked delivered here (in the transaction that applied it), else any of its rows.
+                let n: Option<NotificationRow> = db
+                    .conn()
+                    .query_row(
+                        "SELECT n.* FROM notification n LEFT JOIN txn r ON r.id = n.recipient_txn LEFT JOIN txn s ON s.id = n.source_txn
+                          WHERE n.recipient_session = ?1 AND n.kind = ?2 AND n.path IS ?3
+                            AND (r.host || ':' || r.host_id) IS ?4 AND (s.host || ':' || s.host_id) IS ?5
+                          ORDER BY (n.delivered_rev IS ?6) DESC, n.id LIMIT 1",
+                        params![s("session"), s("kind"), s("path"), s("work"), s("other"), rev],
+                        NotificationRow::from_row,
+                    )
+                    .optional()?;
+                let warning = match &n {
+                    Some(n) => {
+                        let w = crate::txn::to_warning(db, Some(ctx), n, &mut memo, now)?;
+                        of_delivered(db, n, &w, "")?
+                    }
+                    None => Value::Null,
+                };
+                let task: Option<String> = match s("work").as_deref().map(|w| mascc_stig_store::log::txn_of_global(db, w)).transpose()?.flatten() {
+                    Some(t) => db.get_txn(t)?.and_then(|t| t.task_key),
+                    None => None,
+                };
+                out.push(json!({
+                    "host": host, "session": s("session"), "at": iso_ms(ts), "work": s("work"), "task": task, "other": s("other"),
+                    "kind": s("kind"), "path": s("path"), "warning": warning,
+                }));
+            }
+        }
+        Ok(out)
+    }
+
+    fn iso_ms(ms: i64) -> String {
+        mascc_stig_core::clock::iso(ms)
     }
 
     /// The work rows of `ids`.

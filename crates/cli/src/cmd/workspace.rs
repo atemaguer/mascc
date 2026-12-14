@@ -236,6 +236,10 @@ fn attach(p: &crate::args::Parsed) -> crate::Result<i32> {
         Err(why) => return usage(&why),
     };
     let Some(ctx) = mascc_stig_hooks::context::resolve_context(Path::new(repo)) else { return usage(&format!("{repo} is not inside a git repository")) };
+    // Under MASCC_STORE the store is made at its first use (spec/distributed.md §5).
+    if let Err(why) = mascc_stig_hooks::context::make_store_at_first_use(&ctx, "mascc workspace attach") {
+        return usage(&why);
+    }
     if !ctx.is_enabled() {
         return usage(&format!("mascc is not set up in {repo} (run `mascc setup` there): {}", mascc_stig_core::home::not_set_up_cause(&ctx.repo.common_dir)));
     }

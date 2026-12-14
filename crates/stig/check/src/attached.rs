@@ -367,6 +367,55 @@ pub struct Recorded {
     /// Open works warned about what the landing changed.
     pub notified: i64,
     pub detached: bool,
+    /// The commit is not in the repository (nor the store's object database) yet: the landing is recorded, and what it
+    /// means for the other works is worked out once its objects arrive ([`resolve_pending_landings`]).
+    pub pending: bool,
+}
+
+/// The meta key prefix of a landing recorded before its commit's objects were here: `landing_pending:<txn id>` =
+/// `{"commit", "target"}`.
+pub const LANDING_PENDING: &str = "landing_pending:";
+
+/// Is `s` a full object id (40 or 64 hex digits)?
+fn full_oid(s: &str) -> bool {
+    (s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The landings recorded with `land --record` of a commit the repository lacked, whose commit is here now (fetched into
+/// the repository, or into the store's object database by a sync): what they mean is worked out now, as `land --record`
+/// does it for a commit it has (the commit's first parent recorded as the target's tip then; the other open works told
+/// what the landing changed, when `landing.warn`). The landings it resolved, by work.
+pub fn resolve_pending_landings(db: &Db, ctx: &RepoContext) -> Result<Vec<i64>> {
+    let rows: Vec<(String, String)> = {
+        let mut st = db.conn().prepare("SELECT key, value FROM meta WHERE key LIKE 'landing_pending:%' ORDER BY key")?;
+        let v = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        v
+    };
+    let cwd = ctx.cwd();
+    let mut done = vec![];
+    for (key, value) in rows {
+        let Some(id) = key.strip_prefix(LANDING_PENDING).and_then(|i| i.parse::<i64>().ok()) else { continue };
+        let v: serde_json::Value = serde_json::from_str(&value).unwrap_or_default();
+        let (Some(commit), target) = (v["commit"].as_str(), v["target"].as_str()) else { continue };
+        if rev_parse(&cwd, &format!("{commit}^{{commit}}")).is_none() {
+            continue;
+        }
+        let parent = rev_parse(&cwd, &format!("{commit}^1"));
+        in_tx(db, |db| {
+            db.conn().execute("UPDATE commit_rec SET target_tip = ? WHERE txn_id = ? AND candidate = ? AND target_tip IS NULL", mascc_stig_store::rusqlite::params![parent, id, commit])?;
+            db.set_meta(&key, None)?;
+            Ok(())
+        })?;
+        if let (Some(t), Some(tn)) = (db.get_txn(id)?, target) {
+            let policy = crate::check::landing_policy(ctx, &cwd, tn)?;
+            if policy.landing.warn {
+                crate::land::notify_others(db, ctx, &t, tn, &policy);
+            }
+            crate::state::queue(ctx, crate::state::Job::Landed(t.id, true));
+        }
+        done.push(id);
+    }
+    Ok(done)
 }
 
 /// `mascc land --record <commit> --task <key>`: the host landed the task's work in `commit` (its own merge commit, or the
@@ -375,7 +424,14 @@ pub struct Recorded {
 /// and the attachment closed.
 pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, target: Option<&str>, now: i64) -> Result<Recorded> {
     let cwd = ctx.cwd();
-    let commit = rev_parse(&cwd, &format!("{commit}^{{commit}}")).ok_or_else(|| Error::Msg(format!("{commit} is not a commit of the repository")))?;
+    // A commit the repository lacks (the host landed it on the remote, and its objects have not reached this host): with
+    // `--target`, recorded by its full id; what it means for the other works waits for its objects.
+    let (commit, pending) = match rev_parse(&cwd, &format!("{commit}^{{commit}}")) {
+        Some(c) => (c, false),
+        None if target.is_some() && full_oid(commit) => (commit.to_ascii_lowercase(), true),
+        None if full_oid(commit) => return Err(Error::Msg(format!("{commit} is not a commit of the repository: give --target <branch> to record a landing whose objects have not arrived yet"))),
+        None => return Err(Error::Msg(format!("{commit} is not a commit of the repository (a landing whose objects have not arrived yet is recorded by its full id, with --target)"))),
+    };
     let txn = open_work_of_task(db, task)?;
     // Another host's work under `sync.content: metadata`: its code never left its host, which lands it and logs it
     // (spec/distributed.md §7).
@@ -392,7 +448,7 @@ pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, targ
     let target = target_of(db, ctx, &ws_id, target)?;
     let mut notified = 0;
     if let Some(t) = &txn {
-        let parent = rev_parse(&cwd, &format!("{commit}^1"));
+        let parent = if pending { None } else { rev_parse(&cwd, &format!("{commit}^1")) };
         let base = t.base_commit.clone();
         let tname = target.clone().unwrap_or_default();
         in_tx(db, |db| {
@@ -416,9 +472,12 @@ pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, targ
             )?;
             release_reservations(db, &t.task_key.clone().unwrap_or_else(|| t.id.to_string()), now, "landed")?;
             db.set_txn_status(t.id, "committed", now, Some(&json!({ "landed": commit, "target": target, "via": "record" })))?;
+            if pending {
+                db.set_meta(&format!("{LANDING_PENDING}{}", t.id), Some(&json!({ "commit": commit, "target": target }).to_string()))?;
+            }
             Ok(())
         })?;
-        if let Some(tn) = &target {
+        if let Some(tn) = target.as_ref().filter(|_| !pending) {
             let policy = crate::check::landing_policy(ctx, &cwd, tn)?;
             if policy.landing.warn {
                 notified = crate::land::notify_others(db, ctx, t, tn, &policy).0;
@@ -429,7 +488,7 @@ pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, targ
     // The task's attachment closes (the work's workspace, if of another kind, stays: only its work landed).
     let att = attachment_of_task(ctx, task).map(|a| a.id).unwrap_or_else(|| kind::id_for(this_machine(), task));
     let detached = detach(db, ctx, &att, now)?;
-    Ok(Recorded { txn: txn.map(|t| t.id), commit, target, notified, detached })
+    Ok(Recorded { txn: txn.map(|t| t.id), commit, target, notified, detached, pending })
 }
 
 /// What [`abandon_idle`] did for one attachment.

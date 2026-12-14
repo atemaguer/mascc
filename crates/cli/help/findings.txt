@@ -1,5 +1,5 @@
 usage: mascc findings --task <key> [--since <cursor>] [--repo <dir>] [--json]
-       mascc findings --all [--attached] [--since <cursor>] [--repo <dir>] [--json]
+       mascc findings --all [--attached] [--hosts] [--since <cursor>] [--repo <dir>] [--json]
 
 The warnings queued for a work and not delivered yet, as a host reads them
 between its agent's turns: the same objects as the hook's answer under
@@ -15,6 +15,8 @@ options:
   --all              every open work of the repository, by task key; works
                      with nothing to say are left out
   --attached         with --all: only works in attached workspaces
+  --hosts            with --all: also the warnings other hosts delivered to
+                     their sessions (from their logs, as synced here)
   --since <cursor>   only what changed after this cursor (from an earlier
                      read; opaque)
   --repo <dir>       the repository (else MASCC_REPO, else the current
