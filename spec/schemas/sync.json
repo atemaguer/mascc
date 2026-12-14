@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "mascc sync --json",
-  "description": "What `mascc sync --once --json`, `sync --ack --json`, `sync rehost --json`, `sync export --out <file> --json` and `sync apply --json` print (spec/cli.md `sync`, spec/distributed.md).",
+  "description": "What `mascc sync --once --json`, `sync --ack --json`, `sync rehost --json`, `sync adopt --json`, `sync remote-id --json`, `sync export --out <file> --json` and `sync apply --json` print (spec/cli.md `sync`, spec/distributed.md).",
   "oneOf": [
     {
       "type": "object",
@@ -46,7 +46,8 @@
         },
         "push": { "enum": ["pushed", "written", "none"] },
         "content": { "enum": ["full", "metadata"], "description": "The content policy every entry got at least: --content or MASCC_SYNC_CONTENT, tightened by the repository's sync.content (a work recorded metadata is metadata whatever this says)." },
-        "states": { "type": "integer", "minimum": 0, "description": "The state entries logged for works under metadata (their files' blob ids, hunks and symbol lists), sent instead of work-in-progress commits." }
+        "states": { "type": "integer", "minimum": 0, "description": "The state entries logged for works under metadata (their files' blob ids, hunks and symbol lists), sent instead of work-in-progress commits." },
+        "resolvedLandings": { "type": "integer", "minimum": 0, "description": "Landings recorded with `land --record` before their commit was here, worked out in this exchange (their commit arrived)." }
       }
     },
     {
@@ -64,6 +65,28 @@
       "description": "mascc sync rehost --json.",
       "required": ["from", "to"],
       "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+    },
+    {
+      "type": "object",
+      "description": "mascc sync adopt --force --json: this store continues its host's log on the remote (spec/distributed.md §5).",
+      "required": ["host", "fromStore", "continuesAfter", "renumbered", "worksAfter", "ended", "already"],
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string" },
+        "fromStore": { "type": "string", "description": "The store that wrote the remote's log (its commits' Mascc-Store)." },
+        "continuesAfter": { "type": "integer", "minimum": 0, "description": "The remote's last entry: this store's entries follow it." },
+        "renumbered": { "type": "integer", "minimum": 0, "description": "This store's own entries, renumbered to follow it." },
+        "worksAfter": { "type": "integer", "minimum": 0, "description": "The highest work id of the host on the remote: this store's works are numbered after it." },
+        "ended": { "type": "array", "items": { "type": "string" }, "description": "The old store's works the remote's log left open, ended (abort, reason adopted), by global id." },
+        "already": { "type": "boolean", "description": "The log was this store's already: nothing done." }
+      }
+    },
+    {
+      "type": "object",
+      "description": "mascc sync remote-id <url> --json.",
+      "required": ["url", "remoteId"],
+      "additionalProperties": false,
+      "properties": { "url": { "type": "string" }, "remoteId": { "type": "string" } }
     },
     {
       "type": "object",

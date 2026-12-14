@@ -29,6 +29,7 @@ backend. All analysis, warnings and delivery stay the local code they are.
 | The content policy: `sync.content: full\|metadata`, host-enforced (`MASCC_SYNC_CONTENT`, `--content`), per work; `state` entries with symbol lists | **built** (metadata-policy) |
 | Attach with no directory, host-supplied state, read versions (§11 item 6) | **built** |
 | One task key is one work across hosts: another host's attach continues the work, `workspace release --task` (review R9) | **built** (task-handoff) |
+| What a host system needs beyond (SuperTag's M3–M9): `land --record` of a commit not here yet, `--refs-in` as a git directory and bundles without the remote's history (`--have`), the store made at its first use under `MASCC_STORE`, hooks that never sync on their own, `sync adopt`, `sync remote-id`, `findings --all --hosts` | **built** (host-followups) |
 | Compaction, liveness, cleanup of dead hosts | *(planned: compaction-liveness)* |
 | The database transport | *(later)* |
 
@@ -301,6 +302,9 @@ There is no `alive` ref (review R14): the log's commits are the heartbeat.
 +refs/mascc/wip/*:refs/mascc/wip/*
 ```
 
+and, optionally, the remote's branches (`+refs/heads/*:refs/heads/*`), which `--refs-out` bundles then never carry
+(§5 "Transports"). A git directory given as `--refs-in` has them already.
+
 ## 5. The sync
 
 ### The store's object database (built)
@@ -338,6 +342,9 @@ is `--remote-id <id>`, else `MASCC_REMOTE_ID`, else derived from the remote's UR
 without user, scheme, port 22 or 443, a trailing `/` or `.git`; a local path's real path). mascc never makes one up: a
 repository with no remote (a bare repository filled from a bundle) and no explicit id is an error.
 
+**`mascc sync remote-id <url>`** (built, M8) prints the identity mascc derives from a URL or a path, so a host can set
+`MASCC_REMOTE_ID` to exactly what mascc would derive (or check that two forms of one remote agree).
+
 **When** (built). The daemon (`mascc sync` without `--once`) runs an exchange every `sync.interval` (default 2 s), and
 backs off to `sync.idle_interval` (default 10 s) after an exchange that applied and pushed nothing new; it is optional,
 for people without a host. When the policy's `sync.transport` is `git` or `command`, the end of a turn or session
@@ -346,6 +353,11 @@ apply; when the remote refuses it because the store's database was behind, one f
 interval; another sync holding the lock past 2 s pushes it instead. Errors there are logged, never raised. A host
 using `sync --once` sets its own cadence: **hosts that mint a credential per operation should sync at turn end plus a
 slow timer (30–60 s)** (review R15); 2 s is the default for the git transport with standing credentials.
+
+**Hooks never sync on their own** (built, M6). With no sync transport configured (`sync.transport: off`, the default:
+a host's program runs `mascc sync --once`, or nothing does), a hook never pushes, fetches or waits for the sync: not at
+a turn's or a session's end, not while another sync holds the store's lock. Only `sync.transport: git` or `command`
+makes the end of a turn (and a `prepare`, a `land`) push at once, waiting up to 2 s for the lock.
 
 ### Transports (built)
 
@@ -358,9 +370,18 @@ slow timer (30–60 s)** (review R15); 2 s is the default for the git transport 
   example `git --git-dir "$2" "$1" <url with a minted token> <refspecs>`); mascc runs no credential helper. Exit 0 is
   success; its stderr is the error.
 - **The host's own refs** (`--refs-in`, `--refs-out`): no network (review R7).
-  - `--refs-in <bundle|dir>`: the remote's refs as the host fetched them (the refspecs above): a git bundle (its refs
-    are the remote's), or a directory with one (`*.bundle`, optional) and `refs.json`, `[{"ref", "value"}…]`. The
+  - `--refs-in <bundle|dir|git dir>`: the remote's refs as the host fetched them (the refspecs above): a git bundle (its
+    refs are the remote's); a directory with one (`*.bundle`, optional) and `refs.json`, `[{"ref", "value"}…]`; or a
+    **git directory** (built, M4), bare or a checkout's, whose `refs/mascc/*` mirror the remote's (for example the
+    host's own bare repository, into which it fetched the refspecs above): mascc fetches from it locally. The
     database's `refs/mascc/hosts/` and `refs/mascc/wip/` become exactly those.
+  - **What an export never carries** (built, M4): the remote's branches. The `refs/heads/*` among the refs-in (a git
+    directory's own branches, or those a bundle or `refs.json` lists, when the store has their commits) are kept as the
+    remote's branch tips (`refs/mascc-have/heads/*` in the store's database; a refs-in with none keeps the last ones),
+    and the host may name more with `--have <commit>[,…]` (with `--refs-out`). `push.bundle`'s prerequisites exclude
+    them and everything reachable from them, as well as the refs' `old` values: a work in progress on a new base never
+    carries the base's history, only the work's own objects (the remote has the rest, so it takes the bundle). A
+    `--have` the store lacks is ignored (nothing the bundle would carry reaches it).
   - `--refs-out <dir>`: what to push: `push.bundle` (the objects the remote lacks, under the refs' own names; absent
     when there are only deletes) and `refs.json`, `[{"ref", "old", "new"}…]` (`old`: the remote's value as last seen,
     for the host's lease or fast-forward check, null when absent; `new` null: delete). Each file is written whole and
@@ -386,6 +407,64 @@ share one store and sync as one host:
   directory and the repository's objects as an alternate, so what mascc makes (an attached work's published state and
   its kept pack, a landing check's merges) goes into the store.
 - A repository of another remote is refused, at setup and at sync (`store.json`).
+- **The store is made at its first use** (built, M5): `MASCC_STORE` needs no `mascc setup`. The first command that
+  records (`workspace attach`, a hook, `sync --once`, the daemon, `sync adopt`) makes it, exactly as setup makes it:
+  its directory and any missing parents, its object database, its database with its host (`$MASCC_MACHINE`, else
+  `local`), and `store.json` with its remote identity (`MASCC_REMOTE_ID`, else the URL of the repository's
+  `sync.remote`; with neither, nothing is made, and an attach says so, exit 2; a hook logs it). Whatever the command's
+  directory (the bare repository, `/`). Two processes making one store at once make one store (`<store>/store.lock`).
+  Nothing is written into the repository or into `$HOME`. `mascc setup` stays valid (and idempotent) but is never
+  required.
+- **`MASCC_MACHINE` must be set on every call that may make the store, hooks included**: the store's host is the
+  `$MASCC_MACHINE` of the process that made it. A store made by a process without it is host `local`'s; a sync with
+  `MASCC_MACHINE` set then fails and says what happened (`MASCC_MACHINE=<m> but this store was made as host local (it
+  was made at its first use by `<command>` at <time>, without MASCC_MACHINE): set MASCC_MACHINE on every call that may
+  make the store, hooks included. To make this store host <m>'s: `mascc sync rehost --to <m>``).
+
+### A landing whose commit is not here (built)
+
+A host that lands by itself (`sync.landing: host`, §11 item 7) may land a work on the remote, from a checkout of its
+own, so that the commit never reaches the repository its store reads (M3). `mascc land --record <commit> --task <key>
+--target <branch>` records it all the same, by the commit's full id:
+
+- the work is closed at once, as landed in that commit: its `commit_rec` row (with no `target_tip` yet), its `commit`
+  event (logged, so other hosts learn it from the log as for any landing), its task's reservation released, its
+  attachment closed;
+- what the landing means for the other works (its first parent as the target's tip then, and the warnings that it
+  landed over their lines, as `land --record` gives them for a commit it has) waits for the commit's objects: it is
+  worked out by the first `mascc sync` exchange (or `land --record`) after they arrive, in the repository (a fetch of
+  the target) or in the store's object database (a `--refs-in` that carries the branch), once (`resolvedLandings` in
+  the sync's report; the pending landings are `meta` rows `landing_pending:<txn id>`);
+- without `--target`, a commit the repository lacks is still refused (exit 2): mascc would not know which branch it
+  landed on.
+
+### Adopting a host's log (built)
+
+A host that lost its store (an ephemeral disk) and made a new one under the same host id finds its log on the remote
+written by another store: its sync is refused (`the remote's log of host <h> was written by another store …`), and the
+message names `mascc sync adopt --force` (M7). Adopting continues that log; it fetches the remote's refs by the
+transport (or reads `--refs-in`) and then, in one store transaction:
+
+- this store's own log entries are renumbered to follow the remote's last entry, and their clocks (and the store's)
+  moved past the remote's, so the next `sync --once` is a fast-forward of the log;
+- its works are numbered after the highest work id of the host on the remote (`meta.host_id_floor`: a work's global id
+  is `<host>:<id + floor>`, new works too), so no global id names two works;
+- the old store's works that its log leaves open (and this host continuing them) are ended: an `abort` entry each,
+  reason `adopted`, so other hosts stop counting them as open (their readers are warned as for any abort); their
+  work-in-progress refs are deleted by the next push (they are this host's, and no longer open);
+- the old store's id is recorded (`meta.adopted_stores`): its commits on the log count as this store's.
+
+**What is lost**: the events the old store recorded and never pushed (they are in no log another host can read), and
+the old store's open works (ended, not continued: a task attached again here begins a new work). `--force` is required
+for that reason. Adopting a log that is this store's already does nothing.
+
+### Warnings delivered on other hosts (built)
+
+Every `hook` entry carries what its event delivered (`shown`, §3), and a store that applies it marks those warnings
+delivered here too. `mascc findings --all --hosts` (M9, [cli.md](cli.md#mascc-findings)) also lists them:
+`deliveredElsewhere`, one object per delivery on another host (the host, its session, when, the two works, and the
+warning object with the id it has on every host, when this store has the warning). Without `--hosts` the feed stays
+this store's queue.
 
 *Tests:* conformance `distributed_sync.rs`:
 `two_hosts_sync_through_one_remote_and_each_agent_is_warned_mid_turn_with_the_same_id` (two hosts as two state
@@ -394,7 +473,15 @@ applies; a same-line clash is told to each agent at its next step, mid-turn, wit
 `several_bare_repositories_share_one_store_sync_as_one_host_and_are_never_written` (with the identity and
 `MASCC_MACHINE` errors, and `rehost`), `the_command_transport_runs_the_host_s_program_and_a_turn_end_pushes_at_once`,
 `refs_out_and_refs_in_leave_the_network_to_the_host`, `a_second_sync_of_one_store_is_busy`,
-`the_daemon_exchanges_every_interval`.
+`the_daemon_exchanges_every_interval`; conformance `distributed_host.rs` (what a host system needs, M3–M9):
+`land_record_of_a_commit_the_store_lacks_closes_the_work_and_its_effects_follow_the_objects` (M3),
+`refs_in_may_be_a_git_directory_and_push_bundle_never_carries_the_remote_s_history` (M4: a 400 KB base stays out of
+a bundle under 32 KB, which the remote takes; a non-bare mirror as `--refs-in`; `--have`),
+`mascc_store_is_made_at_first_use_and_nothing_is_written_into_the_repository_or_home` (M5: attach with cwd the bare
+repository and `/`, sync and a hook as first calls, two racing attaches, no remote, a store made as `local`),
+`hooks_never_push_fetch_or_wait_when_no_sync_transport_is_configured` (M6),
+`sync_adopt_lets_a_new_store_continue_its_host_s_log` (M7), `sync_remote_id_prints_the_normalised_remote_identity`
+(M8), `findings_all_hosts_lists_the_warnings_delivered_on_other_hosts` (M9).
 
 **Not yet** (spec/gaps.md): wip commits of works in `git-worktree` and `clone` workspaces (their content does not
 travel; attached works' does); `sync.namespace`; the repository's local credential configuration for the `git`
@@ -566,7 +653,7 @@ SQLite SQL), so it is not the first step.
    exchange carries all of a host's works. The interval belongs to the host.
 2. **Nothing to supervise.** Whoever calls `mascc sync --once` runs the sync: a daemon, a cron job or a host timer.
    The daemon is only a convenience for people without a host; attached-only hosts start none.
-3. **Bare repositories, and several per remote** (built, §5). The store works beside a bare repository. One host may have many
+3. **Bare repositories, and several per remote** (built, §5; the store made at its first use, no setup needed: M5). The store works beside a bare repository. One host may have many
    local repositories for one remote (SuperTag's one bare repository per (Workspace, base commit)): they share one
    store and sync as one host, so the store is keyed by (remote identity, host), not by a local common dir.
    `mascc init --store <dir>` (or `MASCC_STORE`) points a repository at a shared store, and attach `--repo` accepts
@@ -643,5 +730,11 @@ SQLite SQL), so it is not the first step.
   its current host; the takeover is an `attach` entry with `handoff`, ordered by its hybrid logical clock; works of one
   task key never warn each other; `workspace release --task` hands a work over explicitly. A work's id never changes
   with its host, so warning ids, accesses and queues stay the same work's.
+- **SuperTag's requests M3–M9 (2026-12-13), as host-followups built them:** M3 `land --record` of a commit not here
+  (with `--target`) closes the work at once, its effects wait for the objects; M4 `--refs-in` as a git directory, and
+  bundles whose prerequisites are the remote's branches (refs-in `refs/heads/*`, `--have`); M5 the store made at its
+  first use under `MASCC_STORE` (attach, hooks, sync), as setup makes it, under a lock, and a clear error for a store
+  made as `local`; M6 hooks never sync without a transport (tested); M7 `sync adopt --force`; M8 `sync remote-id`; M9
+  `findings --all --hosts`.
 - **The store's host is fixed in the store** (`meta.host`), not read from each process's `$MASCC_MACHINE`: a store
   is one host's, and its log one sequence.

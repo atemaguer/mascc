@@ -1,11 +1,14 @@
 usage: mascc sync --once [--transport git|command] [--command <program>] [--remote <name|url>]
                          [--remote-id <id>] [--content full|metadata] [--repo <dir>] [--json]
-       mascc sync --once [--refs-in <bundle|dir>] [--refs-out <dir>] [--remote-id <id>] [--content full|metadata]
-                         [--repo <dir>] [--json]
+       mascc sync --once [--refs-in <bundle|dir|git dir>] [--refs-out <dir>] [--have <commit>[,...]]
+                         [--remote-id <id>] [--content full|metadata] [--repo <dir>] [--json]
        mascc sync --once --ack <dir> [--repo <dir>] [--json]
        mascc sync [--transport git|command] [--command <program>] [--remote <name|url>] [--content full|metadata]
                   [--repo <dir>] [--json]
        mascc sync rehost --to <host> [--force] [--repo <dir>] [--json]
+       mascc sync adopt --force [--transport git|command] [--command <program>] [--remote <name|url>]
+                        [--refs-in <bundle|dir|git dir>] [--remote-id <id>] [--repo <dir>] [--json]
+       mascc sync remote-id <url> [--json]
        mascc sync export [--host <host>] [--since <seq>] [--out <file>] [--content full|metadata] [--repo <dir>] [--json]
        mascc sync apply <batch>... [--repo <dir>] [--json]
 
@@ -21,6 +24,13 @@ travel through refs under refs/mascc/ of the shared remote.
           sync.interval (2s), every sync.idle_interval (10s) when nothing is
           new, until stopped.
   rehost  give the store another host id (MASCC_MACHINE must be the store's)
+  adopt   this store continues its host's log on the remote, written by
+          another store (one that is gone): its entries follow the remote's
+          last, its works are numbered after that store's, and that store's
+          open works are ended. Needs --force: the events that store never
+          pushed are lost
+  remote-id
+          print the remote identity mascc derives from a URL (or a path)
   export  write this host's log (or, with --host, the entries of that host this
           store has) after --since as a batch: events.jsonl, a header line
           then one entry per line. To --out, else to stdout.
@@ -39,11 +49,16 @@ options:
                      sync.remote, origin)
   --remote-id <id>   the store's remote identity (else MASCC_REMOTE_ID, else
                      derived from the remote's URL)
-  --refs-in <path>   the host fetched: the remote's refs, a git bundle or a
-                     directory with one and refs.json ([{ref, value}])
+  --refs-in <path>   the host fetched: the remote's refs, a git bundle, a
+                     directory with one and refs.json ([{ref, value}]), or a
+                     git directory (bare or not) whose refs/mascc/* mirror
+                     the remote's; its refs/heads/* are the remote's branches,
+                     which push.bundle never carries
   --refs-out <dir>   the host pushes: write push.bundle and refs.json
                      ([{ref, old, new}]) there; nothing counts as pushed
                      until --ack (or a later --refs-in shows it)
+  --have <commits>   with --refs-out: commits the remote has (comma-separated),
+                     which push.bundle never carries, nor their history
   --ack <dir>        the host pushed the --refs-out export in <dir>
   --content <c>      what may leave this host (else MASCC_SYNC_CONTENT):
                      full, or metadata: no file content (paths, line
@@ -52,7 +67,8 @@ options:
                      --content metadata, or a repository whose policy says
                      sync.content: metadata, stays metadata
   --to <host>        rehost: the store's new host id
-  --force            rehost: also when its log is on the remote already
+  --force            rehost: also when its log is on the remote already;
+                     adopt: required
   --host <host>      export: the host whose entries to write (default: this
                      store's host, $MASCC_MACHINE when the store was made)
   --since <seq>      export: only the entries after this sequence number (0)

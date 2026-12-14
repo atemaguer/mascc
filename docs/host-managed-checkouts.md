@@ -216,18 +216,36 @@ the git remote they share ([spec/distributed.md](../spec/distributed.md) §5):
 export MASCC_MACHINE=deploy1.4f2a9c0d1e3b5a7c   # unique per machine and repository
 export MASCC_STORE=/var/lib/orchestrator/mascc/acme-app   # one store for every bare repository of this remote
 export MASCC_REMOTE_ID=github.com/acme/app      # the remote's identity, if a repository has no remote configured
-mascc setup                                      # in any of the bare repositories: makes the store, writes nothing there
+                                                 # (`mascc sync remote-id <url>` prints what mascc would derive)
+# No `mascc setup` needed: the first attach, hook or sync makes the store (setup still works, and does the same).
 mascc workspace attach /work/attempt-3 --repo /repos/acme-app-base-1.git --task tag-7c1e/work/5b0f --start main
 # At each turn end, and on a slow timer (30–60 s) if your credential is minted per operation:
 mascc sync --once --repo /repos/acme-app-base-1.git --command /opt/orchestrator/mascc-git
 ```
 
-With `MASCC_STORE`, mascc writes nothing into the repositories (no config, hooks, refs or objects): everything goes
-into the store, which has its own object database. `--command` (or `sync.transport: command`) runs your program once
-per fetch and once per push as `<program> fetch|push <objects dir> <refspec>…`, so the credential stays yours. If you
-move the refs yourself, pass `--refs-in <bundle>` (the remote's `refs/mascc/hosts/*` and `refs/mascc/wip/*`) and
-`--refs-out <dir>` (mascc writes `push.bundle` and `refs.json`), push, then run `mascc sync --once --ack <dir>`. Exit
-75 means another sync of the store is running: skip this one.
+With `MASCC_STORE`, mascc writes nothing into the repositories (no config, hooks, refs or objects) nor into `$HOME`:
+everything goes into the store, which has its own object database. The store is made at its first use, so **set
+`MASCC_MACHINE` (and `MASCC_STORE`) on every call that may make it, hooks included**: a store made without
+`MASCC_MACHINE` is host `local`'s, and a later sync with `MASCC_MACHINE` set fails and says so (`mascc sync rehost --to
+<id>` fixes it). `--command` (or `sync.transport: command`) runs your program once per fetch and once per push as
+`<program> fetch|push <objects dir> <refspec>…`, so the credential stays yours. If you move the refs yourself, pass
+`--refs-in` (a bundle of the remote's `refs/mascc/hosts/*` and `refs/mascc/wip/*`, or simply a git directory, such as
+your bare repository, into which you fetched them) and `--refs-out <dir>` (mascc writes `push.bundle` and
+`refs.json`), push, then run `mascc sync --once --ack <dir>`. The bundle never carries what the remote's branches
+have: those of a git directory given as `--refs-in`, or the commits you name with `--have <commit>` (your base, say),
+so a work on a new base sends only its own objects. Exit 75 means another sync of the store is running: skip this one.
+Hooks never sync on their own while `sync.transport` is `off` (the default): your program decides when.
+
+**Landing on the remote yourself.** If you land a work from a checkout of your own, so that the commit never reaches
+the repository mascc reads, record it with `mascc land --record <full commit id> --task <key> --target <branch>`: the
+work is closed at once, and what the landing means for the other works is worked out by the first `mascc sync` after
+the commit arrives (a fetch into the repository, or a `--refs-in` that carries the branch).
+
+**A machine that lost its store.** A new store under the same `MASCC_MACHINE` finds its host's log on the remote
+written by the old one, and its sync is refused. If the old store is gone for good, `mascc sync adopt --force` (with
+your usual transport options) continues that log: the old store's unpushed events are lost, and its open works are
+ended for every host. `mascc findings --all --hosts` lists, besides your own queue, the warnings other machines
+delivered to their sessions.
 
 **Keeping file content on your machines.** If your operators allow no file contents on the git server, set
 `MASCC_SYNC_CONTENT=metadata` (or pass `--content metadata` to `workspace attach` and `sync`). Then no file content

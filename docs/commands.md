@@ -126,7 +126,7 @@ mascc also handles workspaces with an unusual start:
 ```bash
 mascc status [--verbose]
 mascc status (--task <key> | --all) [--repo <dir>] [--json]
-mascc findings (--task <key> | --all [--attached]) [--since <cursor>] [--repo <dir>] [--json]
+mascc findings (--task <key> | --all [--attached] [--hosts]) [--since <cursor>] [--repo <dir>] [--json]
 mascc log [-n <n>] [--since 30m] [--until <t>] [--reverse] [--oneline] [--session <id>] [--agent <name>]
           [--workspace <w>] [--tool <name>] [--accesses] [--follow] [--json] [-- <path>...]
 mascc sessions [--since 1d]
@@ -146,7 +146,7 @@ mascc events [--since <rev>] [--kinds landed,rejected] [--also peeked] [--owner 
 
 `mascc status --task <key>` shows one task's work, and `mascc status --all` every open work of the repository: its state, agent and labels, the files it read and wrote, its last activity, the warnings waiting for it, and for a checkout another program manages whether a directory is attached and when it was last attached ([host-managed-checkouts.md](host-managed-checkouts.md)). They work from any directory of the repository, or with `--repo`.
 
-`mascc findings --task <key>` lists the warnings waiting for one task's work, and `mascc findings --all` those of every open work, for a program that runs agents and wants to know, between their turns, whether to wake one: the same warning objects as the hook's answer under `MASCC_ANSWER=full` (an `id`, a `severity` `conflict` or `awareness`, where, and the other work), and a `cursor`. Pass the cursor back with `--since` to get only what is new after it. Reading the list marks nothing delivered: the agent still hears each warning from its next hook ([host-managed-checkouts.md](host-managed-checkouts.md)).
+`mascc findings --task <key>` lists the warnings waiting for one task's work, and `mascc findings --all` those of every open work, for a program that runs agents and wants to know, between their turns, whether to wake one: the same warning objects as the hook's answer under `MASCC_ANSWER=full` (an `id`, a `severity` `conflict` or `awareness`, where, and the other work), and a `cursor`. Pass the cursor back with `--since` to get only what is new after it. Reading the list marks nothing delivered: the agent still hears each warning from its next hook ([host-managed-checkouts.md](host-managed-checkouts.md)). With several machines syncing ([several-machines.md](several-machines.md)), `--all --hosts` also lists the warnings the other machines delivered to their own sessions.
 
 `mascc log` works like `git log`, for tool calls instead of commits. It shows the tool calls of all workspaces, **newest first**:
 - **`-n <n>`** (or `--max-count <n>`): only the newest n calls (default 50).
@@ -625,6 +625,8 @@ mascc serve       # serves the store on a Unix socket (gRPC); hooks and SDK clie
 mascc sync --once                  # exchange this host's log with the other hosts' through the shared remote (spec/distributed.md)
 mascc sync export --out ha.jsonl   # this host's event log as a batch file
 mascc sync apply hb.jsonl          # another host's batch, applied to this store
+mascc sync remote-id git@github.com:acme/app.git   # the remote identity mascc derives from a URL
+mascc sync adopt --force           # a new store continues its host's log on the remote (the old store's unpushed events are lost)
 ```
 
 You don't normally run `mascc hook` or `mascc daemon` yourself. `mascc serve` is optional: without it, every hook and command works on the store directly. For `mascc policy`, see [configuration.md](configuration.md).

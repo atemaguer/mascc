@@ -120,6 +120,9 @@ fn record(p: &Parsed) -> crate::Result<i32> {
     }
     let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(2) };
     let now = mascc_stig_core::clock::now_ms();
+    if let Err(e) = mascc_stig_check::attached::resolve_pending_landings(&db, &ctx) {
+        crate::context::log_error(Some(&ctx.data_dir), &format!("pending landings: {e}"));
+    }
     let r = match mascc_stig_check::attached::record_landing(&db, &ctx, task, commit, p.str("target"), now) {
         Ok(r) => r,
         Err(mascc_stig_check::Error::Msg(why)) => {
@@ -129,10 +132,15 @@ fn record(p: &Parsed) -> crate::Result<i32> {
         Err(e) => return Err(crate::Error::Msg(e.to_string())),
     };
     if p.flag("json") {
-        out(&format!("{}\n", pretty(&json!({ "task": task, "txnId": r.txn, "result": if r.txn.is_some() { "landed" } else { "none" }, "commit": r.commit, "target": r.target, "notified": r.notified, "detached": r.detached }))));
+        out(&format!("{}\n", pretty(&json!({ "task": task, "txnId": r.txn, "result": if r.txn.is_some() { "landed" } else { "none" }, "commit": r.commit, "target": r.target, "notified": r.notified, "detached": r.detached, "pending": r.pending }))));
     } else {
         match r.txn {
-            Some(id) => out(&format!("task {task}: txn #{id} recorded as landed in {}{}\n", &r.commit[..r.commit.len().min(10)], r.target.as_deref().map(|t| format!(" ({t})")).unwrap_or_default())),
+            Some(id) => out(&format!(
+                "task {task}: txn #{id} recorded as landed in {}{}{}\n",
+                &r.commit[..r.commit.len().min(10)],
+                r.target.as_deref().map(|t| format!(" ({t})")).unwrap_or_default(),
+                if r.pending { "; the commit is not here yet: what it means for the other works is worked out when it arrives" } else { "" }
+            )),
             None => out(&format!("task {task}: no open work to record{}\n", if r.detached { " (its attachment closed)" } else { "" })),
         }
     }

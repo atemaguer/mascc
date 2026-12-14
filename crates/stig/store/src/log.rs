@@ -398,6 +398,24 @@ pub fn tighten_content(db: &SqliteStore, txn_id: i64, content: &str) -> StoreRes
     Ok(db.conn().execute("UPDATE txn SET content = 'metadata' WHERE id = ? AND content IS NOT 'metadata'", [txn_id])? > 0)
 }
 
+/// The meta key of the store's work-number floor: after `mascc sync adopt` continued its host's log, which another
+/// store wrote, this store's works are numbered after that store's (`<host>:<id + floor>`), so no global id names two
+/// works.
+pub const HOST_ID_FLOOR: &str = "host_id_floor";
+
+/// A work this store just made for itself (`id`) takes its global number: its own id, after the floor when the store
+/// adopted a log ([`HOST_ID_FLOOR`]). A work made for another host's entry keeps that host's.
+pub(crate) fn number_own_work(db: &SqliteStore, id: i64) -> StoreResult<()> {
+    if host_for_new_work().is_some() {
+        return Ok(());
+    }
+    let floor = db.get_meta(HOST_ID_FLOOR)?.and_then(|f| f.parse::<i64>().ok()).unwrap_or(0);
+    if floor > 0 {
+        db.conn().execute("UPDATE txn SET host_id = id + ?1 WHERE id = ?2 AND host = (SELECT value FROM meta WHERE key = 'host')", params![floor, id])?;
+    }
+    Ok(())
+}
+
 /// The host a work made now belongs to: while another host's hook entry is applied, that host (its id there comes with
 /// its work entry); else none (this store's, by the `txn_host_insert` trigger).
 pub(crate) fn host_for_new_work() -> Option<String> {

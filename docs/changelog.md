@@ -63,6 +63,12 @@ systems. This page lists what changes from one release to the next.
   attach --task` continues the same work (its id, its workspace, its queued warnings and their ids), and the first host
   stops treating it as its own at its next sync. One task's works on two hosts never warn each other. `mascc workspace release
   --task` hands a work over explicitly ([spec/distributed.md](../spec/distributed.md) §2, store schema 19).
+- **What a host system needs of the sync** (stig): with `MASCC_STORE` the first attach, hook or sync makes the store
+  (no `mascc setup`), and a store made without `MASCC_MACHINE` says so when it syncs; `--refs-in` takes a git
+  directory, and `push.bundle` never carries what the remote's branches have (or `--have <commit>`); `mascc land
+  --record <commit> --target <branch>` records a landing whose commit is not here yet; `mascc sync adopt --force` lets a
+  new store continue its host's log; `mascc sync remote-id <url>`; `mascc findings --all --hosts` lists the warnings
+  other hosts delivered ([host-managed-checkouts.md](host-managed-checkouts.md)).
 - **A findings feed for works between turns** (stig): `mascc findings --task <key>` and `mascc findings --all
   [--attached]` give a host, from outside any hook, the warnings queued for a work (or for every open work) as the
   objects of `MASCC_ANSWER=full`, with a cursor (`--since`), without marking them delivered: a host can wake an idle

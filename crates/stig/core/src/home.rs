@@ -38,12 +38,13 @@ pub fn mascc_home() -> PathBuf {
 /// - `no mascc state directory (HOME is not set; looked in /.mascc)` (HOME empty: `HOME is empty`)
 /// - `no mascc state directory (MASCC_HOME=/x does not exist)`
 /// - `no mascc state directory (/h/.mascc does not exist)`
-/// - `no mascc store (MASCC_STORE=/x does not exist; ...)` when `$MASCC_STORE` is set
+/// - `no mascc store (MASCC_STORE=/x does not exist; the first attach, hook or sync makes it, or `mascc setup`)` when
+///   `$MASCC_STORE` is set
 /// - `no state for this repository under <home>/repos (looked for <key>; run mascc setup)`, with `HOME is not
 ///   set; ` or `MASCC_HOME=/x; ` before `looked for` when the home was derived that way.
 pub fn not_set_up_cause(common_dir: &Path) -> String {
     if let Some(s) = shared_store() {
-        return format!("no mascc store (MASCC_STORE={} does not exist; `mascc setup` makes it)", s.display());
+        return format!("no mascc store (MASCC_STORE={} does not exist; the first attach, hook or sync makes it, or `mascc setup`)", s.display());
     }
     let home = mascc_home();
     let how = match (std::env::var_os("MASCC_HOME").filter(|h| !h.is_empty()), std::env::var_os("HOME")) {
