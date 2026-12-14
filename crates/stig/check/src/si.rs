@@ -242,7 +242,8 @@ fn commits_other(commits: Vec<String>) -> Option<Other> {
 }
 
 fn txn_other(txn_id: i64, workspace: Option<&str>) -> Option<Other> {
-    Some(Other { txn_id: Some(txn_id), workspace: workspace.map(String::from), ..Default::default() })
+    // Another host's workspace has no directory here (its locator is machine-local, not exported): named by its work.
+    Some(Other { txn_id: Some(txn_id), workspace: workspace.filter(|w| !w.is_empty()).map(String::from), ..Default::default() })
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -89,6 +89,14 @@ pub fn agent_name(label: Option<&str>, session_id: &str, txn_workspace: &str, br
         return format!("{} ({l})", agent_word(agent.as_deref(), session_id));
     }
     let who = agent_word(label, session_id);
+    // Another host's workspace has no directory here (a locator is machine-local and never exported,
+    // spec/distributed.md §7 "Machine-local identifiers"): named by its agent and branch.
+    if txn_workspace.is_empty() {
+        return match branch.filter(|b| !b.is_empty()) {
+            Some(b) => format!("{who} (branch {b})"),
+            None => who,
+        };
+    }
     let b = branch.filter(|b| !b.is_empty()).map(|b| format!(", branch {b}")).unwrap_or_default();
     format!("{who} (workspace {}{b})", posix::basename(txn_workspace))
 }

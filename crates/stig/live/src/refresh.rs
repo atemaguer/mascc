@@ -892,7 +892,7 @@ fn digest_text(db: &SqliteStore, ctx: &RepoContext, txn: &TxnRow, text: &str, la
         }
         if let Some(l) = mascc_stig_git::attached::name_at(t.locator()) {
             who.push(l);
-        } else {
+        } else if !t.locator().is_empty() {
             who.push(format!("workspace {}", mascc_stig_lang::js::posix::basename(t.locator())));
         }
         if let Some(b) = &t.branch {
