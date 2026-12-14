@@ -1,0 +1,20 @@
+usage: mascc trace exec [--dir <dir>] [--] <command>...
+       mascc trace parse <trace file> [--cwd <dir>]
+
+File-access tracing (Linux, strace) for a workspace whose kind traces its processes.
+
+exec   Run a command under strace, following every process it starts, and
+       keep its trace in the trace directory (--dir, else MASCC_TRACE_DIR, else, in a
+       sandbox's clone, its own: <git dir>/mascc-trace). The hook
+       reads it at the call's PostToolUse and records the files it read and wrote. One
+       argument is a shell command line (run by bash); several are a program and
+       its arguments. Set MASCC_CALL to the tool call's id when the harness knows it.
+       Exits with the command's exit code. Without a working strace the command runs
+       untraced. For Claude Code: CLAUDE_CODE_SHELL_PREFIX="mascc trace exec --".
+parse  Print the files a strace trace (written with mascc's options) names, one JSON
+       object per line: path, op (read, write, remove), bytes, whole, pid, program.
+
+options:
+  --dir <dir>   the trace directory (default: MASCC_TRACE_DIR, or the sandbox's)
+  --cwd <dir>   parse: the directory the traced command started in (default: here)
+  -h, --help    show this help

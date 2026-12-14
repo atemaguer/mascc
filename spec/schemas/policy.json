@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "policy.json",
+  "title": "mascc policy file (.mascc/policy.json, or policy.json in the state directory)",
+  "description": "One policy layer. Every key except `version` is optional; an absent key keeps the value of the layer below (see spec/policy.md). Unknown keys are errors, except `$comment`, which is allowed in every object. `default` gives the built-in value used when no layer sets the key.",
+  "type": "object",
+  "required": ["version"],
+  "additionalProperties": false,
+  "properties": {
+    "$comment": { "$ref": "#/$defs/comment" },
+    "version": { "const": 1, "description": "The format version. Must be 1." },
+    "target": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "The integration branch (a local branch name) for check and land. Default: not set, which means `main` if it exists, else `master`."
+    },
+    "profile": {
+      "enum": ["awareness", "isolation"],
+      "default": "awareness",
+      "description": "A named preset of policy keys for a workload. awareness: today's defaults (many agents, one goal: live warnings). isolation: isolated collaboration (every signals.delivery kind silent but refresh and landing, signals.sync_digest true, signals.arrival false, signals.events owners, warn.enabled true, automation.lander harness, landing.conflict_markers true; automation.landing is left to the project). A key a policy layer sets itself wins over the profile."
+    },
+    "isolation": {
+      "enum": ["serializable", "snapshot", "read-committed"],
+      "default": "serializable",
+      "description": "Preset for the level of every anomaly rule, and for landing.reads unless landing.reads is set."
+    },
+    "rules": { "$ref": "#/$defs/rules" },
+    "warn": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Warnings delivered to agents in their context.",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "enabled": { "type": "boolean", "default": true, "description": "Deliver warnings at all." },
+        "max_per_delivery": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5, "description": "Warnings per tool call." },
+        "relevance": { "enum": ["auto", "symbol", "lines", "names"], "default": "auto", "description": "auto: symbol for files a parser reads (Python, TypeScript, JavaScript), names for every other text file; symbol: only changes that can affect the agent's work (other files by lines); names: changes near lines the agent read or changed, or whose words appear in lines it wrote (or read and then changed), in any file; lines: every change to lines it read or changed." },
+        "uncommitted": { "type": "boolean", "default": true, "description": "Allow `mascc diff --uncommitted`, end warnings with it, and count warnings that show code as reads." },
+        "other_users": { "enum": ["all", "names", "none"], "default": "all", "description": "What one user's agents see of another user's uncommitted work, in warnings and in reads (the uncommitted read, mascc diff --uncommitted, check --live): all (its code, as for one's own other agents), names (the files and functions, no code lines), or none (nothing; the landing check still sees everything). Read from the repository's policy files on the coordinator, never from a connection's policy." },
+        "commands": { "enum": ["auto", "on", "off"], "default": "auto", "description": "Whether texts for agents (hook answers, the SDKs' digests) name the read commands mascc diff --uncommitted, mascc check --live and mascc status --warnings as an optional last sentence. auto: where the agent can run them (not an attached workspace, automation.lander is not harness, and mascc is on the hook's PATH). on: always. off: never. Warnings carry what the agent needs to act without them either way." }
+      }
+    },
+    "signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How warnings reach agents (spec/policy.md \"Signals\"); never what blocks a landing.",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "delivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A delivery level per finding rule and notice kind; a kind not named is interrupt.",
+          "properties": {
+            "$comment": { "$ref": "#/$defs/comment" },
+          "ww": { "$ref": "#/$defs/delivery" },
+          "stale_read": { "$ref": "#/$defs/delivery" },
+          "dirty_read": { "$ref": "#/$defs/delivery" },
+          "write_skew": { "$ref": "#/$defs/delivery" },
+          "read_version_mismatch": { "$ref": "#/$defs/delivery" },
+          "phantom": { "$ref": "#/$defs/delivery" },
+          "isolation_violation": { "$ref": "#/$defs/delivery" },
+          "opaque": { "$ref": "#/$defs/delivery" },
+          "checkpoint": { "$ref": "#/$defs/delivery" },
+          "landing": { "$ref": "#/$defs/delivery" },
+          "refresh": { "$ref": "#/$defs/delivery" },
+          "subscription": { "$ref": "#/$defs/delivery" },
+          "branch": { "$ref": "#/$defs/delivery" },
+          "duplicate": { "$ref": "#/$defs/delivery" }
+          }
+        },
+        "budget": { "type": "integer", "minimum": 0, "default": 20000, "description": "Tokens of delivered warnings per task; when used up, the rest are held and one line says so. 0: no budget." },
+        "sync_digest": { "type": "boolean", "default": false, "description": "When the target is brought into a workspace (mascc's sync or the SDK's sync()), the agent gets one digest of what changed that concerns its work, with each landed work's envelope, whatever the delivery levels say." },
+        "arrival": { "type": "boolean", "default": true, "description": "At a work's first read or search in a directory, one note (kind arrival) on the other open works that changed files there and the works that landed changes there since it began: who, which files, how many lines, how long ago (spec/hooks.md \"Arrival notes\"). It comes with that read's answer when it fits the delivery's limits, else at the next natural break, and never interrupts. false: none. The isolation profile presets false." },
+        "events": { "enum": ["all", "owners"], "default": "all", "description": "Who sees, on the event stream (spec/grpc.md \"Events\"), what open work reads and writes, and its warnings, syncs and invalidations: all subscribers, or only its owner and the observers. The isolation profile presets owners. Landed work is never private." },
+        "observers": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Users who see every work's attention on the event stream, as its owner does (signals.events: owners). An upper layer's array replaces a lower one's." },
+        "subscriptions": {
+          "type": "array",
+          "default": [],
+          "description": "What a task or an agent wants to hear about besides its own reads and writes. Appended across layers.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "anyOf": [{ "required": ["paths"] }, { "required": ["names"] }, { "required": ["kinds"] }],
+            "properties": {
+              "$comment": { "$ref": "#/$defs/comment" },
+              "task": { "type": "string", "minLength": 1, "description": "The tasks it applies to (MASCC_TASK); * matches any run of characters. Unset: all." },
+              "agent": { "type": "string", "minLength": 1, "description": "The agents it applies to (their label); * matches any run of characters. Unset: all." },
+              "paths": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Globs as in path_rules: another work's change to a matching file is delivered as a subscription notice." },
+              "names": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Words (any case): another work's change whose words include one is delivered as a subscription notice." },
+              "kinds": { "type": "array", "items": { "enum": ["ww", "stale_read", "dirty_read", "write_skew", "read_version_mismatch", "phantom", "isolation_violation", "opaque", "checkpoint", "landing", "refresh", "subscription", "branch", "duplicate"] }, "description": "Warnings of these kinds are delivered at interrupt, whatever signals.delivery says." }
+            }
+          }
+        }
+      }
+    },
+    "default_action": { "$ref": "#/$defs/action", "default": "warn", "description": "Action on a conflict for a path that no path rule matches." },
+    "lease": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Transaction leases (spec/store.md §5.2). Was the top-level `lease_ttl` before 2026-11-17.",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "ttl": { "$ref": "#/$defs/duration", "default": "30m", "description": "How long a transaction keeps its write locks and reservation without activity of its session (then its lease expires, reason lease_expired: they are released; it stays open and landable); also the default lifetime of a deny/ask write lock." },
+        "unreachable": { "enum": ["allow", "ask", "deny"], "default": "allow", "description": "What a deny or ask path rule does in a workspace on another machine when its coordinator does not answer, so that the write lock can't be checked: allow (the write goes ahead and the agent is told that the lock was not checked), ask, or deny." },
+        "abandon_attached_after": { "anyOf": [{ "$ref": "#/$defs/duration" }, { "const": "off" }], "default": "24h", "description": "An open work of an attached workspace (a directory its host manages, spec/store.md §7.4) that nothing was heard of for this long (no event of its sessions, no call, no attach, no prepare) is aborted by mascc (reason idle) and its attachment closed: its host may never say that it ended. off: never. Other workspaces' work is never aborted for idleness." }
+      }
+    },
+    "path_rules": {
+      "type": "array",
+      "default": [],
+      "description": "Path rules, matched in order; the last match wins. The local layer's rules come after the committed layer's.",
+      "items": { "$ref": "#/$defs/pathRule" }
+    },
+    "landing": { "$ref": "#/$defs/landing" },
+    "workspaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "root": { "type": ["string", "null"], "pattern": "\\S", "default": null, "description": "Directory for new workspaces. null: `<repo>.worktrees/` next to the repository." },
+        "branch_prefix": { "type": "string", "pattern": "^(?!.*\\.\\.)[^\\s~^:?*\\[\\\\]*$", "default": "mascc/", "description": "Prefix of the branch of a new workspace." },
+        "foreign_base": { "enum": ["reject", "allow"], "default": "reject", "description": "A workspace based on commits the integration branch lacks: reject it at landing, or land it with them." },
+        "shared": { "enum": ["warn", "steer"], "default": "warn", "description": "A second session in a busy checkout: works there with warnings, or is told to use a new workspace." },
+        "allow_reads": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" }, "default": [], "description": "Globs of files outside the work's workspace whose reads and searches are not an isolation_violation: matched against the path relative to the main checkout, and against the absolute path." },
+        "allow_writes": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" }, "default": [], "description": "Globs of files outside the work's workspace whose writes (and reads) are not an isolation_violation, matched like allow_reads. A write to a file the main checkout's git ignores is at most a warning (low) without it." },
+        "publish_interval": { "$ref": "#/$defs/publishInterval", "default": "1s", "description": "A clone publishes its uncommitted state at most once per this interval (0: at every write)." },
+        "trace_ignore": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" }, "default": ["**/__pycache__/", "*.pyc", "**/.pytest_cache/", "**/.mypy_cache/", "**/.ruff_cache/", "**/.tox/", "**/.venv/", "**/venv/", "**/node_modules/", "**/.cache/", "target/"], "description": "Workspace-relative globs of files whose traced accesses are not recorded (a workspace whose kind traces its processes). Files outside the workspace, in .git, ignored by git, and what git processes do are never recorded from a trace. An upper layer's array replaces a lower one's." },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "$comment": { "$ref": "#/$defs/comment" },
+              "root": { "type": ["string", "null"], "pattern": "\\S" },
+              "branch_prefix": { "type": "string", "pattern": "^(?!.*\\.\\.)[^\\s~^:?*\\[\\\\]*$" },
+              "foreign_base": { "enum": ["reject", "allow"] },
+              "shared": { "enum": ["warn", "steer"] },
+              "allow_reads": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" } },
+              "allow_writes": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" } },
+              "publish_interval": { "$ref": "#/$defs/publishInterval" },
+              "trace_ignore": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" } }
+            }
+          },
+          "default": {},
+          "description": "Rules for the workspaces of one kind (e.g. git-worktree), with the keys above: for a workspace of that kind they replace the general ones, key by key."
+        }
+      }
+    },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "boundaries": { "enum": ["manual", "assisted", "autonomous"], "default": "assisted", "description": "What counts as a boundary (a point to commit or land)." },
+        "landing": { "enum": ["manual", "auto", "on-done", "on-turn"], "default": "on-done", "description": "When mascc lands committed work by itself. on-turn: at the end of an agent's turn (its Stop), with on-done's deferral rules." },
+        "lander": { "enum": ["agent", "harness"], "default": "agent", "description": "Who runs the landing when mascc doesn't: the agent (it is told to run `mascc land`), or the harness (the agent is never told to land or commit; `ready_to_land` is an event for the harness)." },
+        "ready_check": { "enum": ["validate", "full"], "default": "validate", "description": "What the background readiness check runs: validation and merge, or also landing.setup and landing.checks." },
+        "green": {
+          "type": ["array", "null"],
+          "items": { "type": "string", "pattern": "\\S" },
+          "default": null,
+          "description": "Regular expressions (JavaScript syntax) for commands that count as passing tests. null: the usual test runners plus landing.checks. Each must compile."
+        },
+        "hold": {
+          "type": "string",
+          "pattern": "^\\s*(0+[smhd]?|0*[1-9][0-9]*[smhd])\\s*$",
+          "default": "0s",
+          "description": "With landing auto: wait this long after a boundary. A duration, or zero (\"0\", \"0s\")."
+        },
+        "sync": { "enum": ["off", "advise", "auto"], "default": "auto", "description": "What happens in a workspace when relevant work lands. MASCC_SYNC overrides it per process." },
+        "owners": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "$comment": { "$ref": "#/$defs/comment" },
+              "boundaries": { "enum": ["manual", "assisted", "autonomous"] },
+              "landing": { "enum": ["manual", "auto", "on-done", "on-turn"] },
+              "lander": { "enum": ["agent", "harness"] },
+              "ready_check": { "enum": ["validate", "full"] },
+              "green": { "type": ["array", "null"], "items": { "type": "string", "pattern": "\\S" } },
+              "hold": { "type": "string", "pattern": "^\\s*(0+[smhd]?|0*[1-9][0-9]*[smhd])\\s*$" },
+              "sync": { "enum": ["off", "advise", "auto"] }
+            }
+          },
+          "default": {},
+          "description": "Settings for the work of one owner (the person a harness names: begin({ owner }), MASCC_OWNER; over TCP, the token's user), with the keys above: for the work of a workspace whose owner it is, they replace the general ones, key by key."
+        }
+      }
+    },
+    "sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Distributed coordination over the shared remote (spec/distributed.md section 5, mascc sync).",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "transport": { "enum": ["off", "git", "command"], "default": "off", "description": "How this host's log reaches the others: git (the remote's URL, git's credentials) or command (sync.command). With git or command, a turn end, a prepare and a landing push at once; off: only mascc sync exchanges." },
+        "command": { "type": "string", "pattern": "\\S", "description": "The host's program for transport command: <command> fetch|push <objects dir> <refspec>..., once per fetch and once per push." },
+        "remote": { "type": "string", "pattern": "^\\S+$", "default": "origin", "description": "The remote the refs go to and come from: a remote's name or a URL." },
+        "interval": { "type": "string", "pattern": "^\\s*(0*[1-9][0-9]*ms|0*[1-9][0-9]*[smhd])\\s*$", "default": "2s", "description": "The daemon's interval between exchanges." },
+        "idle_interval": { "type": "string", "pattern": "^\\s*(0*[1-9][0-9]*ms|0*[1-9][0-9]*[smhd])\\s*$", "default": "10s", "description": "The daemon's interval when nothing is new; the most a host's log goes without a push (the heartbeat)." },
+        "content": { "enum": ["full", "metadata"], "default": "full", "description": "What of a work may leave this host (spec/distributed.md section 7): full, or metadata (no file content: paths, line ranges, blob ids and symbol lists; no work-in-progress commits). It only tightens what the host chose (MASCC_SYNC_CONTENT, --content): a layer's full never undoes a metadata." }
+      }
+    },
+    "branches": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The outer level: coordination with the other branches of the shared remote (mascc branch).",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "remote": { "type": "string", "pattern": "^\\S+$", "default": "origin", "description": "The shared remote the branches are pushed to." },
+        "target": { "type": "string", "pattern": "^\\S+$", "description": "The branch the branches land into. Default: main, else master, as the remote or the repository has it. Not the inner level's target." },
+        "fetch_interval": {
+          "oneOf": [{ "const": 0 }, { "const": "off" }, { "type": "string", "pattern": "^(0|[0-9]+ms|[0-9]+[smhd])$" }],
+          "default": "5m",
+          "description": "How often the background runner fetches the other branches' summaries, while agents work here. \"off\" or 0: never (mascc branch fetch still works)."
+        },
+        "publish": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[^!\\s\\\\][^\\s\\\\]*$" },
+          "default": [],
+          "description": "Branch-name globs of the branches that are sources (publish their summary) without a command, e.g. feature/*."
+        },
+        "private": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[^!\\s\\\\][^\\s\\\\]*$" },
+          "default": [],
+          "description": "Branch-name globs of the branches that never publish by the policy (they beat publish), e.g. spike/*, exp/*."
+        },
+        "dormant_after": {
+          "oneOf": [{ "const": 0 }, { "const": "off" }, { "type": "string", "pattern": "^(0|[0-9]+ms|[0-9]+[smhd])$" }],
+          "default": "14d",
+          "description": "A source whose summary has not moved for this long is dormant: no news from it until it moves again. \"off\" or 0: never dormant."
+        },
+        "pull_requests": {
+          "enum": ["off", "gh"],
+          "default": "off",
+          "description": "Where mascc learns that a branch has an open pull request into the target: off, or gh (the GitHub CLI, with its own login)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "delivery": { "enum": ["interrupt", "digest", "silent"], "default": "interrupt" },
+    "publishInterval": { "oneOf": [{ "const": 0 }, { "type": "string", "pattern": "^(0|[0-9]+ms|[0-9]+[smhd])$" }] },
+    "comment": {
+      "description": "A free comment, ignored.",
+      "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^\\s*0*[1-9][0-9]*[smhd]\\s*$",
+      "description": "A positive whole number and a unit: s, m, h or d (\"90s\", \"30m\", \"2h\", \"1d\"). Zero is an error."
+    },
+    "action": { "enum": ["record", "warn", "deny", "ask"] },
+    "severity": { "enum": ["high", "medium", "low", "info"] },
+    "level": { "enum": ["error", "warn", "off"] },
+    "pathRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paths"],
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Workspace-relative globs, gitignore-like: * one segment, ** any segments, ? one character, dir/ everything under dir, a glob without / matches the file name at any depth. No negation (!), no backslash, not \"\" or \"/\".",
+          "items": { "type": "string", "minLength": 1, "pattern": "^(?!!)(?!/$)[^\\\\]*$" }
+        },
+        "on_conflict": { "$ref": "#/$defs/action", "description": "Default: default_action." },
+        "lease_ttl": { "$ref": "#/$defs/duration", "description": "How long a write lock on these paths survives its holder's inactivity. Default: lease.ttl." }
+      }
+    },
+    "ruleOptions": {
+      "description": "Options every rule has.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "min_severity": { "$ref": "#/$defs/severity", "default": "high", "description": "At \"error\", only findings of this severity or higher block; lower ones are \"warn\". Severity info never blocks." }
+      }
+    },
+    "rule": {
+      "description": "A rule with only min_severity: a level, or [level] or [level, options].",
+      "anyOf": [
+        { "$ref": "#/$defs/level" },
+        { "type": "array", "minItems": 1, "maxItems": 2, "prefixItems": [{ "$ref": "#/$defs/level" }, { "$ref": "#/$defs/ruleOptions" }] }
+      ]
+    },
+    "dirtyReadRule": {
+      "anyOf": [
+        { "$ref": "#/$defs/level" },
+        {
+          "type": "array", "minItems": 1, "maxItems": 2,
+          "prefixItems": [
+            { "$ref": "#/$defs/level" },
+            {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "$comment": { "$ref": "#/$defs/comment" },
+                "min_severity": { "$ref": "#/$defs/severity", "default": "high" },
+                "contention": { "enum": ["stall", "reject"], "default": "stall", "description": "stall: the landing waits for the other transaction to land; reject: it is rejected at once." }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "writeSkewRule": {
+      "anyOf": [
+        { "$ref": "#/$defs/level" },
+        {
+          "type": "array", "minItems": 1, "maxItems": 2,
+          "prefixItems": [
+            { "$ref": "#/$defs/level" },
+            {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "$comment": { "$ref": "#/$defs/comment" },
+                "min_severity": { "$ref": "#/$defs/severity", "default": "high" },
+                "direction": { "enum": ["both", "incoming", "outgoing"], "default": "both", "description": "Which directions are computed; the other one is off." }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Finding rules (ESLint-style). Each entry overrides the isolation preset for one rule. Path rules are `path_rules`.",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "ww": { "$ref": "#/$defs/rule" },
+        "stale_read": { "$ref": "#/$defs/rule" },
+        "dirty_read": { "$ref": "#/$defs/dirtyReadRule" },
+        "write_skew": { "$ref": "#/$defs/writeSkewRule" },
+        "read_version_mismatch": { "$ref": "#/$defs/rule" },
+        "phantom": { "$ref": "#/$defs/rule" },
+        "isolation_violation": { "$ref": "#/$defs/rule", "default": "error" },
+        "opaque": { "$ref": "#/$defs/rule", "default": "warn" }
+      }
+    },
+    "landing": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The landing check (`mascc land`, `mascc check`, `mascc prepare`).",
+      "properties": {
+        "$comment": { "$ref": "#/$defs/comment" },
+        "validate": { "type": "boolean", "default": true, "description": "false: skip validation; no finding blocks." },
+        "setup": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "default": [], "description": "Shell commands run in the candidate before the checks." },
+        "checks": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "default": [], "description": "Shell commands that must exit 0 in the candidate." },
+        "stale_reads": { "enum": ["symbol", "symbol-strict", "lines"], "default": "symbol", "description": "How stale reads are matched (with reads snapshot or read-committed)." },
+        "ww": { "enum": ["symbol", "lines"], "default": "symbol", "description": "How overlapping writes are matched." },
+        "reads": { "enum": ["snapshot", "read-committed", "read-set"], "description": "How reads are validated. Default: from the isolation preset (serializable: read-set; snapshot: snapshot; read-committed: read-committed). When set, it wins over the preset." },
+        "scope": { "enum": ["whole", "selective", "maximal"], "default": "maximal", "description": "Which commits land: all or none, those no finding is about, or the largest valid set." },
+        "strategy": { "enum": ["merge", "rebase"], "default": "merge" },
+        "timeout": { "$ref": "#/$defs/duration", "default": "10m", "description": "Time limit for setup and checks." },
+        "accumulate": { "type": "boolean", "default": true, "description": "Checks added with `land --accept` apply to later landings too." },
+        "warn": { "type": "boolean", "default": true, "description": "A landing warns the agents whose work it affects." },
+        "conflict_markers": {
+          "description": "Reject a candidate whose changed files have git's conflict markers (a `<<<<<<< ` line, then `=======`, then `>>>>>>> `). true (default), false, or an object.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "$comment": { "$ref": "#/$defs/comment" },
+                "check": { "type": "boolean", "default": true },
+                "exempt": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "default": [], "description": "Workspace-relative globs of files that show markers on purpose." }
+              }
+            }
+          ]
+        },
+        "contention": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$comment": { "$ref": "#/$defs/comment" },
+            "max_wait": { "$ref": "#/$defs/duration", "default": "10m", "description": "Longest a streak of deferrals may last; after it, the landing falls back (rejected, or the reservation ignored)." },
+            "starvation_after": { "type": "integer", "minimum": 0, "default": 0, "description": "After this many rejections, reserve the task's files. 0: off." },
+            "reservation_grace": { "$ref": "#/$defs/duration", "default": "5m", "description": "How long a reservation outlives its task's last transaction, waiting for the redo to open a new one." }
+          }
+        }
+      }
+    }
+  }
+}

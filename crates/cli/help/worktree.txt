@@ -1,0 +1,17 @@
+usage: mascc worktree new [<name>] [--task <id>] [--target <branch>] [--dir <path>] [--json]
+       mascc worktree adopt [--quiet] [--json]
+
+A git worktree is one kind of workspace (`git-worktree`): a worktree of this clone, on this machine. These commands
+make one. To list, show, remove or prune workspaces of any kind, use `mascc workspace`.
+
+new     Create a git worktree for an agent: a new branch (workspaces.branch_prefix, default mascc/) at the tip of the
+        integration branch, outside the repository (workspaces.root, default <repo>.worktrees/<name>). The worktree
+        gets this worktree's mascc hooks, and mascc records the base and integration branch it was made for.
+        Prints the path (last line), so a script can `cd "$(mascc worktree new … | tail -1)"`.
+          --task     the orchestrator's task id (MASCC_TASK); also the default name
+          --target   integration branch (default: as for `mascc land`)
+adopt   Record the current git worktree as `worktree new` would have (its branch, its base, its integration branch)
+        and copy the main checkout's mascc hooks into it. The post-checkout git hook that `mascc setup` installs
+        runs this for every new git worktree, whoever creates it (the Codex app, Claude Code, `git worktree add`), so
+        you don't need to. Does nothing for the main checkout or a worktree mascc already knows.
+          --quiet    print nothing, and exit 0 even when mascc is not enabled here

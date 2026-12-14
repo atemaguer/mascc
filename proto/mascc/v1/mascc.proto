@@ -1,0 +1,673 @@
+// The service of `mascc serve` (spec/grpc.md): the SDK's operations (spec/sdk.md) as unary calls, Watch as a server
+// stream, the server's leases, Status and Revision. The model is etcd v3's: one global revision (the store's), in the
+// header of every response; leases with keep-alive; watch from a revision; compare-and-swap on commit.
+//
+// Connection options. Every call may carry the metadata entry `mascc-options-bin`: a serialized ConnectionOptions.
+// A client sends the same options on every call of a connection and calls Open first, which checks them; a call
+// whose options are invalid fails as Open would. No metadata: the default options.
+syntax = "proto3";
+
+package mascc.v1;
+
+import "google/protobuf/struct.proto";
+import "mascc/v1/error.proto";
+import "mascc/v1/events.proto";
+import "mascc/v1/txn.proto";
+import "mascc/v1/watch.proto";
+
+service Mascc {
+  // Check the connection's options (the request's, which the client then sends as metadata on every call) and say
+  // who serves. Errors: policy, invalid, not-a-repository, not-enabled.
+  rpc Open(OpenRequest) returns (OpenResponse);
+  // Resolve the transaction of one workspace. Writes nothing. Errors: not-a-workspace.
+  rpc Begin(BeginRequest) returns (BeginResponse);
+  // Record an observation. Errors: not-a-workspace, policy.
+  rpc Observe(ObserveRequest) returns (ObserveResponse);
+  // Take the warnings queued for the transaction (each is delivered once).
+  rpc Invalidations(InvalidationsRequest) returns (InvalidationsResponse);
+  // Other transactions' uncommitted code for a file or a symbol. Errors: uncommitted-off, unsupported.
+  rpc Read(ReadRequest) returns (ReadResponse);
+  // Bring the target's landed work into the transaction's workspace.
+  rpc Sync(SyncRequest) returns (SyncResponse);
+  // Validate the transaction against the target. Errors: no-target, policy.
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
+  // Validate and record the work as prepared. Errors: no-target, no-transaction.
+  rpc Prepare(PrepareRequest) returns (PrepareResponse);
+  // Land the work, as a compare-and-swap with `expect`. Errors: no-target, no-transaction, conflict, policy.
+  rpc Commit(CommitRequest) returns (CommitResponse);
+  // Abort the work. Errors: no-transaction.
+  rpc Abort(AbortRequest) returns (AbortResponse);
+  // The store lease of the workspace's open transaction.
+  rpc TxnLease(TxnLeaseRequest) returns (TxnLeaseResponse);
+  // Events from a revision, then new ones as they happen. Errors: compacted (OUT_OF_RANGE).
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+  // The repository's event stream (spec/grpc.md "Events"): replayed from `since`, then live, in revision order. A
+  // subscriber that reads too slowly gets a `gap` and the stream ends. Never blocks the hooks or a landing.
+  rpc Events(EventsRequest) returns (stream EventsResponse);
+  // Grant a server lease to a session. Errors: invalid.
+  rpc LeaseGrant(LeaseGrantRequest) returns (LeaseGrantResponse);
+  // Keep a server lease alive: its TTL starts again. Errors: lease-expired.
+  rpc LeaseKeepAlive(LeaseKeepAliveRequest) returns (LeaseKeepAliveResponse);
+  // Revoke a server lease: the session's open transactions expire at once. Errors: lease-expired.
+  rpc LeaseRevoke(LeaseRevokeRequest) returns (LeaseRevokeResponse);
+  // What the server is doing.
+  rpc Status(StatusRequest) returns (StatusResponse);
+  // The store's revision.
+  rpc Revision(RevisionRequest) returns (RevisionResponse);
+  // One hook event, run as `mascc hook` would run it, in the server's process: the hook's own call (spec/grpc.md
+  // "What the hook does with a server"). Errors: unsupported, invalid.
+  rpc Hook(HookRequest) returns (HookResponse);
+  // Tell the server about a workspace a harness made itself (its kind and where it is), and get its id. Errors:
+  // unsupported (a kind this server can't register yet: in this version every kind but git-worktree), not-a-workspace
+  // (the locator names no workspace of the kind), invalid.
+  rpc RegisterWorkspace(RegisterWorkspaceRequest) returns (Workspace);
+  // The workspaces the store knows.
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
+  // A clone's forwarding process sends its hook's observations, in order (spec/grpc.md "The forwarding process"). The
+  // server applies each event once: an event whose `seq` it has applied already is skipped. Errors: not-a-workspace,
+  // forbidden, invalid.
+  rpc Forward(ForwardRequest) returns (ForwardResponse);
+  // The warnings waiting for the sessions of a workspace, not taken: the forwarding process keeps them for its hook,
+  // which shows them and says so in its next forwarded event (`shown`). Errors: not-a-workspace, forbidden.
+  rpc News(NewsRequest) returns (NewsResponse);
+  // A clone publishes its state from content it sends (spec/grpc.md "Publishing without the mascc binary"): the
+  // commits the coordinator lacks (a git bundle) and the files that differ from its HEAD. The coordinator makes the
+  // work-in-progress commit itself, as the clone would have, and pushes it to the shared remote. Errors:
+  // not-a-workspace, forbidden, invalid.
+  rpc Publish(PublishRequest) returns (PublishResponse);
+  // Read the repository's policy files now and say what changed since mascc last looked (spec/grpc.md "Changing the
+  // policy while serving"). Every call reads the files when it runs, and the server looks at them at each tick too:
+  // this call is for not waiting for the tick, and for the answer. A change is recorded once, as a `policy` event on
+  // the event stream. Errors: policy (a file doesn't load; calls use the defaults and a landing fails until it is
+  // fixed; the error is recorded once).
+  rpc ReloadPolicy(ReloadPolicyRequest) returns (ReloadPolicyResponse);
+  // Where works stand against their target (spec/grpc.md "State"): behind, ahead, whether syncing the
+  // target in would fit, the landing, who lands, as of when. The inner level from the store and the workspaces; the
+  // outer level (branches, from refs and branch summaries) says what it cannot know (`unknown`). A change of a work's
+  // state is a `state` event on the event stream (to subscribers that ask for the kind). Errors: invalid (a level other
+  // than inner or outer, no such work).
+  rpc State(StateRequest) returns (StateResponse);
+}
+
+// In every response: the store's revision after the call (spec/store.md §5.1).
+message ResponseHeader {
+  int64 revision = 1;
+}
+
+// The options of a connection: what OpenOptions sets in the SDK.
+message ConnectionOptions {
+  // A directory of the repository. It must use the server's store. Absent: the server's repository.
+  optional string repo = 1;
+  // A policy object (the shape of .mascc/policy.json, whole or in part), put on top of the policy files. Its shape
+  // is the user's: JSON, not modelled.
+  google.protobuf.Struct policy = 2;
+  // Read .mascc/policy.json and the local policy. Absent: true.
+  optional bool policy_files = 3;
+  // The client's name and version, e.g. "mascc-sdk-py/0.1.0". For logs only.
+  string client = 4;
+}
+
+message OpenRequest {
+  ConnectionOptions options = 1;
+}
+
+message OpenResponse {
+  ResponseHeader header = 1;
+  // "mascc/<version>".
+  string server = 2;
+  // mascc's version, "<major>.<minor>.<patch>".
+  string version = 3;
+  // The store's path (state.db).
+  string store = 4;
+  int64 pid = 5;
+  // Who the server takes the caller to be: the user of the token (over TCP), or the server's own user (on the Unix
+  // socket).
+  string user = 6;
+  // The store's revision when this server started serving: every event with a greater revision was written while it
+  // serves. A client that must not miss what happened since the server started follows `Events` from here. Absent from a server older than this field.
+  optional int64 serving_since = 7;
+}
+
+// Where a workspace is, in its kind's terms.
+message WorkspaceLocator {
+  // "git-worktree" (the only kind in this version); "clone" and "sandbox" later. An open set.
+  string kind = 1;
+  // Its meaning depends on the kind: for git-worktree, any directory inside the worktree (absolute).
+  string locator = 2;
+}
+
+message BeginRequest {
+  reserved 1;
+  reserved "worktree";
+  // Which workspace: its id, or where it is (resolved by its kind).
+  oneof where {
+    string workspace_id = 5;
+    WorkspaceLocator locate = 6;
+  }
+  optional string agent = 2;
+  optional string task = 3;
+  // Absent: one per workspace (sha1("sdk:" + the workspace's locator), first 16 hex digits).
+  optional string session = 4;
+  // The person (or party) this session works for, as the harness names it (local mode): sessions of
+  // one owner in one workspace are one party (no shared-checkout note, no isolation finding between them), and a
+  // workspace with no user yet gets this one, so that warnings name the person. Ignored over TCP: a token's user
+  // is the user there.
+  optional string owner = 7;
+}
+
+message BeginResponse {
+  ResponseHeader header = 1;
+  TxnHandle txn = 2;
+}
+
+message ObserveRequest {
+  TxnHandle txn = 1;
+  Observation observation = 2;
+}
+
+message ObserveResponse {
+  ResponseHeader header = 1;
+  // The transaction the observation was recorded in.
+  optional int64 txn_id = 2;
+  // The automatic sync it ran (automation.sync auto), if any.
+  SyncResult sync = 3;
+  // The automatic sync failed after the observation was recorded.
+  MasccError sync_error = 4;
+}
+
+message InvalidationsRequest {
+  TxnHandle txn = 1;
+  // Only warnings that match (the others stay queued for a later delivery). Unset: all.
+  WarningFilter filter = 2;
+  // Also the warnings whose delivery level (the policy's `signals.delivery`) is "digest" (a boundary of the
+  // listener's own: it delivers what was held for one) or "silent".
+  bool digest = 3;
+  bool silent = 4;
+}
+
+// What a listener wants to hear about (spec/policy.md "signals"; the same fields as a subscription): a warning
+// matches when it matches every list that is not empty.
+message WarningFilter {
+  // Workspace-relative globs, as in the policy's path rules.
+  repeated string paths = 1;
+  // Words or symbols the warning is about (case does not matter).
+  repeated string names = 2;
+  // Finding ids and notice kinds ("ww", "stale_read", …, "checkpoint", "landing", "refresh", "subscription").
+  repeated string kinds = 3;
+}
+
+message InvalidationsResponse {
+  ResponseHeader header = 1;
+  // Most severe first.
+  repeated Warning warnings = 2;
+  // How many are left for the next delivery (warn.max_per_delivery).
+  int64 more = 3;
+  // The store revision they were computed at.
+  optional int64 as_of = 4;
+  // A last line saying how many warnings are held because the task's token budget (`signals.budget`) is used up.
+  optional string held = 5;
+  // The agent's harness runs mascc (`automation.lander: harness`): the texts name no mascc command, and a client's
+  // format of them must not either (no "run `mascc check --live`" line, no peek command under cut hunks).
+  bool no_commands = 6;
+}
+
+message ReadRequest {
+  TxnHandle txn = 1;
+  // A path, or a symbol ("parse", "Cart.total").
+  string target = 2;
+  // Only "read-uncommitted" (the default) for now: any other value fails with `unsupported`.
+  optional string isolation = 3;
+}
+
+message ReadResponse {
+  ResponseHeader header = 1;
+  string target = 2;
+  // "path" or "symbol".
+  string kind = 3;
+  optional string path = 4;
+  repeated PeerVersion peers = 5;
+  // What `mascc diff --uncommitted <target>` prints.
+  string text = 6;
+}
+
+message SyncRequest {
+  TxnHandle txn = 1;
+}
+
+message SyncResponse {
+  ResponseHeader header = 1;
+  SyncResult result = 2;
+}
+
+message ValidateRequest {
+  TxnHandle txn = 1;
+  // The integration branch. Absent: the branch the workspace was created from.
+  optional string target = 2;
+  // Also compare with other workspaces' work that hasn't landed.
+  bool live = 3;
+}
+
+message ValidateResponse {
+  ResponseHeader header = 1;
+  repeated Finding findings = 2;
+}
+
+message PrepareRequest {
+  TxnHandle txn = 1;
+  optional string target = 2;
+}
+
+message PrepareResponse {
+  ResponseHeader header = 1;
+  int64 txn_id = 2;
+  bool prepared = 3;
+  string target = 4;
+  // The target commit it was validated against: Commit's expect.target_tip.
+  optional string base = 5;
+  repeated Finding blocking = 6;
+  repeated Finding findings = 7;
+  // False: no hook and no observation saw this work: judged from its diff alone, stale reads not checked.
+  optional bool reads_recorded = 8;
+  // One sentence a harness can show a person as it is (as the landing result's `summary`): "The changes are ready to
+  // land in <target> (validated; its checks run when it lands)." or "The changes are not ready to land in <target>:
+  // <the main reason>." with "(and <n> more problems)".
+  string summary = 9;
+}
+
+// The condition of a compare-and-swap commit: it lands only if these still hold, else `conflict`.
+message CommitExpect {
+  // The target's tip, from the check to the update of the target's ref.
+  optional string target_tip = 1;
+  // The store's revision, when the landing starts.
+  optional int64 revision = 2;
+}
+
+message CommitRequest {
+  TxnHandle txn = 1;
+  optional string target = 2;
+  // Skip the conflict check (the checks still run).
+  bool force = 3;
+  // Validate, build the merge and run the checks, but don't land (`would-land`).
+  bool dry_run = 4;
+  // Checks for this work.
+  repeated string accept = 5;
+  // Tries when another landing moves the target meanwhile (commits without `expect` only). Absent: 3.
+  optional uint32 max_attempts = 6;
+  // Never defer: reject instead of waiting for other work to land.
+  bool no_defer = 7;
+  CommitExpect expect = 8;
+}
+
+message CommitResponse {
+  ResponseHeader header = 1;
+  LandResult result = 2;
+}
+
+message AbortRequest {
+  TxnHandle txn = 1;
+  optional string reason = 2;
+  // Keep the task's landing reservation: the task will be done again.
+  bool redo = 3;
+}
+
+message AbortResponse {
+  ResponseHeader header = 1;
+  int64 txn_id = 2;
+  // Its task's reservation was released.
+  bool released = 3;
+  // The open transactions that read its unlanded code, warned.
+  repeated int64 readers_warned = 4;
+}
+
+message TxnLeaseRequest {
+  TxnHandle txn = 1;
+}
+
+message TxnLeaseResponse {
+  ResponseHeader header = 1;
+  // Absent: the workspace has no open transaction.
+  TxnLease lease = 2;
+}
+
+message WatchRequest {
+  // Every event with a revision greater than this one. Absent: the store's current revision when the request
+  // arrives (the `created` response says which).
+  optional int64 from_revision = 1 [json_name = "from"];
+  // Only the events of these transactions.
+  repeated int64 txns = 2;
+  // Only these kinds of event.
+  repeated string events = 3;
+  // Only the `invalidate` events whose warning matches (other events are not filtered by it).
+  WarningFilter filter = 4;
+}
+
+// The first response of a watch.
+message WatchCreated {
+  string watch_id = 1 [json_name = "watch"];
+  // The revision the watch starts after.
+  int64 from_revision = 2 [json_name = "from"];
+  // True when the request gave no `from`: `from` is the store's revision when the request arrived.
+  bool from_current = 3;
+}
+
+// The watch read too slowly for the server's history: the events it had not sent are gone, and the stream ends.
+// Read the state again (Invalidations, Status) and watch from `compact_revision` or later.
+message WatchCompacted {
+  int64 compact_revision = 1;
+}
+
+message WatchResponse {
+  ResponseHeader header = 1;
+  oneof kind {
+    WatchCreated created = 2;
+    WatchEvent event = 3;
+    WatchCompacted compacted = 4;
+  }
+}
+
+message LeaseGrantRequest {
+  string session = 1;
+  // Seconds, more than 0 and at most 86400. Absent: 60.
+  optional double ttl = 2;
+}
+
+message LeaseGrantResponse {
+  ResponseHeader header = 1;
+  int64 lease = 2;
+  double ttl = 3;
+  string session = 4;
+}
+
+message LeaseKeepAliveRequest {
+  int64 lease = 1;
+}
+
+message LeaseKeepAliveResponse {
+  ResponseHeader header = 1;
+  int64 lease = 2;
+  double ttl = 3;
+}
+
+message LeaseRevokeRequest {
+  int64 lease = 1;
+}
+
+message LeaseRevokeResponse {
+  ResponseHeader header = 1;
+  int64 lease = 2;
+  // The transactions expired.
+  repeated int64 expired = 3;
+}
+
+message StatusRequest {}
+
+// A server lease.
+message LeaseInfo {
+  int64 lease = 1;
+  string session = 2;
+  // Seconds.
+  double ttl = 3;
+  // Seconds left.
+  double left = 4;
+}
+
+message StatusResponse {
+  ResponseHeader header = 1;
+  string server = 2;
+  string version = 3;
+  int64 pid = 4;
+  string store = 5;
+  // Open connections on the socket. (Until 2026-11-24: the JSON protocol's, on serve.sock.)
+  int64 connections = 6;
+  // Hook events served.
+  int64 hooks = 7;
+  // Open watches.
+  int64 watches = 8;
+  // Events kept for watches.
+  int64 events = 9;
+  int64 compact_revision = 10;
+  repeated LeaseInfo leases = 11;
+  // Calls served.
+  int64 grpc_calls = 12;
+  // Open connections on the socket: the same as `connections`.
+  int64 grpc_connections = 13;
+}
+
+message RevisionRequest {}
+
+message StateRequest {
+  // The work: its transaction id (`12`), its workspace (id or name), its branch or its task. Absent: every open work
+  // (at the outer level: every branch with a summary).
+  optional string work = 1;
+  // `inner` or `outer`. Absent: inner when the store has the work, else outer (a branch, from refs and summaries).
+  optional string level = 2;
+  // The user the caller asks for (signals.events: another user's open work comes without `ahead` and `fits`): only a
+  // local caller (the Unix socket) may name one; over TCP it is the token's user. Absent: the caller's user.
+  optional string as_user = 3;
+}
+
+message StateResponse {
+  ResponseHeader header = 1;
+  // One per work, as `mascc state --json` prints it (spec/grpc.md "State": level, work, status, target, head,
+  // targetTip, behind, ahead, fits, landing, lander, asOf, unknown, and private when fields were left out).
+  repeated google.protobuf.Struct states = 2;
+}
+
+message ReloadPolicyRequest {}
+
+message ReloadPolicyResponse {
+  ResponseHeader header = 1;
+  // The policy differs from the one mascc last recorded: this call recorded the change (a `policy` event at the
+  // header's revision). False also when the server's tick saw the change first.
+  bool changed = 2;
+  // What changed, two levels deep (`profile`, `signals.events`, `automation.landing`, `isolation`, `rules` ...),
+  // split into what applies at once (to work in progress too) and what applies to new work only (the isolation level,
+  // where new workspaces go).
+  repeated string keys = 3;
+  repeated string at_once = 4;
+  repeated string new_work = 5;
+  // One sentence: what changed and when it applies, or that nothing did.
+  string summary = 6;
+  // The profile in force: awareness or isolation.
+  string profile = 7;
+  // The effective policy, as `mascc policy show --json` prints it.
+  google.protobuf.Struct policy = 8;
+  // The changed keys' values before and after.
+  google.protobuf.Struct before = 9;
+  google.protobuf.Struct after = 10;
+}
+
+message RevisionResponse {
+  ResponseHeader header = 1;
+}
+
+message HookRequest {
+  // The hook's arguments (after `hook`).
+  repeated string args = 1;
+  // Its stdin text.
+  string input = 2;
+  // Its working directory (absolute).
+  string cwd = 3;
+  // The digest of its environment (spec/grpc.md "What the hook does with a server"): served only when it is the server's.
+  string env = 4;
+  // Milliseconds since the hook started.
+  double elapsed = 5;
+  // The caller's identity variables (MASCC_AGENT, MASCC_OWNER, MASCC_TASK, MASCC_WORKSPACE, MASCC_SYNC,
+  // MASCC_HARNESS): the event runs with these, an absent one unset, whatever the server's environment has. They are
+  // not in `env`'s digest, so one server runs the hooks of several agents, users and workspaces.
+  map<string, string> identity = 6;
+}
+
+message HookResponse {
+  ResponseHeader header = 1;
+  int32 exit = 2;
+  string stdout = 3;
+  string stderr = 4;
+}
+
+message RegisterWorkspaceRequest {
+  // The workspace's kind and where it is.
+  WorkspaceLocator workspace = 1;
+  // Who it is for (an agent session's id), if anyone.
+  optional string owner = 2;
+  // A clone on another machine (kind clone only): the machine it is on, and its clone id (a random value the clone
+  // keeps in its config). The server never reads its directory; `locator` is its directory on that machine, for
+  // display.
+  optional string machine = 3;
+  optional string clone_id = 4;
+}
+
+message ListWorkspacesRequest {
+  // Only workspaces of this kind.
+  optional string kind = 1;
+}
+
+message ListWorkspacesResponse {
+  ResponseHeader header = 1;
+  repeated Workspace workspaces = 2;
+}
+
+message ForwardRequest {
+  // The workspace whose events these are (a clone's).
+  string workspace_id = 1;
+  // Its events, in order of `seq`.
+  repeated ForwardedEvent events = 2;
+  // The work-in-progress commit the clone published last: the server takes it in (from the shared remote) when it
+  // has not, also with no events (a publish after the last event).
+  optional string published = 3;
+}
+
+// One hook event of a clone on a machine without the coordinator, as its hook recorded it there.
+message ForwardedEvent {
+  // Its number in the workspace's sequence: 1, 2, 3, … with no gap. The server applies an event only once.
+  int64 seq = 1;
+  // The hook's arguments (after `hook`).
+  repeated string args = 2;
+  // Its stdin text (the harness's payload).
+  string input = 3;
+  // The clone's HEAD and branch at the event.
+  optional string head = 4;
+  optional string branch = 5;
+  // What only the clone's machine can work out, as JSON text: `{"preState": …}` at PreToolUse (the files before the
+  // call; with `"denied": <reason>` when the hook denied the call for a write lock), `{"accesses": […]}` at
+  // PostToolUse (the reads, writes and searches of the call); at PostToolUse and PostToolBatch also `"sync"`, the
+  // automatic sync the hook made (`target`, `tip`, `head` before it, `outcome`: `{"merged": {from, head, fastForward,
+  // files}}` or `{"skipped": {reason, files, detail}}`, `dirty`).
+  string capture = 6;
+  // The warnings (notification ids) the hook showed the agent at this event.
+  repeated int64 shown = 7;
+  // The work-in-progress commit the clone had published when the event was sent: the server takes it in first.
+  optional string published = 8;
+  // `$MASCC_AGENT` and `$MASCC_TASK` of the hook.
+  optional string agent_label = 9;
+  optional string task = 10;
+  // When the hook ran (ms since the epoch, on its machine's clock; informative: order is `seq`).
+  int64 ts = 11;
+}
+
+message ForwardResponse {
+  ResponseHeader header = 1;
+  // The highest `seq` applied for the workspace (after this call).
+  int64 applied = 2;
+  // What the events applied now had to say to their agent besides warnings (a lease note, a reactivated work), by
+  // session: shown at the session's next event.
+  repeated SessionText texts = 3;
+  // The workspace's news after these events.
+  NewsResponse news = 4;
+}
+
+message SessionText {
+  string session = 1;
+  string text = 2;
+}
+
+message NewsRequest {
+  string workspace_id = 1;
+}
+
+message NewsResponse {
+  ResponseHeader header = 1;
+  // Per session of the workspace (its root session: a subagent's warnings are its session's).
+  repeated SessionNews sessions = 2;
+  // The highest `seq` applied for the workspace.
+  int64 applied = 3;
+  // The write locks the workspace's writers must respect now (paths under a `deny` or `ask` rule that another
+  // workspace's open work holds), by path: the clone's hook denies or asks from them (spec/grpc.md "The forwarding
+  // process").
+  repeated WriteLock locks = 4;
+  // The rules that lock paths, as JSON text: `{"default_action": …, "path_rules": [{"paths": […], "on_conflict": …}],
+  // "unreachable": …}` (the policy's `default_action`, its path rules with an action, and `lease.unreachable`): what
+  // the hook does when it can't check a lock.
+  string lock_rules = 5;
+  // An automatic sync (automation.sync auto) the coordinator judged due for the workspace's work: the clone's hook
+  // merges `tip` of `target` in place at its next step (when the clone's HEAD is still `head`), and its next event
+  // says what it did (`capture.sync`).
+  SyncDue sync = 6;
+}
+
+message SyncDue {
+  int64 txn = 1;
+  string target = 2;
+  string tip = 3;
+  optional string head = 4;
+}
+
+// A write lock: a path another workspace's open work holds, and what a write to it is told.
+message WriteLock {
+  // Workspace-relative.
+  string path = 1;
+  // "deny" or "ask".
+  string decision = 2;
+  // The text for the agent (who holds it, and the rule).
+  string reason = 3;
+}
+
+message SessionNews {
+  string session = 1;
+  // The warnings one delivery would take, most severe first, each as the line the hook prints.
+  repeated NewsItem items = 2;
+  // How many more wait.
+  int64 more = 3;
+}
+
+message NewsItem {
+  int64 notification = 1;
+  string line = 2;
+  string severity = 3;
+}
+
+message PublishRequest {
+  // The clone (a workspace of kind clone).
+  string workspace_id = 1;
+  // Its HEAD (a commit) and its branch (absent: detached).
+  string head = 2;
+  optional string branch = 3;
+  // A git bundle (`git bundle create - HEAD --not <the target as the clone fetched it>`) of the commits the
+  // coordinator may lack: absent when HEAD is on the target already.
+  optional bytes bundle = 4;
+  // Every file that differs from HEAD (changed, added, untracked and not ignored, or deleted), as `git add -A` would
+  // stage it.
+  repeated PublishedFile files = 5;
+  // An operation in progress: the commits a merge brings in (MERGE_HEAD), whether a rebase runs, and its name
+  // (`a merge`, `a rebase`, `a cherry-pick`, `a revert`) when a sync must not run into it.
+  repeated string merging = 6;
+  bool rebasing = 7;
+  optional string busy = 8;
+  // The branch's reflog, as `git reflog show -n 200 --date=unix --format=%H%x09%gd%x09%gs refs/heads/<branch>` prints
+  // it (optional: the coordinator then tells the work's own commits by the target alone).
+  string reflog = 9;
+}
+
+message PublishedFile {
+  // Relative to the clone's root, with `/`.
+  string path = 1;
+  // Its bytes; absent: the file is deleted.
+  optional bytes content = 2;
+  bool executable = 3;
+}
+
+message PublishResponse {
+  ResponseHeader header = 1;
+  // The work-in-progress commit the coordinator made (the same state is the same commit).
+  string published = 2;
+}

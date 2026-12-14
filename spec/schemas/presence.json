@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "presence.json",
+  "title": "mascc status --task <key> --json, mascc status --all --json",
+  "description": "Who works where, for a host or an operator. `--task`: `{task, work}` (work null: no work recorded for the task and no attachment). `--all`: `{works}`, every open work of the repository, oldest first, then each attached task with nothing recorded yet. Times are Unix milliseconds.",
+  "anyOf": [
+    {
+      "type": "object",
+      "required": ["task", "work"],
+      "additionalProperties": false,
+      "properties": {
+        "task": { "type": "string" },
+        "work": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/work" }] }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["works"],
+      "additionalProperties": false,
+      "properties": { "works": { "type": "array", "items": { "$ref": "#/$defs/work" } } }
+    }
+  ],
+  "$defs": {
+    "work": {
+      "type": "object",
+      "required": ["task", "txn_id", "state", "workspace", "agent", "title", "for", "branch", "paths_read", "paths_written", "last_activity", "queued_warnings", "attached", "paused"],
+      "additionalProperties": false,
+      "properties": {
+        "task": { "type": ["string", "null"], "description": "Its task key (MASCC_TASK, attach --task)." },
+        "txn_id": { "type": ["integer", "null"], "minimum": 1, "description": "null: an attached task whose agent made no call yet." },
+        "state": { "description": "null with txn_id null.", "anyOf": [{ "type": "null" }, { "enum": ["open", "prepared", "landed", "abandoned"] }] },
+        "workspace": {
+          "type": "object",
+          "required": ["id", "kind"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "description": "Unique within the repository's store only (an attached workspace's id is derived from the machine and the task key: spec/store.md §7.4)." },
+            "kind": { "type": "string" }
+          }
+        },
+        "agent": { "type": ["string", "null"], "description": "attach --agent, else its sessions' label (MASCC_AGENT)." },
+        "title": { "type": ["string", "null"] },
+        "for": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"], "description": "null for an attached work (its host's)." },
+        "paths_read": { "type": "array", "items": { "type": "string" }, "description": "Files it read, relative to the workspace, sorted." },
+        "paths_written": { "type": "array", "items": { "type": "string" }, "description": "Files it wrote, relative to the workspace, sorted." },
+        "last_activity": { "type": ["integer", "null"], "description": "Its last tool call (else when it began)." },
+        "queued_warnings": { "type": "integer", "minimum": 0, "description": "Warnings queued for it and not delivered yet." },
+        "attached": {
+          "description": "For an attached work; null for another kind.",
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["attached", "dir_present", "last_attached_at"],
+              "additionalProperties": false,
+              "properties": {
+                "attached": { "type": "boolean", "description": "A directory is attached to the task now (until land --record, abort --task, expiry)." },
+                "dir_present": { "type": "boolean", "description": "The attached directory exists on this machine." },
+                "no_dir": { "type": "boolean", "description": "Attached with no directory (`--no-dir`): the work is in a sandbox and its host reports its state; `dir_present` is false." },
+                "last_attached_at": { "type": ["integer", "null"], "description": "When the task was last attached." }
+              }
+            }
+          ]
+        },
+        "paused": {
+          "description": "Held by its host (`mascc workspace hold`, spec/store.md §5.2 \"Held\"): its lease does not expire and an attached work is not abandoned. null: not held (never, resumed, or its --until passed).",
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["reason", "since", "until"],
+              "additionalProperties": false,
+              "properties": {
+                "reason": { "type": ["string", "null"], "description": "hold --reason, as given (\"waiting on Alice\")." },
+                "since": { "type": "integer", "description": "When it was held (epoch ms)." },
+                "until": { "type": ["integer", "null"], "description": "When the hold ends by itself (hold --until; epoch ms); null: at a resume only." }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

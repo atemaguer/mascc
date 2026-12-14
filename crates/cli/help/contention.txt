@@ -1,0 +1,27 @@
+usage: mascc contention [options]
+
+The files and symbols (functions, classes, …) that active work contends for:
+more than one writer, or a reader and a writer, among the sessions of open
+transactions (work that hasn't landed or been aborted). For each: who (session,
+agent, workspace, transaction), what they did, and since when it is contended.
+Hottest first: the most writers, then the most readers, then the most recent.
+
+Symbols are found from each access's lines in that workspace's copy of the file
+(Python, TypeScript and JavaScript). A read of a whole file reads every symbol in
+it; a write without lines is counted for the file only.
+
+For files, pairwise findings:
+  write-write conflict        both sessions wrote the file
+  read-write anti-dependency  one session read it, the other wrote it (reported
+                              only when they did not both write)
+(JSON keeps the short codes: ww, rw.)
+Precision: when both accesses carry line ranges in the same file version
+(equal version_before) the finding says "overlapping lines Lx-y" or "disjoint lines";
+otherwise it is "file-level (different versions)".
+
+options:
+  --since <t>     only accesses since t (30s, 15m, 2h, 1d, or an ISO date)
+  --all           also work that has ended (landed or aborted), as before
+  --json          machine-readable output: one entry per file or symbol
+  --exit-code     exit 1 if any write-write conflict is overlapping or file-level
+  -h, --help      show this help

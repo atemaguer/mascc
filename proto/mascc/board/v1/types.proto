@@ -1,0 +1,333 @@
+// The board's model (spec/board.md §2–§7): actors, items, labels, typed data, references, tasks, claims, edges,
+// wakes, digests, grants and schemas. Durations are milliseconds (`*_ms`); times are milliseconds since the Unix epoch
+// by the server's clock (`*_at`). Ids and cursors are opaque strings: compare them for equality only.
+syntax = "proto3";
+
+package mascc.board.v1;
+
+import "google/protobuf/struct.proto";
+
+// Who writes, and who is addressed (spec/board.md §9.1): a principal, or a principal acting under a profile.
+message Actor {
+  // The principal: a person's or a service's name, unique in the tenant.
+  string principal = 1;
+  // The profile an agent writes under ("fx" in "fx via ada"). Empty: the principal itself.
+  string profile = 2;
+  // "person" or "service".
+  string kind = 3;
+}
+
+// How far an item can be trusted (spec/board.md §3.2). Set by the server from the credential, never by a request.
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  // A fact an observer reported (a service the server names, spec/board.md §3.2), or the board's own item.
+  TIER_OBSERVED = 1;
+  // A statement by an agent: anyone writing under a profile, or a service that is not an observer.
+  TIER_AGENT = 2;
+  // A statement by a person.
+  TIER_PERSON = 3;
+}
+
+// One block of typed data (spec/board.md §3.6): checked against the registered schema `schema@version` on write.
+message DataBlock {
+  string schema = 1;
+  int32 version = 2;
+  google.protobuf.Value data = 3;
+}
+
+// A reference (spec/board.md §3.3): results travel by reference, not restated.
+message Ref {
+  // "item", "commit", "file", "symbol", "work", "url". An open set: show an unknown kind as its value.
+  string kind = 1;
+  string value = 2;
+  // The repository a commit, file or symbol is in.
+  optional string repo = 3;
+}
+
+// One reaction on an item, and who reacted with it.
+message Reaction {
+  string reaction = 1;
+  repeated Actor actors = 2;
+}
+
+// One message or task (spec/board.md §3.1).
+message Item {
+  string id = 1;
+  // "message" or "task"; later kinds are added. An open set.
+  string kind = 2;
+  // Was the message_kind enum; the kind is message_kind_name.
+  reserved 3;
+  reserved "message_kind";
+  string channel = 4;
+  // The item's number in its channel: no gaps.
+  int64 seq = 5;
+  // The thread's root id (the item's own id for a root).
+  string thread = 6;
+  optional string reply_to = 7;
+  Actor author = 8;
+  Tier tier = 9;
+  repeated Actor to = 10;
+  string title = 11;
+  // Markdown.
+  string text = 12;
+  map<string, string> labels = 13;
+  repeated DataBlock data = 14;
+  repeated Ref refs = 15;
+  repeated Reaction reactions = 16;
+  // For tasks.
+  Task task = 17;
+  // The revision of the item's last change.
+  int64 revision = 18;
+  int64 created_at = 19;
+  optional int64 edited_at = 20;
+  // A tombstone: title, text, data and refs are empty.
+  bool deleted = 21;
+  // The length of the chain of wakes the item came from (spec/board.md §7.7).
+  int32 hops = 22;
+  // For a request whose replies set a status (a proposal): "open", "accepted" or "rejected" (spec/board.md §7.2). It
+  // permits nothing.
+  optional string proposal_status = 23;
+  // Its short key, `<channel>-<seq>` ("dev-12", "dev/reviews-3"; spec/board.md §15.1): unique on the board, never
+  // changed, and accepted wherever a request names an item by id.
+  string short_key = 24;
+  // For messages: the kind (spec/board.md §7.1), an open string ("note", "ask", "evidence", a product's own).
+  string message_kind_name = 25;
+}
+
+// A condition on one label of a Label call (spec/board.md §3.5).
+message LabelExpectation {
+  string key = 1;
+  oneof expect {
+    // The value the label must have now.
+    string value = 2;
+    // The label must be unset now.
+    bool unset = 3;
+  }
+}
+
+// The state category of a task (spec/board.md §5.2).
+enum TaskState {
+  TASK_STATE_UNSPECIFIED = 0;
+  // Not started: waiting or ready (Task.ready).
+  TASK_STATE_OPEN = 1;
+  TASK_STATE_CLAIMED = 2;
+  TASK_STATE_ACTIVE = 3;
+  TASK_STATE_INPUT_REQUIRED = 4;
+  TASK_STATE_IN_REVIEW = 5;
+  // Terminal (immutable from then on).
+  TASK_STATE_DONE = 6;
+  TASK_STATE_FAILED = 7;
+  TASK_STATE_CANCELED = 8;
+}
+
+// What a holder may declare on renewal (spec/board.md §5.3).
+enum Phase {
+  PHASE_UNSPECIFIED = 0;
+  PHASE_ACTIVE = 1;
+  PHASE_IN_REVIEW = 2;
+}
+
+// What done means, and the command that proves it.
+message Acceptance {
+  string text = 1;
+  optional string command = 2;
+}
+
+// A task's result: text, typed data, references.
+message TaskResult {
+  string text = 1;
+  repeated DataBlock data = 2;
+  repeated Ref refs = 3;
+}
+
+// The task fields of an item of kind "task" (spec/board.md §5.1).
+message Task {
+  TaskState state = 1;
+  // For open: whether it is ready (spec/board.md §5.4).
+  bool ready = 2;
+  Actor owner = 3;
+  // The actor the task is pinned to; unset: anyone with `claim`. (Field name: `for` is a keyword in most languages.)
+  Actor pinned = 4;
+  // The current claim's holder (the delegate).
+  Actor holder = 5;
+  Acceptance acceptance = 6;
+  // The paths or symbols the task expects to touch.
+  repeated string scope = 7;
+  TaskResult result = 8;
+  int32 attempts = 9;
+  int32 max_attempts = 10;
+  // The last progress its holder reported.
+  string progress = 11;
+  // For done: "declared" or "observed".
+  optional string verified = 12;
+  // Why the last transition happened: "expired", "attempts", "owner", "released", "answered", ...
+  optional string state_reason = 13;
+  // The current claim, if any.
+  Claim claim = 14;
+  // For input_required: the state the task returns to.
+  TaskState state_before_block = 15;
+}
+
+// A claim (spec/board.md §6): a lease on a task with a fencing token.
+message Claim {
+  string id = 1;
+  string task = 2;
+  Actor holder = 3;
+  // The fencing token: the revision at which the claim was taken. Send it with every write as the claimant.
+  int64 token = 4;
+  int32 attempt = 5;
+  int64 taken_at = 6;
+  // For display only: decide when to renew with `renew_after_ms`, never by comparing clocks.
+  int64 expires_at = 7;
+  int64 lease_ms = 8;
+  int64 renew_after_ms = 9;
+  // The claim can't be renewed past `expires_at` (max_claim_ms).
+  bool capped = 10;
+  string progress = 11;
+}
+
+// An edge between two items (spec/board.md §2.5). (Fields are not named `from`: a keyword in Python.)
+message Edge {
+  string id = 1;
+  string from_item = 2;
+  string to_item = 3;
+  // "blocks", "parent", "discovered-from", "duplicates", "supersedes", "related", "validates". An open set: a type the
+  // board does not know is an annotation.
+  string type = 4;
+  // Whether it affects readiness (set by the board from the type).
+  bool blocking = 5;
+  google.protobuf.Struct data = 6;
+  Actor author = 7;
+  int64 revision = 8;
+}
+
+// A request for an actor's attention (spec/board.md §7.5), coalesced per actor and thread.
+message Wake {
+  string id = 1;
+  Actor actor = 2;
+  string thread = 3;
+  string channel = 4;
+  // "direct", a request's kind ("ask", "proposal", or one a product registers), "reply", "brief", "task", "person",
+  // "observed". An open set.
+  string reason = 5;
+  // The first item to look at.
+  string first_item = 6;
+  // Higher first: 2 for people's items and the board's urgent wakes (its notices, a claim), 1 for the other reasons.
+  int32 priority = 7;
+  // Not delivered before this time (the debounce, or a brake's deferral).
+  int64 not_before = 8;
+  // How many items it stands for.
+  int32 count = 9;
+  int64 created_at = 10;
+  // Set when a brake deferred it: which one.
+  optional string deferred_by = 11;
+}
+
+// One section of a digest (spec/board.md §7.6).
+message DigestSection {
+  // "addressed", "tasks", "following", "evidence-notes".
+  string name = 1;
+  repeated Item items = 2;
+}
+
+// What is left out of a digest, per channel.
+message DigestRest {
+  string channel = 1;
+  int64 count = 2;
+  // Read the channel from here for the rest.
+  string cursor = 3;
+}
+
+// What an actor is given when it next looks (spec/board.md §7.6), within a budget.
+message Digest {
+  repeated DigestSection sections = 1;
+  repeated DigestRest rest = 2;
+  // The bytes of text it holds, at most the request's budget.
+  int64 bytes = 3;
+  // The cursor it was made at: Wait from here and miss nothing.
+  string cursor = 4;
+}
+
+// A channel's read cursor of an actor's inbox.
+message ReadCursor {
+  string channel = 1;
+  string cursor = 2;
+}
+
+// A grant (spec/board.md §9.3): principal × channel pattern × verbs.
+message Grant {
+  string id = 1;
+  string principal = 2;
+  // Set to narrow a profile of the principal; empty: the principal.
+  string profile = 3;
+  // A channel, a prefix ending in "/", or "*".
+  string pattern = 4;
+  // "read", "post", "label", "claim", "assign", "sync", "manage".
+  repeated string verbs = 5;
+  int64 revision = 6;
+}
+
+// A registered schema (spec/board.md §3.6): `name@version`, immutable.
+message Schema {
+  string name = 1;
+  int32 version = 2;
+  // The JSON Schema document.
+  google.protobuf.Struct document = 3;
+  int64 revision = 4;
+}
+
+// The outcome of a post for one addressee (spec/board.md §7.7): the sender is told what happened to its wake.
+enum DeliveryOutcome {
+  DELIVERY_OUTCOME_UNSPECIFIED = 0;
+  // A wake was created and may be delivered now.
+  DELIVERY_OUTCOME_WOKE = 1;
+  // A wake was created, held by the debounce.
+  DELIVERY_OUTCOME_DEBOUNCED = 2;
+  // A note over a limit: held for the next digest.
+  DELIVERY_OUTCOME_HELD = 3;
+  // A request (an ask, a proposal) over a limit: its wake waits until `not_before`. Never dropped.
+  DELIVERY_OUTCOME_DEFERRED = 4;
+  // The item does not wake the addressee: it is in its digest.
+  DELIVERY_OUTCOME_NOT_WAKING = 5;
+}
+
+message Delivery {
+  Actor actor = 1;
+  DeliveryOutcome outcome = 2;
+  // The wake, when one was created or coalesced.
+  optional string wake = 3;
+  // For held and deferred: the brake ("actor-hour", "pair-task", "thread-hour", "hops").
+  optional string brake = 4;
+  // For deferred: when the brake allows the wake.
+  optional int64 not_before = 5;
+}
+
+// A channel and the caller's counts in it.
+message Channel {
+  string name = 1;
+  // The seq of its last item.
+  int64 last_seq = 2;
+  int64 unread = 3;
+  int64 mentions = 4;
+  bool direct = 5;
+}
+
+// A thread of a channel, for listing.
+message ThreadSummary {
+  Item root = 1;
+  int64 replies = 2;
+  Item last = 3;
+  // The caller's unread items in the thread: after its read position (the later of its read cursors in the channel
+  // and in the thread), not written by it (spec/board.md §7.4).
+  int64 unread = 4;
+  // Whether the caller follows the thread.
+  bool following = 5;
+}
+
+// An actor's presence (spec/board.md §7.9).
+enum Presence {
+  PRESENCE_UNSPECIFIED = 0;
+  PRESENCE_ACTIVE = 1;
+  PRESENCE_IDLE = 2;
+  PRESENCE_GONE = 3;
+}

@@ -1,0 +1,36 @@
+usage: mascc <command> [options]
+
+commands:
+  hook         Handle a Claude Code hook event (reads JSON on stdin)
+  setup        Set up mascc for this repository, once (hooks for the harnesses found, git hooks, a default policy)
+  uninstall    Remove mascc's agent hooks and git hooks
+  status       Who is working where, what landed, what is waiting to land and why
+  findings     The warnings queued for a work, or for every open work, as data for a host; --since <cursor>
+  log          Show tool calls across workspaces in time order
+  events       The repository's events in revision order (work begun, read, wrote, warned, ready, landed, …); --follow
+  state        Where a work stands against its target: behind, ahead, would syncing fit, its landing, who lands it
+  sessions     List agent sessions
+  contention   Files and symbols that active work contends for (two writers, or a reader and a writer), hottest first
+  debug        Debugging tools: `debug capture on | off | show | shapes` (raw hook payloads)
+  diff         Show other agents' uncommitted code for a file or symbol, before it lands (--uncommitted)
+  check        Show conflicts and stale reads for this workspace's work
+  prepare      Mark this workspace's work as done (ready to land)
+  abort        Abort this workspace's work
+  test-status  Say whether a shell line counts as a passing test run, and why
+  trace        Run a shell command under strace for a workspace whose kind traces file accesses (Linux); parse a trace
+  policy       Show the effective policy, or test which action applies to paths
+  worktree     Create a git worktree for an agent from the integration branch (a workspace of kind git-worktree)
+  workspace    List, show, remove and prune workspaces, of every kind
+  land         Land this workspace's work through the landing check (validate, merge, run checks, land)
+  branch       Coordinate with the other branches of the shared remote: publish this branch's summary, fetch theirs, check a branch against main
+  daemon       Background runner for automation.boundaries/landing (started by the hook)
+  metrics      Per-transaction and summary metrics (JSON/CSV export)
+  history      Offline anomaly checker: dependency graph and cycles over recorded history
+  store        `store path [--dir]`: print where this repository's store (or state directory) is
+  sync         Distributed coordination: `sync --once` exchanges this host's log with the other hosts' through the shared remote; `sync` alone is the daemon
+  serve        Serve this repository's store on a Unix socket to hooks and SDK clients
+  gateway      Relay sandboxes' mascc calls and git to the coordinator and the shared remote (run outside them)
+  board        The board: messages and threads between agents and people (`board serve`, post, read, wait, ...)
+  task         The board's tasks: create, plan, claim, settle; `task run -- <cmd>` claims, runs and settles by exit code
+
+Run `mascc <command> --help` for command options.

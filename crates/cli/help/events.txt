@@ -1,0 +1,29 @@
+usage: mascc events [options]
+
+The repository's events, in revision order: work begun and ended, what it read
+and wrote, syncs, warnings, readiness, landings and their outcome
+(spec/grpc.md "Events"). Without --follow: the events since a revision (all
+of them by default), then exit. With --follow: from now (or --since), then as
+they happen, until stopped.
+
+options:
+  --since <rev>        the events with a revision greater than rev (default:
+                       0, or the store's revision now with --follow)
+  --kinds <k,...>      only these kinds: begun, ended, read, wrote, synced,
+                       warned, ready, invalidated, landing, landed, rejected,
+                       deferred, policy, state, target-moved, peeked (these
+                       three only when named)
+  --also <k,...>       these kinds too: without --kinds, the default kinds
+                       and these (--also peeked)
+  --txn <id>           only the events of this work (its transaction)
+  --task <t>           only the events of work on this task
+  --owner <user>       only the events of this user's work
+  --workspace <w>      only the events in this workspace (its id or name)
+  --attention <a>      how fine read and wrote are: off, files (default),
+                       symbols
+  --as <user>          see as this user (signals.events; default: you)
+  --coalesce <ms>      how long a burst of reads or writes may last and still
+                       be one event (default 250); how often --follow reads
+  --follow, -f         keep following, until stopped (Ctrl-C)
+  --json               one JSON object per line (NDJSON)
+  -h, --help           show this help

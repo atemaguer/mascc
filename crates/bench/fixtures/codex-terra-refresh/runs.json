@@ -1,0 +1,1128 @@
+[
+  {
+    "agent": "codex",
+    "condition": "warn+sync",
+    "mascc": true,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "gpt-6.1-terra",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 0,
+    "brokenPassedVisible": 0,
+    "rejections": 0,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 0,
+    "agentRuns": [
+      {
+        "agent": "codex",
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 17917,
+        "costUsd": null,
+        "inputTokens": 52158,
+        "cacheReadTokens": 25728,
+        "cacheCreationTokens": 0,
+        "outputTokens": 545,
+        "usage": {
+          "input_tokens": 52158,
+          "cached_input_tokens": 25728,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 545,
+          "reasoning_output_tokens": 7
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 201,
+        "transcript": "transcripts/warn+refresh-seed1-t4-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 19864,
+        "costUsd": null,
+        "inputTokens": 54468,
+        "cacheReadTokens": 39936,
+        "cacheCreationTokens": 0,
+        "outputTokens": 579,
+        "usage": {
+          "input_tokens": 54468,
+          "cached_input_tokens": 39936,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 579,
+          "reasoning_output_tokens": 0
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 153,
+        "transcript": "transcripts/warn+refresh-seed1-t3-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 37723,
+        "costUsd": null,
+        "inputTokens": 153079,
+        "cacheReadTokens": 137600,
+        "cacheCreationTokens": 0,
+        "outputTokens": 1163,
+        "usage": {
+          "input_tokens": 153079,
+          "cached_input_tokens": 137600,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1163,
+          "reasoning_output_tokens": 0
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 48,
+        "transcript": "transcripts/warn+refresh-seed1-t1-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 38577,
+        "costUsd": null,
+        "inputTokens": 166424,
+        "cacheReadTokens": 135552,
+        "cacheCreationTokens": 0,
+        "outputTokens": 1221,
+        "usage": {
+          "input_tokens": 166424,
+          "cached_input_tokens": 135552,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1221,
+          "reasoning_output_tokens": 18
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 101,
+        "transcript": "transcripts/warn+refresh-seed1-t2-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 46801,
+        "costUsd": null,
+        "inputTokens": 170651,
+        "cacheReadTokens": 154496,
+        "cacheCreationTokens": 0,
+        "outputTokens": 1403,
+        "usage": {
+          "input_tokens": 170651,
+          "cached_input_tokens": 154496,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1403,
+          "reasoning_output_tokens": 17
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 0,
+        "transcript": "transcripts/warn+refresh-seed1-t0-0.jsonl"
+      }
+    ],
+    "costUsd": null,
+    "calls": 38,
+    "bashCalls": 38,
+    "readsObserved": 108,
+    "noticesDelivered": 2,
+    "committedVerdictReadCommitted": "serializable",
+    "committedVerdictReadSet": "serializable",
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [],
+    "probes": [],
+    "brokenFixed": 0,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 48
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 101
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 153
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 201
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 21688,
+        "line": 0
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 25230,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 41527,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 44654,
+        "line": 0
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 48591,
+        "line": 0
+      }
+    ],
+    "metrics": {
+      "makespanMs": 48591,
+      "landMedianMs": 41479,
+      "landMaxMs": 48591,
+      "agentMs": 160882,
+      "agentRuns": 5,
+      "repairs": 0,
+      "redos": 0,
+      "turns": 5,
+      "inputTokens": 596780,
+      "outputTokens": 4911,
+      "cacheReadTokens": 493312,
+      "cacheCreationTokens": 0,
+      "costUsd": null,
+      "correct": 5,
+      "broken": 0,
+      "brokenFixed": 0,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 0,
+      "givenUp": 0,
+      "correctPerHour": 370.4389701796629,
+      "correctPerUsd": null,
+      "wastedRuns": 0,
+      "wastedMs": 0,
+      "wastedCostUsd": null,
+      "wastedInputTokens": 0,
+      "wastedOutputTokens": 0,
+      "allCorrect": true,
+      "untilAllCorrectMs": 48591
+    },
+    "log": [
+      "t4 (disruptor h1): landed",
+      "t3 (disruptor h0): landed",
+      "t1 (feature h2): landed",
+      "t2 (feature h0): landed",
+      "t0 (feature h1): landed",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by note 12.1 s after the write, 0.5 s after the landing; adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by note 11.6 s after the write, 2.1 s after the landing; adapted before integrating"
+    ],
+    "startedAt": "2026-11-14T02:08:18.596Z",
+    "endedAt": "2026-11-14T02:09:13.107Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 13666,
+        "landMs": 25230,
+        "firstIntegrationMs": 41631,
+        "aware": {
+          "kind": "note",
+          "atMs": 25750
+        },
+        "fromWriteMs": 12084,
+        "fromLandMs": 520,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.31324364258495996,
+        "exposedShareCalls": 0.45454545454545453,
+        "adaptFromLandMs": 7335,
+        "warningInContext": true,
+        "afterWarning": "A concurrent change updated the helper to require a scale argument. I\u2019ll reread the affected files, update the functions already added, and rerun the suite before moving to m14."
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 12203,
+        "landMs": 21688,
+        "firstIntegrationMs": 46867,
+        "aware": {
+          "kind": "note",
+          "atMs": 23758
+        },
+        "fromWriteMs": 11555,
+        "fromLandMs": 2070,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.24689643383688384,
+        "exposedShareCalls": 0.36363636363636365,
+        "adaptFromLandMs": 10163,
+        "warningInContext": true,
+        "afterWarning": "A concurrent change updated `h1` to return a tuple. I\u2019ll update the three new functions to use its integer result and rerun the suite before continuing."
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 21688
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 25230
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 41527
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 44654
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 48591
+      }
+    ],
+    "notes": [
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 23758,
+        "kind": "refresh",
+        "severity": "high",
+        "path": "pkg/h1.py",
+        "message": "mascc merged main into this worktree (your uncommitted changes are kept). It brings t3's change to other files and t3's change to other files and t4's change to other files (and 1 more landing). Read pkg/h1.py, pkg/m0.py, pkg/m1.py (+1 more) again before you edit them. Your code still uses the old version; update it:\n  h1 (pkg/h1.py): changed what h1 returns: `return x + 9` \u2192 `return x + 9, x`\n    Now: `def h1(x)`\n    Returns: `return x + 9, x`\n    Your code that uses it (check it): pkg/m0.py:14, pkg/m1.py:14, pkg/m2.py:14",
+        "hookMs": 558,
+        "timedOut": false,
+        "inContext": true
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 25750,
+        "kind": "refresh",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "mascc merged main into this worktree (your uncommitted changes are kept). It brings t3's change to other files and t3's change to other files and t4's change to other files (and 1 more landing). Read pkg/h0.py, pkg/m10.py, pkg/m11.py (+2 more) again before you edit them. Your code still uses the old version; update it:\n  h0 (pkg/h0.py): changed the signature of h0 (added a parameter: scale): `def h0(x)` \u2192 `def h0(x, scale)` and what it returns: `return x + 7` \u2192 `return (x + 7) * scale`. Callers must pass scale.\n    Now: `def h0(x, scale)`\n    Returns: `return (x + 7) * scale`\n    Your calls that still use the old version: pkg/m10.py:14, pkg/m11.py:14, pkg/m12.py:14 (+1 more)",
+        "hookMs": 468,
+        "timedOut": false,
+        "inContext": true
+      }
+    ],
+    "uncommitted": {
+      "reads": 0,
+      "perTask": {},
+      "warningReads": 0,
+      "dependencies": 0,
+      "dependenciesBySource": {
+        "command": 0,
+        "warning": 0
+      },
+      "waits": [],
+      "warnedChanged": 0,
+      "warnedDropped": 0
+    },
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 46801,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 37723,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 38577,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 19864,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 17917,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 5,
+        "wastedRuns": 0,
+        "agentMs": 160882,
+        "wastedMs": 0,
+        "costUsd": null,
+        "wastedCostUsd": null,
+        "wastedInputTokens": 0,
+        "wastedOutputTokens": 0,
+        "wastedCacheReadTokens": 0,
+        "wastedCacheCreationTokens": 0
+      }
+    },
+    "sync": {
+      "auto": 2,
+      "skipped": {
+        "not_relevant": 4
+      }
+    },
+    "sandboxDenials": [],
+    "block": 1,
+    "position": 1,
+    "loadStart": [
+      2.578125,
+      5.4375,
+      10.32666015625
+    ],
+    "loadEnd": [
+      3.98291015625,
+      5.39306640625,
+      10.005859375
+    ],
+    "versions": {
+      "mascc": "d6f479ccd93a4c3c3986d2d64d91217f9bc810b7",
+      "agent": "codex",
+      "agentCli": "codex-cli 0.163.0",
+      "model": "gpt-6.1-terra",
+      "node": "v22.22.3"
+    }
+  },
+  {
+    "agent": "codex",
+    "condition": "warn+check",
+    "mascc": true,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "gpt-6.1-terra",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 0,
+    "brokenPassedVisible": 0,
+    "rejections": 0,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 0,
+    "agentRuns": [
+      {
+        "agent": "codex",
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 15759,
+        "costUsd": null,
+        "inputTokens": 52811,
+        "cacheReadTokens": 48896,
+        "cacheCreationTokens": 0,
+        "outputTokens": 488,
+        "usage": {
+          "input_tokens": 52811,
+          "cached_input_tokens": 48896,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 488,
+          "reasoning_output_tokens": 0
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 218,
+        "transcript": "transcripts/warn+check-seed1-t4-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 16601,
+        "costUsd": null,
+        "inputTokens": 52305,
+        "cacheReadTokens": 48384,
+        "cacheCreationTokens": 0,
+        "outputTokens": 554,
+        "usage": {
+          "input_tokens": 52305,
+          "cached_input_tokens": 48384,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 554,
+          "reasoning_output_tokens": 8
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 148,
+        "transcript": "transcripts/warn+check-seed1-t3-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 37712,
+        "costUsd": null,
+        "inputTokens": 153290,
+        "cacheReadTokens": 133120,
+        "cacheCreationTokens": 0,
+        "outputTokens": 1155,
+        "usage": {
+          "input_tokens": 153290,
+          "cached_input_tokens": 133120,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1155,
+          "reasoning_output_tokens": 0
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 41,
+        "transcript": "transcripts/warn+check-seed1-t1-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 46610,
+        "costUsd": null,
+        "inputTokens": 203060,
+        "cacheReadTokens": 195584,
+        "cacheCreationTokens": 0,
+        "outputTokens": 1551,
+        "usage": {
+          "input_tokens": 203060,
+          "cached_input_tokens": 195584,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1551,
+          "reasoning_output_tokens": 0
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 101,
+        "transcript": "transcripts/warn+check-seed1-t2-0.jsonl"
+      },
+      {
+        "agent": "codex",
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 51099,
+        "costUsd": null,
+        "inputTokens": 218578,
+        "cacheReadTokens": 211456,
+        "cacheCreationTokens": 0,
+        "outputTokens": 1715,
+        "usage": {
+          "input_tokens": 218578,
+          "cached_input_tokens": 211456,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1715,
+          "reasoning_output_tokens": 11
+        },
+        "turns": 1,
+        "error": null,
+        "line": 0,
+        "atMs": 0,
+        "transcript": "transcripts/warn+check-seed1-t0-0.jsonl"
+      }
+    ],
+    "costUsd": null,
+    "calls": 43,
+    "bashCalls": 43,
+    "readsObserved": 135,
+    "noticesDelivered": 5,
+    "committedVerdictReadCommitted": "serializable",
+    "committedVerdictReadSet": "serializable",
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [],
+    "probes": [],
+    "brokenFixed": 0,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 41
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 101
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 148
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 218
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 19254,
+        "line": 0
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 22837,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 41829,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 50165,
+        "line": 0
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 53205,
+        "line": 0
+      }
+    ],
+    "metrics": {
+      "makespanMs": 53205,
+      "landMedianMs": 41788,
+      "landMaxMs": 53205,
+      "agentMs": 167781,
+      "agentRuns": 5,
+      "repairs": 0,
+      "redos": 0,
+      "turns": 5,
+      "inputTokens": 680044,
+      "outputTokens": 5463,
+      "cacheReadTokens": 637440,
+      "cacheCreationTokens": 0,
+      "costUsd": null,
+      "correct": 5,
+      "broken": 0,
+      "brokenFixed": 0,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 0,
+      "givenUp": 0,
+      "correctPerHour": 338.31406822667043,
+      "correctPerUsd": null,
+      "wastedRuns": 0,
+      "wastedMs": 0,
+      "wastedCostUsd": null,
+      "wastedInputTokens": 0,
+      "wastedOutputTokens": 0,
+      "allCorrect": true,
+      "untilAllCorrectMs": 53205
+    },
+    "log": [
+      "t4 (disruptor h1): landed",
+      "t3 (disruptor h0): landed",
+      "t1 (feature h2): landed",
+      "t2 (feature h0): landed",
+      "t0 (feature h1): landed",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by note 11.2 s after the write, -0.6 s after the landing; adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by note 8.7 s after the write, 0.1 s after the landing; adapted before integrating"
+    ],
+    "startedAt": "2026-11-14T02:09:13.110Z",
+    "endedAt": "2026-11-14T02:10:13.162Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 11026,
+        "landMs": 22837,
+        "firstIntegrationMs": 46787,
+        "aware": {
+          "kind": "note",
+          "atMs": 22206
+        },
+        "fromWriteMs": 11180,
+        "fromLandMs": -631,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.2398626904097833,
+        "exposedShareCalls": 0.23076923076923078,
+        "adaptFromLandMs": 9210,
+        "warningInContext": true,
+        "afterWarning": "A concurrent change on main altered the helper\u2019s signature. I\u2019ll merge main as authorized, inspect the updated helper, and fix and test the affected modules before continuing."
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 10700,
+        "landMs": 19254,
+        "firstIntegrationMs": 51171,
+        "aware": {
+          "kind": "note",
+          "atMs": 19351
+        },
+        "fromWriteMs": 8651,
+        "fromLandMs": 97,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.16929881210982603,
+        "exposedShareCalls": 0.14285714285714285,
+        "adaptFromLandMs": 12561,
+        "warningInContext": true,
+        "afterWarning": "A repository warning says the helper changed on `main`, so I\u2019ll merge that update and check its current interface before continuing."
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 19254
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 22837
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 41829
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 50165
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 53205
+      }
+    ],
+    "notes": [
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 19351,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/h1.py",
+        "message": "Re-read pkg/h1.py before relying on it; main changed L5 (07e1b8e) after you read it.",
+        "hookMs": 30,
+        "timedOut": false,
+        "inContext": true
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 22206,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "Re-read pkg/h0.py before relying on it; main changed L4-5 (7adb403) after you read it.",
+        "hookMs": 31,
+        "timedOut": false,
+        "inContext": true
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 22206,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m10.py",
+        "message": "main changed the signature of h0 (7adb403), which your change at L11-14 of pkg/m10.py uses; rebase onto main and update your code to the new signature.",
+        "hookMs": 31,
+        "timedOut": false,
+        "inContext": true
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 22206,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m11.py",
+        "message": "main changed the signature of h0 (7adb403), which your change at L11-14 of pkg/m11.py uses; rebase onto main and update your code to the new signature.",
+        "hookMs": 31,
+        "timedOut": false,
+        "inContext": true
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 26139,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m12.py",
+        "message": "main changed the signature of h0 (7adb403), which your change at L11-14 of pkg/m12.py uses; rebase onto main and update your code to the new signature.",
+        "hookMs": 31,
+        "timedOut": false,
+        "inContext": true
+      }
+    ],
+    "uncommitted": {
+      "reads": 0,
+      "perTask": {},
+      "warningReads": 0,
+      "dependencies": 0,
+      "dependenciesBySource": {
+        "command": 0,
+        "warning": 0
+      },
+      "waits": [],
+      "warnedChanged": 0,
+      "warnedDropped": 0
+    },
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 51099,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 37712,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 46610,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 16601,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 15759,
+          "wastedMs": 0,
+          "costUsd": null,
+          "wastedCostUsd": null,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 5,
+        "wastedRuns": 0,
+        "agentMs": 167781,
+        "wastedMs": 0,
+        "costUsd": null,
+        "wastedCostUsd": null,
+        "wastedInputTokens": 0,
+        "wastedOutputTokens": 0,
+        "wastedCacheReadTokens": 0,
+        "wastedCacheCreationTokens": 0
+      }
+    },
+    "sync": {
+      "auto": 0,
+      "skipped": {}
+    },
+    "sandboxDenials": [],
+    "block": 1,
+    "position": 2,
+    "loadStart": [
+      3.98291015625,
+      5.39306640625,
+      10.005859375
+    ],
+    "loadEnd": [
+      5.0205078125,
+      5.3896484375,
+      9.68603515625
+    ],
+    "versions": {
+      "mascc": "d6f479ccd93a4c3c3986d2d64d91217f9bc810b7",
+      "agent": "codex",
+      "agentCli": "codex-cli 0.163.0",
+      "model": "gpt-6.1-terra",
+      "node": "v22.22.3"
+    }
+  }
+]

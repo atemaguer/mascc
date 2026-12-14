@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "state.json",
+  "title": "mascc state --json: where one work stands against its target; also gRPC State's states, the SDKs' state(), and the `state` field of a `state` event",
+  "type": "object",
+  "required": ["level", "work", "status", "target", "head", "targetTip", "behind", "ahead", "fits", "landing", "lander", "asOf", "unknown"],
+  "properties": {
+    "level": { "enum": ["inner", "outer"], "description": "inner: from the store and the workspaces; outer: from refs and branch summaries only." },
+    "work": {
+      "description": "inner: who the work is (as an event's `work`; `txn` null for a branch no work of the store is on); outer: the branch, its author, whether its tip is on the remote, and its summary's ref.",
+      "type": "object",
+      "properties": {
+        "txn": { "type": ["integer", "null"] },
+        "session": { "type": ["string", "null"] },
+        "agent": { "type": ["string", "null"] },
+        "owner": { "type": "string" },
+        "workspace": { "type": "string" },
+        "workspaceName": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "task": { "type": ["string", "null"] },
+        "author": { "$ref": "#/$defs/person" },
+        "published": { "type": "boolean" },
+        "summary": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "status": { "enum": ["open", "committed", "aborted", null], "description": "The transaction's status (inner level); null at the outer level and for a branch with no work." },
+    "target": { "type": ["string", "null"] },
+    "head": { "type": ["string", "null"], "description": "The work's commit (its workspace's HEAD; the branch's tip)." },
+    "targetTip": { "type": ["string", "null"] },
+    "behind": {
+      "description": "The target's commits the work lacks; null when unknown.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["count", "by", "commits"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 0 },
+            "by": { "type": "array", "items": { "type": "string" }, "description": "Who: the works (agent and owner) or branches that landed them, else the commits' authors." },
+            "commits": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/behindCommit" }, "description": "Newest first, along the target's first parent (one per landing)." }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ahead": {
+      "description": "The work's commits the target lacks, and its uncommitted files (null: not known at this level); null when unknown.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["count", "commits", "fileCount", "files", "uncommitted"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 0 },
+            "commits": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/commit" } },
+            "fileCount": { "type": "integer", "minimum": 0 },
+            "files": { "type": "array", "items": { "type": "string" } },
+            "uncommitted": {
+              "anyOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["fileCount", "files"],
+                  "properties": { "fileCount": { "type": "integer", "minimum": 0 }, "files": { "type": "array", "items": { "type": "string" } } },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "fits": {
+      "description": "A preview of merging the target into the work (its uncommitted changes included); nothing changes. null when unknown or private.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["clean", "units", "at"],
+          "properties": {
+            "clean": { "type": "boolean" },
+            "units": { "type": "array", "items": { "$ref": "#/$defs/unit" } },
+            "at": {
+              "type": "object",
+              "required": ["work", "target"],
+              "properties": { "work": { "type": "string" }, "target": { "type": "string" } },
+              "additionalProperties": false,
+              "description": "The two commits it was computed for (the work's tip is a snapshot commit when its uncommitted changes count)."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "landing": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["none", "in-progress", "landed", "rejected", "deferred", "partial"] },
+        "by": { "description": "Who lands or landed it: `mascc land`, `commit()`, mascc's automatic landing; at the outer level, the committer of the merge." },
+        "since": { "type": "integer" },
+        "at": { "type": ["integer", "null"] },
+        "commit": { "type": ["string", "null"] },
+        "target": {},
+        "sentence": { "type": ["string", "null"] },
+        "findings": { "type": "array" },
+        "aborted": { "const": true }
+      },
+      "additionalProperties": false
+    },
+    "lander": {
+      "type": "object",
+      "required": ["by"],
+      "properties": {
+        "by": { "enum": ["mascc", "agent", "harness", "owner"] },
+        "when": { "enum": ["on-done", "on-turn", "auto", "manual"] },
+        "else": { "enum": ["agent", "harness"] },
+        "policy": { "type": "string" },
+        "who": { "$ref": "#/$defs/person" },
+        "how": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "asOf": {
+      "type": "object",
+      "properties": {
+        "revision": { "type": "integer", "minimum": 0 },
+        "refs": { "type": "object", "patternProperties": { "^refs/": { "type": ["string", "null"] } }, "additionalProperties": false },
+        "fetchedAt": { "type": ["integer", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "unknown": { "type": "array", "items": { "enum": ["uncommitted", "fits.uncommitted", "landingAttempts", "behind", "ahead", "fits"] } },
+    "private": { "type": "array", "items": { "enum": ["ahead", "fits"] }, "description": "Left out (null) for this reader: another user's open work under signals.events owners." }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "list": { "type": "array", "items": { "$ref": "#" } },
+    "person": {
+      "type": "object",
+      "properties": { "name": { "type": ["string", "null"] }, "email": { "type": ["string", "null"] } },
+      "additionalProperties": false
+    },
+    "commit": {
+      "type": "object",
+      "required": ["commit", "author", "subject", "time"],
+      "properties": {
+        "commit": { "type": "string" },
+        "author": { "$ref": "#/$defs/person" },
+        "subject": { "type": "string" },
+        "time": { "type": "integer", "description": "Committer time, ms since the epoch." }
+      },
+      "additionalProperties": false
+    },
+    "behindCommit": {
+      "type": "object",
+      "required": ["commit", "author", "subject", "time", "landing"],
+      "properties": {
+        "commit": { "type": "string" },
+        "author": { "$ref": "#/$defs/person" },
+        "subject": { "type": "string" },
+        "time": { "type": "integer" },
+        "landing": {
+          "description": "The landing this commit is, when known: a work mascc landed (inner), or a summarised branch merged (outer).",
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["who", "sentence"],
+              "properties": {
+                "txn": { "type": "integer" },
+                "work": { "type": "object" },
+                "branch": { "type": "string" },
+                "who": { "type": "string" },
+                "sentence": { "type": ["string", "null"] }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "unit": {
+      "type": "object",
+      "required": ["path", "lines"],
+      "properties": {
+        "path": { "type": "string" },
+        "lines": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "integer" }, { "type": "integer" }], "minItems": 2, "maxItems": 2 }, "description": "Lines of the common base both sides changed." },
+        "whole": { "const": true },
+        "symbols": { "type": "array", "items": { "type": "string" } },
+        "names": { "type": "array", "items": { "type": "string" }, "description": "Units of a text file: headings, keys." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

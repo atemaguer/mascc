@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "debug.json",
+  "title": "mascc debug capture <on | off | show | shapes> --json",
+  "description": "Each subcommand has its own shape, in $defs: `debug.json#/$defs/toggle` (on, off), `#/$defs/show`, `#/$defs/shapes`. The root accepts any of them. Raw payloads are a debugging aid, not a stable contract: their content is whatever the harness sent.",
+  "anyOf": [
+    { "$ref": "#/$defs/toggle" },
+    { "$ref": "#/$defs/show" },
+    { "$ref": "#/$defs/shapes" }
+  ],
+  "$defs": {
+    "toggle": {
+      "type": "object",
+      "description": "`debug capture on|off --json` (one line).",
+      "required": ["raw_capture", "env"],
+      "additionalProperties": true,
+      "properties": {
+        "raw_capture": { "type": "boolean", "description": "Capture is on in the store." },
+        "env": { "type": "boolean", "description": "MASCC_DEBUG_CAPTURE=1 is set in this environment (hooks that inherit it capture too)." }
+      }
+    },
+    "show": {
+      "type": "array",
+      "description": "`debug capture show --json`: the newest --limit payloads, oldest first.",
+      "items": {
+        "type": "object",
+        "required": ["id", "call_id", "session_id", "event", "tool_name", "ts", "payload"],
+        "additionalProperties": true,
+        "properties": {
+          "id": { "type": "integer" },
+          "call_id": { "type": ["integer", "null"] },
+          "session_id": { "type": ["string", "null"] },
+          "event": { "type": "string", "description": "The hook event name, e.g. PostToolUse." },
+          "tool_name": { "type": ["string", "null"] },
+          "ts": { "type": "integer" },
+          "payload": { "description": "The hook's stdin JSON, parsed (a string if it was not valid JSON)." }
+        }
+      }
+    },
+    "shapes": {
+      "type": "array",
+      "description": "`debug capture shapes --json`: per tool and event, the JSON key paths seen in a payload field (default tool_response).",
+      "items": {
+        "type": "object",
+        "required": ["tool_name", "event", "payloads", "missing", "paths"],
+        "additionalProperties": true,
+        "properties": {
+          "tool_name": { "type": ["string", "null"] },
+          "event": { "type": "string" },
+          "payloads": { "type": "integer", "minimum": 0 },
+          "missing": { "type": "integer", "minimum": 0, "description": "Payloads without the field." },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path", "types"],
+              "additionalProperties": true,
+              "properties": {
+                "path": { "type": "string", "description": "A key path from the field, e.g. `tool_response`, `tool_response.stdout`." },
+                "types": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "JSON type name → occurrences." }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

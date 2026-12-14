@@ -1,0 +1,31 @@
+usage: mascc history [options]
+
+Build the dependency graph of the recorded history (who read which version
+of which file, who overwrote it) and report cycles, Adya-style:
+  G0        only write-write edges (dirty writes)
+  G1c       write-write / write-read cycle (circular information flow)
+  G-single  exactly one read-write anti-dependency: forbidden by snapshot
+            isolation
+  G2        two or more anti-dependencies: write skew, allowed by snapshot
+            isolation but not serializable
+Transactions come from a boundary policy, so the same history can be
+re-sliced and compared (--compare).
+
+options:
+  --txn-policy <p>    branch | session | session-split | prompt | head-epoch | checkpoint (default: branch)
+  --granularity <g>   file | range (default: file)
+  --committed         only committed transactions (default: all but aborted)
+  --compare           run every boundary policy and print a comparison table
+  --policies <list>   with --compare: only these policies (comma-separated)
+  --reads <r>         all | read-committed | read-set (default: all).
+                      read-committed judges what landing.reads: read-committed
+                      claims: only reads the reader's changes depend on (by
+                      symbol) form edges, and delivered notices count as reads
+                      (dirty reads: G-SIa). read-set adds the read-version rule
+                      (v3): every committed line that uses an interface must
+                      use the version of it that the target it landed on has
+  --max-cycles <n>    stop enumerating after n cycles (default: 200)
+  --db <path>         analyse a copied state.db instead of this repo's store
+  --exit-code         exit 1 unless the history is serializable
+  --json              machine-readable output
+  -h, --help          show this help

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contention.json",
+  "title": "mascc contention --json",
+  "description": "An array with one entry per contended file or symbol (more than one writer, or a reader and a writer), hottest first. Only open transactions, unless --all. Times are Unix milliseconds. `ww` and `rw` here are pairwise access findings, not the finding rules of `mascc check`; their `severity` is a number (higher is worse), not a severity name.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["kind", "scope", "path", "symbol", "writers", "readers", "since", "heat", "severity", "findings", "sessions"],
+    "additionalProperties": true,
+    "properties": {
+      "kind": { "enum": ["file", "symbol"] },
+      "scope": { "enum": ["repo", "external"] },
+      "path": { "type": "string" },
+      "symbol": { "type": ["string", "null"], "description": "null for a file." },
+      "writers": { "type": "array", "items": { "$ref": "#/$defs/party" } },
+      "readers": { "type": "array", "items": { "$ref": "#/$defs/party" }, "description": "Sessions that read it and did not write it." },
+      "since": { "type": ["integer", "null"], "description": "When it became contended." },
+      "heat": { "type": "integer", "minimum": 0, "description": "2 × writers + readers." },
+      "severity": { "type": "integer", "description": "For a file: the highest severity of its pairwise findings; 0 for a symbol." },
+      "findings": { "type": "array", "items": { "$ref": "#/$defs/pairFinding" }, "description": "Files: the pairwise findings. Empty for a symbol." },
+      "sessions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["session_id", "workspaces", "modes", "accesses"],
+          "additionalProperties": true,
+          "properties": {
+            "session_id": { "type": "string" },
+            "workspaces": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["workspace_root", "branch"],
+                "additionalProperties": true,
+                "properties": { "workspace_root": { "type": ["string", "null"] }, "branch": { "type": ["string", "null"] } }
+              }
+            },
+            "modes": { "type": "array", "items": { "enum": ["read", "write"] } },
+            "accesses": { "type": "array", "items": { "$ref": "#/$defs/access" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "party": {
+      "type": "object",
+      "required": ["session_id", "label", "txn_id", "workspace_root", "branch", "since", "last"],
+      "additionalProperties": true,
+      "properties": {
+        "session_id": { "type": "string" },
+        "label": { "type": ["string", "null"] },
+        "txn_id": { "type": ["integer", "null"] },
+        "workspace_root": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "since": { "type": ["integer", "null"], "description": "Its first access." },
+        "last": { "type": ["integer", "null"], "description": "Its last access." }
+      }
+    },
+    "pairFinding": {
+      "type": "object",
+      "required": ["kind", "sessions", "reader", "writer", "first", "order", "precision", "lines", "access_ids", "relation", "severity"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": { "enum": ["ww", "rw"], "description": "ww: both wrote; rw: one read, the other wrote." },
+        "sessions": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "string" }], "minItems": 2, "maxItems": 2, "description": "ww: [first writer, second writer]; rw: [reader, writer]." },
+        "reader": { "type": ["string", "null"] },
+        "writer": { "type": ["string", "null"] },
+        "first": { "type": "string", "description": "The session whose access came first." },
+        "order": { "enum": ["read-before-write", "write-before-read", null] },
+        "precision": { "enum": ["overlapping", "file-level", "disjoint"] },
+        "lines": {
+          "anyOf": [
+            { "type": "null" },
+            { "type": "object", "required": ["start", "end"], "additionalProperties": true, "properties": { "start": { "type": "integer" }, "end": { "type": "integer" } } }
+          ]
+        },
+        "access_ids": { "type": "array", "prefixItems": [{ "type": "integer" }, { "type": "integer" }], "minItems": 2, "maxItems": 2 },
+        "relation": { "enum": ["subagent", "sibling", null] },
+        "severity": { "type": "integer" }
+      }
+    },
+    "access": {
+      "type": "object",
+      "required": ["access_id", "call_id", "session_id", "tool_name", "mode", "ts", "workspace_root", "branch", "line_start", "line_end", "old_start", "old_end", "version_before", "version_after"],
+      "additionalProperties": true,
+      "properties": {
+        "access_id": { "type": "integer" },
+        "call_id": { "type": "integer" },
+        "session_id": { "type": "string" },
+        "tool_name": { "type": ["string", "null"] },
+        "mode": { "enum": ["read", "write"] },
+        "ts": { "type": ["integer", "null"] },
+        "workspace_root": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "line_start": { "type": ["integer", "null"] },
+        "line_end": { "type": ["integer", "null"] },
+        "old_start": { "type": ["integer", "null"] },
+        "old_end": { "type": ["integer", "null"] },
+        "version_before": { "type": ["string", "null"] },
+        "version_after": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

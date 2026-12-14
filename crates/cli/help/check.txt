@@ -1,0 +1,64 @@
+usage: mascc check [options]
+
+examples:
+  mascc check --live      does anything block my landing, or concern my work?
+  mascc check             the findings `mascc land` would judge now
+  mascc check --live --verbose   everything, with snapshot, counters and fixes
+
+Show the conflicts and stale reads of this workspace's work: everything that
+changed on the integration branch (or, with --live, in other workspaces) since
+the work started, and that the work depends on. Reports:
+  phantom      phantom: a search you ran (Grep/Glob) would now return different files
+  ww           write-write conflict: you and the target (or, with --live, another
+               workspace) changed the same lines since your snapshot; the change
+               that lands first wins
+  stale_read   stale read: you read code the target (or another workspace) has since changed
+  write_skew   write skew. incoming: your changes use a symbol whose signature a
+               concurrent change altered; outgoing: you change a function's signature,
+               name or return, and the target has calls of it in the old form that
+               you didn't update
+  dirty_read   dirty read: you relied on another agent's change that hasn't landed (landing.reads: read-committed)
+  isolation_violation  cross-workspace access, or shared workspaces
+  read_version_mismatch  a changed line uses an interface in the version you read,
+               which the target doesn't have
+  opaque       Bash activity whose reads mascc can't observe
+
+By default shows the open work of the current workspace.
+
+options:
+  --target <branch>  integration branch (default: the branch the workspace was created from)
+  --live             also compare with other workspaces' uncommitted work; the
+                     text opens with a verdict ("Nothing blocks your landing;
+                     3 things from 2 other works." or "1 thing blocks your
+                     landing: …"; with a high overlap with unlanded work,
+                     "Nothing blocks your landing yet; … whoever of you lands
+                     second will have to resolve it"), then one group per
+                     other work, `path:lines`. Another work's uncommitted
+                     change never blocks your landing (exit 0 for it)
+  --all              show the open work of every workspace
+  --txn <id>         show one piece of work by its id (txn #<id>)
+  --json             machine-readable output (the reports, and "blocking": the
+                     number of blocking findings)
+  --format <f>       text (default), json (the same as --json), or sarif
+                     (SARIF 2.1.0, for code-scanning tools)
+  --warn             queue the findings as warnings for the agents of each
+                     piece of work (delivered on their next tool call)
+  --min-severity <s> with --warn: lowest severity to queue (high|medium|low;
+                     default: medium)
+  --checkpoints      attribute each call to the branch commit (checkpoint) whose
+                     work it is: the basis for validating or landing a prefix
+  --quiet            print nothing except errors (for git hooks)
+  --coalesce         with --all --warn (git hooks): one such check at a time;
+                     asked while one runs, it makes that one run once more and
+                     exits 0 at once; in a clone, it publishes the clone first
+                     (a joined clone only publishes: its coordinator checks)
+  --verbose          also show, under a finding about a changed definition, a
+                     short diff of that definition (--json always has it);
+                     with --live, the full report (snapshot, counters, fixes)
+  -h, --help         show this help
+
+Each finding is printed as `file:line:col  severity  message  [kind]`, with how
+to fix it on the line below.
+
+exit status (as linters use it): 0 no blocking finding, 1 at least one blocking
+finding (one that would stop `mascc land`), 2 wrong usage or an internal error.

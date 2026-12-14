@@ -1,0 +1,29 @@
+[package]
+name = "mascc-kernel"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. mascc's shared storage kernel: an ordered per-tenant event store (revisions, expectations, compare-and-set, idempotency, leases with fencing tokens, wait from a cursor), per-component migrations, SQLite and in-memory backends and a Postgres backend (feature `postgres`), the event envelope"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+# The Postgres backend (feature `postgres`): rust-postgres's synchronous client, pure Rust (no libpq), TLS by rustls.
+postgres = { version = "0.19", optional = true }
+tokio-postgres-rustls = { version = "0.13", optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
+webpki-roots = { version = "1", optional = true }
+getrandom = { version = "0.2", optional = true }
+ring = { version = "0.17", optional = true }
+rustls-native-certs = { version = "0.8", optional = true }
+
+[features]
+# A Postgres backend (`postgres::PostgresStore`), for a board shared by a team. Off by default: a local build carries no
+# Postgres client.
+postgres = ["dep:postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:webpki-roots", "dep:getrandom", "dep:ring", "dep:rustls-native-certs"]
+
+[dev-dependencies]
+tempfile = "3"

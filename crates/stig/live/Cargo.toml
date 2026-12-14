@@ -1,0 +1,21 @@
+[package]
+name = "mascc-stig-live"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's live awareness: warnings at hook time, reads of uncommitted code (diff --uncommitted), sync, the hook's lease check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-stig-core = { path = "../core" }
+mascc-stig-store = { path = "../store" }
+mascc-stig-git = { path = "../git" }
+mascc-stig-lang = { path = "../lang" }
+mascc-stig-check = { path = "../check" }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = "2"
+regex = "1"
+tempfile = "3"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "land.json",
+  "title": "mascc land --json",
+  "type": "object",
+  "required": ["target", "policySource", "results", "accumulated"],
+  "properties": {
+    "target": { "type": "string" },
+    "policySource": { "type": ["string", "null"], "description": "Path of the policy file used; null: built-in defaults. (Absent from the JSON text when undefined.)" },
+    "results": { "type": "array", "items": { "$ref": "#/$defs/result" } },
+    "accumulated": {
+      "type": "array",
+      "description": "Accumulated --accept checks (landing.accumulate) that every later landing runs.",
+      "items": {
+        "type": "object",
+        "required": ["command", "added_by_txn"],
+        "properties": { "command": { "type": "string" }, "added_by_txn": { "type": ["integer", "null"] } },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": ["txnId", "branch", "target", "result", "reason", "summary", "blocking", "belowThreshold", "checks", "attempts", "targetTip", "candidate", "notified", "waitsFor", "reserved", "landedCheckpoints", "held", "resolved"],
+      "properties": {
+        "txnId": { "type": "integer" },
+        "branch": { "type": ["string", "null"] },
+        "target": { "type": "string" },
+        "result": { "enum": ["landed", "rejected", "would-land", "deferred", "partial"], "description": "Exit code: rejected 1, deferred 3, partial 4, else 0 (rejected wins over partial, partial over deferred)." },
+        "reason": { "type": ["string", "null"] },
+        "summary": { "type": "string", "description": "One sentence a harness can show a person as it is: what happened, and for work that did not land, the main reason (the most severe blocking finding, else the first failed check, else reason), with how many more." },
+        "blocking": { "type": "array", "items": { "$ref": "finding.json" }, "description": "Findings that blocked the landing." },
+        "belowThreshold": { "type": "integer", "minimum": 0, "description": "Number of findings reported at \"warn\" only." },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["command", "source", "ok", "code", "ms", "output"],
+            "properties": {
+              "command": { "type": "string" },
+              "source": { "enum": ["markers", "setup", "policy", "accumulated", "accept"] },
+              "ok": { "type": "boolean" },
+              "code": { "type": ["integer", "null"] },
+              "ms": { "type": "number", "minimum": 0 },
+              "timedOut": { "type": "boolean" },
+              "output": { "type": "string", "description": "The last ~2 KB of stdout and stderr." }
+            },
+            "additionalProperties": false
+          }
+        },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "targetTip": { "type": ["string", "null"] },
+        "candidate": { "type": ["string", "null"], "description": "The commit the target moved to (or would move to)." },
+        "notified": { "type": "integer", "minimum": 0 },
+        "waitsFor": { "type": "array", "items": { "type": "integer" } },
+        "reserved": { "type": "array", "items": { "type": "string" } },
+        "landedCheckpoints": { "type": "array", "items": { "type": "string" } },
+        "held": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["commit", "subject", "why"],
+            "properties": { "commit": { "type": "string" }, "subject": { "type": "string" }, "why": { "type": "string" } },
+            "additionalProperties": false
+          }
+        },
+        "resolved": { "type": "array", "items": { "type": "string" } },
+        "readVersion": {
+          "type": "object",
+          "required": ["linesChecked", "uses"],
+          "properties": { "linesChecked": { "type": "integer" }, "uses": { "type": "integer" } },
+          "additionalProperties": false
+        },
+        "adopted": { "type": "string" },
+        "foreignBase": {
+          "type": "object",
+          "required": ["base", "commits", "from"],
+          "properties": {
+            "base": { "type": "string" },
+            "commits": { "type": "array", "items": { "type": "object", "required": ["sha", "subject"], "properties": { "sha": { "type": "string" }, "subject": { "type": "string" } }, "additionalProperties": false } },
+            "from": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        },
+        "checksSkipped": { "type": "boolean" },
+        "validatedAt": { "type": "array", "items": { "type": "string" }, "description": "Target tips validated against, one per attempt." },
+        "prepared": {
+          "type": "object",
+          "required": ["base", "moved"],
+          "properties": { "base": { "type": ["string", "null"] }, "moved": { "type": "boolean" } },
+          "additionalProperties": false
+        },
+        "unrecorded": { "type": "array", "items": { "type": "string" }, "description": "Landed or partial, but the store didn't take what follows the target's move (its record, warnings to other work): one sentence each. Absent when everything was recorded." },
+        "workspaceBroken": {
+          "type": "object",
+          "required": ["code", "why"],
+          "properties": {
+            "code": { "const": "workspace-broken" },
+            "why": { "enum": ["no_git", "gitdir_missing", "other_repository", "branch_missing", "no_common_history"] }
+          },
+          "additionalProperties": false,
+          "description": "Present when the work was rejected because its workspace's git link is broken (its .git file points to a git directory that is gone, the folder is no longer a worktree of the repository, its branch is gone, or it shares no history with the target); `reason` and `summary` are then the sentence that says so."
+        },
+        "wholeBranch": {
+          "type": "object",
+          "required": ["passes", "heldBy"],
+          "properties": {
+            "passes": { "const": true },
+            "heldBy": {
+              "type": "array",
+              "items": { "type": "object", "required": ["commit", "subject", "why"], "properties": { "commit": { "type": "string" }, "subject": { "type": "string" }, "why": { "type": "string" } }, "additionalProperties": false }
+            }
+          },
+          "additionalProperties": false,
+          "description": "Present when the work was rejected because the checkpoints that could land without the held ones failed a check of the candidate (a blocking finding, or a landing check) that the whole branch passes (merged with the target, or as the branch has it when it conflicts with the target): the partial landing was not done, and the whole branch is offered once what holds it back (heldBy) is resolved."
+        },
+        "readsRecorded": { "const": false, "description": "Present (false) when no hook and no SDK observation saw this work: it was judged from its diff alone, and stale reads were not checked. Absent when its reads were recorded." },
+        "alreadyLanded": {
+          "type": "object",
+          "required": ["by", "at", "commit"],
+          "properties": {
+            "by": { "type": "string", "description": "Who landed it: `mascc land`, `commit()`, or `mascc's automatic landing (automation.landing: on-turn)` (or on-done, auto)." },
+            "at": { "type": ["integer", "null"], "description": "When it landed (epoch ms)." },
+            "commit": { "type": ["string", "null"], "description": "The commit it landed as (the target's tip then)." }
+          },
+          "additionalProperties": false,
+          "description": "Present when the work had landed already when this landing was asked for (another caller's landing, mascc's own automatic one, which a landing waits for while it runs, or the same call sent again after its connection was lost): `result` is `landed`, and nothing was done now (spec/sdk.md \"Landing work twice\")."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

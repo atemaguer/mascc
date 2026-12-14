@@ -1,0 +1,22 @@
+usage: mascc abort [--txn <id> | --task <key> [--repo <dir>]] [--reason <text>] [--redo] [--json]
+
+Abort this workspace's work (or the work with id --txn): it ends, and it will
+not land. Its write locks are released. The task's reservation (priority after
+repeated rejections, landing.contention.starvation_after) is released too. The
+agents that read its unlanded code (with `mascc diff --uncommitted`, or in a
+warning that showed it) are warned: what they read will never land.
+
+The next tool call in that workspace starts new work. mascc normally sees an
+abort from git (a removed workspace or branch); this command is for orchestrators.
+
+options:
+  --txn <id>       abort one piece of work by its id (txn #<id>)
+  --task <key>     abort the open work of a task, and close its attachment
+                   (`mascc workspace attach`): its host ended it without landing
+  --repo <dir>     with --task: the repository (default MASCC_REPO, else this directory's)
+  --reason <text>  why (recorded with the abort)
+  --redo           the task will be done again: keep its reservation, so the
+                   retry keeps its priority, and let readers wait for the redo
+  --release        (the default now; still accepted)
+  --json           machine-readable output
+  -h, --help       show this help

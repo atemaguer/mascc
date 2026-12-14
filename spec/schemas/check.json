@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "check.json",
+  "title": "mascc check --json (also --format json)",
+  "type": "object",
+  "required": ["target", "blocking", "lifecycle", "transactions"],
+  "properties": {
+    "target": { "type": "string", "description": "The integration branch the work was checked against." },
+    "revision": { "type": "integer", "minimum": 0, "description": "The store revision the reports were computed at (spec/store.md §5.1)." },
+    "blocking": { "type": "integer", "minimum": 0, "description": "Number of findings that would stop `mascc land`. Exit code 1 when > 0." },
+    "lifecycle": {
+      "type": "array",
+      "description": "What mascc noticed in git while checking: a work committed (landed), aborted, or refreshed (its base moved).",
+      "items": {
+        "type": "object",
+        "required": ["txnId", "change", "detail"],
+        "properties": {
+          "txnId": { "type": "integer" },
+          "change": { "enum": ["committed", "aborted", "refreshed"] },
+          "detail": { "type": "object" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "transactions": { "type": "array", "items": { "$ref": "#/$defs/report" } },
+    "warnings": {
+      "description": "Only with --warn: what was queued.",
+      "type": "object",
+      "required": ["queued", "sessions", "duplicates", "undeliverable"],
+      "properties": {
+        "queued": { "type": "integer", "minimum": 0 },
+        "sessions": { "type": "integer", "minimum": 0 },
+        "duplicates": { "type": "integer", "minimum": 0 },
+        "undeliverable": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "report": {
+      "type": "object",
+      "required": ["txn", "target", "snapshot", "refreshes", "refreshesByMascc", "coverage", "writeSet", "findings"],
+      "properties": {
+        "txn": { "$ref": "txn.json" },
+        "lease": {
+          "type": "object", "required": ["state", "expiresAt", "renewedAt"], "additionalProperties": false,
+          "description": "The transaction's lease (spec/store.md §5.2).",
+          "properties": {
+            "state": { "enum": ["active", "expired", "none"], "description": "active; expired (its write locks and reservation were released; still open and landable); none (no lease, or closed)." },
+            "expiresAt": { "type": ["integer", "null"], "description": "Epoch ms; null: no lease, or closed." },
+            "renewedAt": { "type": ["integer", "null"], "description": "The store revision of its last renewal." }
+          }
+        },
+        "target": { "type": "string" },
+        "snapshot": {
+          "type": "object",
+          "required": ["base", "originalBase", "tip", "targetTip", "concurrentCommits"],
+          "properties": {
+            "base": { "type": ["string", "null"], "description": "The snapshot: merge-base of the target and the work (moved by syncs)." },
+            "originalBase": { "type": ["string", "null"] },
+            "tip": { "type": ["string", "null"], "description": "The workspace's HEAD." },
+            "targetTip": { "type": ["string", "null"] },
+            "concurrentCommits": { "type": "array", "items": { "type": "string" }, "description": "Target commits after the snapshot." }
+          },
+          "additionalProperties": false
+        },
+        "refreshes": { "type": "integer", "minimum": 0, "description": "Syncs (the base moved). The JSON keeps the old word." },
+        "refreshesByMascc": { "type": "integer", "minimum": 0 },
+        "writeSet": {
+          "type": "array", "items": { "type": "string" },
+          "description": "The files the work changed, as mascc counts them: repository-relative paths, sorted, measured from the snapshot base (the merge base with the target), so the files a merge or rebase of the target brought in, also one stopped on a conflict, are not in it. What the landing check and the rules judge as the work's own changes."
+        },
+        "coverage": {
+          "type": "object",
+          "required": ["calls", "failedCalls", "reads", "predicates", "writes", "execCalls", "unobservedWrites"],
+          "properties": {
+            "calls": { "type": "integer" },
+            "failedCalls": { "type": "integer" },
+            "reads": { "type": "integer" },
+            "predicates": { "type": "integer" },
+            "writes": { "type": "integer" },
+            "execCalls": { "type": "integer" },
+            "unobservedWrites": { "type": "array", "items": { "type": "string" } },
+            "predicatesEvaluated": { "type": "integer" },
+            "predicatesUnevaluable": { "type": "integer" }
+          },
+          "additionalProperties": false
+        },
+        "findings": { "type": "array", "items": { "$ref": "finding.json" } },
+        "prepared": {
+          "description": "Present when the work is prepared (mascc prepare).",
+          "type": "object",
+          "required": ["ts", "target", "base", "head"],
+          "properties": {
+            "ts": { "type": "integer" },
+            "target": { "type": "string" },
+            "base": { "type": ["string", "null"], "description": "Target tip it was validated against." },
+            "head": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        },
+        "checkpoints": { "type": "object", "description": "Only with --checkpoints. Internal shape, not contract." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

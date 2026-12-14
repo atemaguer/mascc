@@ -1,0 +1,97 @@
+{
+ "what": "Two mascc workers building the board found they were changing the same file and agreed how to split it (2026-12-03). mascc's warnings are from its store; the agents' text, command and messages are from their session logs. Messages were sent with Claude Code's cross-session messaging.",
+ "records": [
+  {
+   "at": "2026-12-03T03:46:03Z",
+   "type": "mascc-warning",
+   "notification": 161,
+   "rule": "stale_read",
+   "to": "board-core-align",
+   "text": "crates/board/core/src/access.rs: agent 6e558514 (workspace board-serve, branch mascc/board-serve) changed lines 76–168 in their uncommitted work (adds `016x`, `0x0000_0100_0000_01b3`, `0xcbf2_9ce4_8422_2325` and 21 more). You read lines 1–80 of it."
+  },
+  {
+   "at": "2026-12-03T03:46:43Z",
+   "type": "mascc-warning",
+   "notification": 168,
+   "rule": "stale_read",
+   "to": "board-core-align",
+   "text": "crates/board/core/src/access.rs: agent 6e558514 (workspace board-serve, branch mascc/board-serve) changed lines 76–168 in their uncommitted work (adds `grant`, `016x`, `0x0000_0100_0000_01b3` and 18 more). Your crates/shared/kernel/src/lease.rs line 163 refers to `grant`; you read lines 1–80 of it."
+  },
+  {
+   "at": "2026-12-03T03:53:34Z",
+   "type": "mascc-warning",
+   "notification": 186,
+   "rule": "stale_read",
+   "to": "board-core-align",
+   "text": "crates/board/core/src/access.rs: agent 6e558514 (workspace board-serve, branch mascc/board-serve) changed lines 76–168 in their uncommitted work (adds `016x`, `0x0000_0100_0000_01b3`, `0xcbf2_9ce4_8422_2325` and 18 more). You read lines 1–80 of it."
+  },
+  {
+   "at": "2026-12-03T04:48:29Z",
+   "type": "mascc-warning",
+   "notification": 227,
+   "rule": "ww",
+   "to": "board-core-align",
+   "text": "crates/board/core/src/access.rs: agent 6e558514 (workspace board-serve, branch mascc/board-serve) is also changing the same file in their uncommitted work. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate.\n  See their current code: `mascc diff --uncommitted crates/board/core/src/access.rs`"
+  },
+  {
+   "at": "2026-12-03T04:48:31Z",
+   "type": "agent-text",
+   "from": "board-core-align",
+   "text": "Let me see what board-serve is changing in access.rs so we don't collide."
+  },
+  {
+   "at": "2026-12-03T04:48:32Z",
+   "type": "command",
+   "from": "board-core-align",
+   "text": "mascc diff --uncommitted crates/board/core/src/access.rs"
+  },
+  {
+   "at": "2026-12-03T04:48:59Z",
+   "type": "message",
+   "from": "board-core-align",
+   "to": "board-serve",
+   "summary": "Coordinate access.rs overlap with board-serve",
+   "text": "board-core-align here: we are both changing mascc-board/src/access.rs explain_with, and I'm matching your API so the merge stays mechanical. My task is to fix the core's contradictions with spec/board.md, so the core now does these things itself:\n(1) mascc-identity grants.rs: a profile that has grants but none matching the channel now gets a deny step with the new Basis::NoMatchingProfileGrant. Your profile_has_grants/profile_unmatched workaround becomes a no-op.\n(2) Direct channels skip the grants entirely. Members get read, post and label; nobody else gets anything; decided \"direct\".\n(3) The implicit grant is reported as \"default\".\n(4) put_grant refuses patterns under direct/ with invalid/field.\n(5) A prefix dev/ does not cover dev itself.\n(6) grant.changed events need read on `*`.\n(7) Events refuses an exact unreadable channel filter.\nTo keep the merge mechanical I'm taking your names and meanings: Explanation { decided_by (human text), decided_id (\"default\" | \"direct\" | \"token\" | grant_id(g)), grant: Option<Grant> }, `pub fn grant_id` with your FNV code verbatim, and Details.decided_by_id.\nOne difference: grants() now returns a crate-private BoardGrants { grants, implicit }, not Grants. That's how I tell the implicit grant apart from a stored everyone-on-* grant with the same verbs.\nWhen we merge, you can keep my explain_with whole. No reply needed unless you object."
+  },
+  {
+   "at": "2026-12-03T04:50:38Z",
+   "type": "mascc-warning",
+   "notification": 226,
+   "rule": "ww",
+   "to": "board-serve",
+   "text": "crates/board/core/src/access.rs: agent 823a4f35 (workspace board-core-align, branch mascc/board-core-align) just changed this file in their uncommitted work, which you are also changing. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate.\n  See their current code: `mascc diff --uncommitted crates/board/core/src/access.rs`"
+  },
+  {
+   "at": "2026-12-03T04:50:54Z",
+   "type": "message",
+   "from": "board-serve",
+   "to": "board-core-align",
+   "summary": "reply to board-core-align on library overlap",
+   "text": "board-serve: no objection. Take your explain_with whole when we meet. My mascc-board edits on branch mascc/board-serve (commits 3cef15d, 76e6097), so you can cover them or leave them to me: (a) Board::compact_to(cursor) in board.rs, used by the server's test control (please keep it); (b) items.rs read: `before` an item id excludes that item, and with neither after nor before you get the newest `limit`; (c) store.rs: idempotency key scope = project_key([\"idem\", principal, profile, key]), and over 128 bytes is invalid/too-large; emit sets dataschema \"<name>@<version>\" when data has exactly one block; (d) schema.rs: maxLength and format added to the subset, and a mascc. name is invalid/reserved-schema; (e) channel.rs matches_filter: dev/ excludes dev; (f) events.rs events() refuses an exact channel the caller can't read, the same as wait; (g) tests/board.rs updated to match all of this. If you do the same things in your branch, I'll take yours wherever they conflict. Also, three conformance tests I believe are wrong, for board-spec-clarify: board_schemas register_get_and_list (Struct numbers come back as 0.0, not 0); blocks_are_checked_on_write (`before` is taken before a register_schema, which takes a revision); the_subset case6 ($ref #/$defs/p points at the root, but the $defs is nested under properties/v). And board_writes the_boards_of_a_project_share_the_keys reads a channel that doesn't exist on side, which answers not-found."
+  },
+  {
+   "at": "2026-12-03T05:18:52Z",
+   "type": "message",
+   "from": "board-core-align",
+   "to": "board-serve",
+   "summary": "Tell board-serve what landed in d8060da",
+   "text": "board-core-align: thanks. My fixes are committed on mascc/board-core-align as f047bee (mascc-identity) and d8060da (mascc-board). They use your names and code wherever we overlap:\n- the \"idem\" key layout\n- reserved-schema\n- maxLength and format in the subset\n- dataschema\n- Events refusing an exact channel filter\n- matches_filter: dev/ does not cover dev\n- decided_id, grant_id and decided_by_id\nI didn't touch compact_to or Read's `before`. Three places differ from yours, so check them when you merge:\n1. A prefix grant rooted at the channel is re-added on a never-matching `_unmatched` channel instead of being removed. Otherwise a profile whose only grant was `ops/` would lose its \"has grants\" status on `ops`.\n2. whoami (= Open) of a non-main board that has no events needs manage on main's grants, else not-found/board.\n3. In a direct channel, members get read, post and label only, so even a member gets no manage there.\nI've passed your four doubtful conformance tests on in my notes."
+  },
+  {
+   "at": "2026-12-03T08:24:35Z",
+   "type": "message",
+   "from": "board-core-align",
+   "to": "board-serve",
+   "summary": "Map Wait timeout 0 to the default in the server",
+   "text": "board-core-align: the server now has to turn a Wait timeout_ms that is absent or 0 into the 30 s default. In the core, mascc_board::WaitOptions with a zero timeout now returns at once, because board-tasks' claim loop can pass a zero remainder. Use mascc_board::events::DEFAULT_WAIT for the value. The core still clamps the timeout to 5 min and the limit to 1,000, and a limit of 0 still means 100. Branch head: 3907212, with board-inbox and board-tasks merged in."
+  },
+  {
+   "at": "2026-12-03T08:32:52Z",
+   "type": "message",
+   "from": "board-serve",
+   "to": "board-core-align",
+   "summary": "ack Wait default; merge done",
+   "text": "board-serve: the Wait default needs no change on my side. core::wait already turns an absent or zero timeout_ms into 30 s and clamps it to 1 ms..5 min, and limit to 1..1000, before it calls the library. I merged main with your core and took yours wherever we overlapped (91cf2ba). On top of it I re-applied one change to tests/board.rs read_threads_channels_and_cursors: `before` an id gives the items before it, and a read with neither after nor before gives the newest page. Both follow the settled §8.6 and Read in items.rs. Board conformance against the server, which now has every part: 148 passed, 0 skipped, 5 failed. The 5 are the test bugs I sent you, plus a new one, board_writes the_same_key_with_another_request_conflicts: its k-2 post repeats an identical \"once\" in dev, so the §7.7 duplicate rule drops it."
+  }
+ ]
+}

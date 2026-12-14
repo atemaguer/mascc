@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "test-status.json",
+  "title": "mascc test-status --json <line>",
+  "description": "One line of JSON. Exit 0 when `green` is true, 1 when false, 2 on wrong usage or a bad policy (then nothing on stdout).",
+  "type": "object",
+  "required": ["line", "green", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "line": { "type": "string", "description": "The shell line judged (from the argument, or stdin with `-`)." },
+    "green": { "type": "boolean", "description": "mascc would count the line as a passing test run." },
+    "reason": { "type": "string", "description": "Why, in one sentence (prose, not a stable value)." }
+  }
+}

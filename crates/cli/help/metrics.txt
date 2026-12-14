@@ -1,0 +1,12 @@
+usage: mascc metrics [options]
+
+Per-transaction metrics (calls, accesses, notices, syncs, landings) and a
+summary (throughput, reject rate, notice latency). Reads only the store.
+
+options:
+  --since <t>    only transactions that began or had calls since t
+                 (30s, 15m, 2h, 1d, or an ISO date)
+  --json         {"summary": ..., "transactions": [...]}
+  --csv          one row per transaction (TxnMetrics field order)
+  --db <path>    read this state.db (e.g. an archived copy) instead of the repo's store
+  -h, --help     show this help

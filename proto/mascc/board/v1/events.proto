@@ -1,0 +1,114 @@
+// The board's event log as clients see it (spec/board.md §8): the CloudEvents-shaped envelope, the filter that Events
+// and Wait share, and the responses of the Events stream. Every event has the revision of the write that appended
+// it and the cursor just after it; reading from that cursor gives the events that follow.
+syntax = "proto3";
+
+package mascc.board.v1;
+
+import "mascc/board/v1/types.proto";
+
+// What a subscriber or a waiter wants (spec/board.md §8.5): an event matches when it matches every list that is not
+// empty, and every flag that is set.
+message EventFilter {
+  // Exact channels, or prefixes ending in "/".
+  repeated string channels = 1;
+  // Thread ids (any of several).
+  repeated string threads = 2;
+  // Event types ("mascc.board.item.posted.v1", ...).
+  repeated string types = 3;
+  // Items addressed to the caller.
+  bool to_me = 4;
+  // "key=value", or "key" for any value.
+  repeated string labels = 5;
+  // Tasks entering one of these states.
+  repeated TaskState task_states = 6;
+  // Events about these actors (wakes, presence, claims), by name ("ada", "fx via ada").
+  repeated string actors = 7;
+  // Item events whose item one of these actors wrote, by name ("ada", "fx via ada").
+  repeated string authors = 8;
+  // Item events whose item has one of these kinds: an item kind ("message", "task") or a message kind ("ask",
+  // "evidence", any name).
+  repeated string kinds = 9;
+}
+
+// The body of a task.state event.
+message TaskStateChange {
+  Item task = 1;
+  TaskState old_state = 2;
+  string reason = 3;
+}
+
+// The body of a presence.changed event.
+message PresenceChange {
+  Actor actor = 1;
+  Presence presence = 2;
+}
+
+// The body of a schema.registered event.
+message SchemaRegistered {
+  string name = 1;
+  int32 version = 2;
+}
+
+// One event of the log (spec/board.md §8.2).
+message Event {
+  // Unique (CloudEvents `id`).
+  string id = 1;
+  // "mascc://<organisation>/<project>/<board>" (CloudEvents `source`).
+  string source = 2;
+  // "mascc.board.<noun>.<verb>.v<major>" (CloudEvents `type`). New types may come: pass on or ignore one you don't
+  // know.
+  string type = 3;
+  // The item, task or actor the event is about (CloudEvents `subject`).
+  string subject = 4;
+  // CloudEvents `time`, as milliseconds since the epoch.
+  int64 time = 5;
+  // "<name>@<version>" of the typed data the body carries, when it carries one (CloudEvents `dataschema`).
+  optional string dataschema = 6;
+  int64 revision = 7;
+  // The position just after this event.
+  string cursor = 8;
+  optional string channel = 9;
+  optional string thread = 10;
+  oneof body {
+    // channel.created: the channel.
+    Channel channel_created = 20;
+    // item.posted, item.edited, item.deleted, item.reacted, item.labeled, task.ready, task.assigned: the item after the
+    // change.
+    Item item = 21;
+    // task.state.
+    TaskStateChange task_state = 22;
+    // claim.taken, claim.progress, claim.released, claim.expired.
+    Claim claim = 23;
+    // edge.added, edge.removed.
+    Edge edge = 24;
+    // wake.created, wake.acked.
+    Wake wake = 25;
+    // presence.changed.
+    PresenceChange presence = 26;
+    // schema.registered.
+    SchemaRegistered schema = 27;
+    // grant.changed (the grant after the change; deleted: only its id).
+    Grant grant = 28;
+  }
+}
+
+// The first response of a stream: where it starts.
+message EventsStarted {
+  // Events after this cursor follow.
+  string cursor = 1;
+  // True when the request gave no cursor (the stream starts at the log's end).
+  bool from_current = 2;
+}
+
+// Nothing matched for a while: the subscriber may save this cursor as its place.
+message EventsProgress {
+  string cursor = 1;
+  int64 revision = 2;
+}
+
+// The subscriber read too slowly: the stream ends. Every event up to `resume_from` was sent, none after it.
+message EventsGap {
+  string resume_from = 1;
+  string reason = 2;
+}

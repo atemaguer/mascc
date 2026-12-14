@@ -1,0 +1,9 @@
+*.log
+bench/results/
+.dogfood/
+
+# Internal notes (design, vision, dogfood log, lessons): a local repository, never pushed.
+contributing/
+
+# Rust build output
+/target/

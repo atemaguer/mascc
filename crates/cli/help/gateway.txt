@@ -1,0 +1,21 @@
+usage: mascc gateway --config <file>
+
+Run a gateway for sandboxes: machines with no network of their own, whose
+only link out is a Unix socket the operator mounts into them. Run it outside
+the sandboxes. For each sandbox of the configuration it listens on that
+sandbox's socket and relays:
+
+  - mascc's gRPC calls to the coordinator (mascc serve, listening on TCP), over TLS,
+    with the gateway's token and the sandbox's identity (user, agent,
+    sandbox id) as the configuration names it;
+  - git fetch and push (the remote helper git-remote-mascc, remote URL
+    mascc::<socket>) to the shared remote of the sandbox's repository, and
+    nothing else.
+
+Every relayed request is written to the log the configuration names, one
+JSON line each. The configuration is a JSON file: see docs/sandboxes.md.
+It runs until stopped (SIGINT, SIGTERM) and then removes its sockets.
+
+options:
+  --config <file>   the configuration file (JSON)
+  -h, --help        show this help

@@ -1,0 +1,56 @@
+usage: mascc land [options]
+       mascc land --record <commit> --task <key> [--repo <dir>] [--target <branch>] [--json]
+
+Land this workspace's work on the target branch through the landing check:
+  1. validation: no finding of a rule at "error" (the policy's rules and isolation)
+  2. a clean merge or rebase onto the current target, in a temporary workspace
+  3. landing.setup, landing.checks and the accumulated --accept checks pass there
+Then the target moves forward in one atomic step (compare-and-swap). If another
+landing moved the target in the meantime, mascc builds and checks again.
+Configure it in the "landing" section of .mascc/policy.json.
+
+By default lands the open work of the current workspace.
+
+A landing can be deferred instead of rejected (landing.contention): when it only
+depends on other agents' work that hasn't landed yet, or when its files are
+reserved for a task that was rejected many times. A deferred landing changes
+nothing; land again later, or use --wait.
+
+With landing.scope: "selective" or "maximal", a blocked branch can land in part
+(result "partial"). selective lands the commits no blocking finding is about,
+and that share no file or name with one that is; maximal lands the largest set
+of commits that applies, stays valid and passes the checks. The rest stay on the
+branch: rebase onto the target afterwards, and the landed commits drop out.
+
+exit status: 0 landed (or would land), 1 rejected, 2 usage or setup error,
+3 deferred, 4 partially landed.
+
+In a clone joined to a coordinator on another machine (`mascc workspace join`),
+the landing check runs on the coordinator: mascc land publishes the clone's
+state, sends the events its hooks queued, and asks the coordinator to land
+(docs/several-machines.md). --all, --txn and --wait don't apply there.
+
+The work of an attached workspace (`mascc workspace attach`: a directory another
+program manages) is never landed by mascc: its host lands it, then records the
+landing with --record <commit> --task <key> (its merge commit, or the work's own).
+The work is closed as landed in that commit, the other works are told what it
+changed, and the task's attachment is closed.
+
+options:
+  --target <branch>   integration branch (default: the branch the workspace was created from)
+  --all               land the work of every workspace that is ready, oldest first (a merge queue)
+  --txn <id>          land one piece of work by its id (txn #<id>)
+  --accept <cmd>      a check for this work (repeatable); it must pass now and,
+                      with landing.accumulate, for every later landing
+  --force             skip validation (the checks still run)
+  --dry-run           validate, build the candidate and run checks; don't land
+  --max-attempts <n>  retries when the target moves underneath (default 3)
+  --wait              if deferred, keep trying until the landing lands or is
+                      rejected (at most landing.contention.max_wait)
+  --poll <ms>         how often --wait tries again (default 2000)
+  --no-defer          never defer: reject dirty reads, ignore reservations
+  --record <commit>   record that the task's work landed in <commit> (with --task)
+  --task <key>        the task whose work --record records
+  --repo <dir>        with --record: the repository (default MASCC_REPO, else this directory's)
+  --json              machine-readable output
+  -h, --help          show this help

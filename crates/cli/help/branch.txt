@@ -1,0 +1,51 @@
+usage: mascc branch publish [--branch <branch>] [--remote <remote>] [--json]
+       mascc branch private [--branch <branch>] [--remote <remote>] [--json]
+       mascc branch fetch [--remote <remote>] [--json]
+       mascc branch check [<branch>] [--target <branch>] [--remote <remote>] [--offline] [--json]
+       mascc branch show [<branch>] [--target <branch>] [--json]
+
+Coordination between branches of one shared repository, through the shared
+remote only (the outer level). Each person works on a branch (feature/alice)
+on their own machine, with their agents landing into it; the branches land
+into the target (main) through pull requests.
+
+Every branch listens: it gets news of the other branches. A branch is a
+source (it publishes its summary, so others are told what it changes) only
+when it intends to land into the target. Strongest first: a pull request into
+the target is open (branches.pull_requests: gh; off by default); its owner ran
+`mascc branch publish` (or `private`: not a source); the policy names it
+(branches.private globs beat branches.publish globs). Default: listen-only.
+
+  publish  mark this branch as a source (kept in this clone's git config,
+           branch.<branch>.masccPublish), build its summary (what its commits
+           since the merge base with the target wrote and read) at once and
+           push it to the remote as refs/mascc/obs/<branch>. After that, the
+           pre-push git hook (`mascc setup --pre-push`) and each fetch keep it
+           up to date.
+  private  mark this branch as not a source and delete its summary from the
+           remote. It still gets news of the other branches.
+  fetch    fetch the other branches and their summaries; a change on another
+           branch to something this branch or one of its agents reads or uses
+           is told to exactly those agents, at their next step, and shown in
+           `mascc status` ("Other branches": active, dormant, not shown). A
+           source whose summary has not moved for branches.dormant_after (14
+           days) is dormant: no news from it until it moves again. The fetch
+           also publishes this machine's sources that moved, and deletes the
+           summaries of its private branches.
+  check    the landing check of a branch (default: this one) against the
+           target: what the target got since the merge base, and the branches
+           that landed meanwhile. Exit 0: it can land; 1: a finding blocks; 2:
+           wrong usage or an error. Needs no `mascc setup`: a git host can run
+           it as a required check (docs/several-people.md).
+  show     print this branch's summary, as publish would push it.
+
+options:
+  --branch <branch>   the branch (default: the current one)
+  --remote <remote>   the shared remote (default: branches.remote, origin)
+  --target <branch>   the branch the branches land into (default:
+                      branches.target, else main or master)
+  --offline           check: don't fetch the target first
+  --hook              publish: run as the pre-push git hook (reads git's lines on
+                      stdin; publishes only the branches that are sources)
+  --json              print JSON
+  -h, --help          show this help

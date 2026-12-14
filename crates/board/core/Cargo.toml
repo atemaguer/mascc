@@ -1,0 +1,25 @@
+[package]
+name = "mascc-board"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. The board, mascc's tool for coordination through communication, as a library (spec/board.md §2–§4, §7, §8, §9.3–§9.5): channels, threads, items, labels, typed data with registered JSON Schemas, conditional and idempotent writes, the event log with cursors, Events and Wait, inboxes, wakes, digests, brakes and presence, grants and metering, on mascc-kernel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-kernel = { path = "../../shared/kernel" }
+mascc-identity = { path = "../../shared/identity" }
+# JSON Schema draft 2020-12 validation (spec/board.md §3.6). No HTTP or file resolution: a schema refers only within itself.
+jsonschema = { version = "0.64", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+getrandom = "0.2"
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[features]
+# The board on Postgres (`Board::open_postgres`), for a board shared by a team. Off by default.
+postgres = ["mascc-kernel/postgres"]
+
+[dev-dependencies]
+tempfile = "3"

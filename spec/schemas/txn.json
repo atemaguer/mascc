@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "txn.json",
+  "title": "A transaction (a piece of work) as the CLI prints it: one row of the store's txn table",
+  "type": "object",
+  "required": ["id", "workspace_root", "branch", "base_commit", "status", "began_at", "ended_at", "policy"],
+  "properties": {
+    "id": { "type": "integer", "minimum": 1, "description": "The transaction id (`txn #<id>`)." },
+    "workspace_root": { "type": "string", "description": "Absolute path of the workspace the work happens in." },
+    "branch": { "type": ["string", "null"], "description": "The workspace's branch at the first call (null: detached HEAD)." },
+    "base_commit": { "type": ["string", "null"], "description": "HEAD of the workspace at the first call." },
+    "status": { "enum": ["open", "validating", "committed", "aborted"] },
+    "began_at": { "type": ["integer", "null"], "description": "Epoch milliseconds." },
+    "ended_at": { "type": ["integer", "null"], "description": "Epoch milliseconds; null while open." },
+    "policy": { "type": "string", "description": "The boundary policy that made this transaction (today always `branch`)." },
+    "task_key": { "type": ["string", "null"], "description": "The orchestrator's task (MASCC_TASK)." },
+    "began_rev": { "type": ["integer", "null"], "description": "Store revision of began_at (spec/store.md §5.1)." },
+    "ended_rev": { "type": ["integer", "null"], "description": "Store revision of ended_at." },
+    "lease_expires_at": { "type": ["integer", "null"], "description": "Epoch ms the lease runs to; null: no lease (spec/store.md §5.2)." },
+    "lease_rev": { "type": ["integer", "null"], "description": "Store revision of the last lease renewal." }
+  },
+  "additionalProperties": true
+}

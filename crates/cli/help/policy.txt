@@ -1,0 +1,29 @@
+usage: mascc policy [show] [--json]
+       mascc policy test <path>... [--json]
+       mascc policy init [--local]
+       mascc policy validate
+       mascc policy reload [--json]
+
+The policy decides what happens when an agent's access conflicts with another
+agent's work: record | warn | deny | ask. It is read from
+  <workspace>/.mascc/policy.json      committed with the repo
+  ~/.mascc/repos/<repo>/policy.json  local, layered on top (its rules win)
+Rules are matched in order and the last match wins, like .gitignore.
+
+subcommands:
+  show            the effective policy (default)
+  test <path>...  the action, deciding rule and lease TTL for each path
+                  (relative to the current directory, or absolute)
+  init            write an example .mascc/policy.json in this workspace
+                  (--local: ~/.mascc/repos/<repo>/policy.json); never overwrites
+  validate        print "ok", or the first error and exit 1
+  reload          read the policy files now and say what changed since mascc
+                  last looked: what applies at once (to work in progress too)
+                  and what to new work only; records the change (a `policy`
+                  event). Each call reads the files anyway, and mascc serve
+                  looks at each tick.
+
+options:
+  --json          machine-readable output (show, test, reload)
+  --local         init: write the local policy instead of the repo one
+  -h, --help      show this help

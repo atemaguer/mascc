@@ -1,0 +1,25 @@
+usage: mascc log [options] [--] [<path>...]
+
+Tool calls across all workspaces, newest first, as `git log` shows commits.
+Between them, the boundaries of work that mascc saw (`npm test` passed, a
+subagent or task finished, a commit), unless --tool or a path is given;
+--json lists only the calls.
+
+options:
+  -n, --max-count <n>  show the newest n calls (default 50; --limit is the same)
+  --since <t>          only calls since t (30s, 15m, 2h, 1d, or an ISO date)
+  --until <t>          only calls until t (same forms)
+  --reverse            oldest first
+  --oneline            one short line per call: id, workspace, tool, status, target
+  --session <id>       only calls from sessions whose id starts with id
+  --agent <name>       only calls of agents with this name (the session's label),
+                       kind (claude-code, codex) or subagent type, and their subagents
+  --workspace <w>       only calls in workspace w (basename or branch)
+  --tool <name>        only calls of this tool (e.g. Edit)
+  -- <path>...         only calls that accessed these files, or files under these
+                       directories (relative to the current directory)
+  --path <s>           only calls that accessed a path containing s
+  --accesses           list every access under its call
+  --follow, -f         keep polling for new calls, oldest first (Ctrl-C to stop)
+  --json               machine-readable output, in the same order (NDJSON with --follow)
+  -h, --help           show this help

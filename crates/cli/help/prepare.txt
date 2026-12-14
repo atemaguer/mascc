@@ -1,0 +1,30 @@
+usage: mascc prepare [--txn <id> | --task <key> [--repo <dir>]] [--target <branch>] [--json]
+
+Prepare this workspace's work (or the work with id --txn) to land: the prepare
+step of a two-phase commit. mascc validates the work now, as `mascc check`
+does. If no finding blocks it (one that would stop a landing), the work is
+recorded as prepared, with the commit of the integration branch it was
+validated against, and the findings that don't block follow the verdict. If
+a finding blocks it, the findings are printed and the work stays active.
+
+A prepared work is still open: it keeps its write locks, and `mascc land`
+lands it as usual. `mascc land` says whether the integration branch moved
+since the prepare (then it validates again). A new write in the work puts it
+back to active, and the agent is told.
+
+With --task, the task's open work, wherever its workspace is (an attached
+workspace's directory may be gone: its recorded reads and writes and its last
+published state are validated), from any directory of the repository. The text
+is short (one line per finding, at most 6 KiB), for a host to show as it is. A task
+with no open work recorded: nothing blocks, exit 0.
+
+exit status: 0 prepared, 1 not prepared (a blocking finding), 2 wrong usage,
+no open work, or an internal error.
+
+options:
+  --txn <id>         prepare one piece of work by its id (txn #<id>)
+  --task <key>       prepare the open work of a task (MASCC_TASK, or `workspace attach --task`)
+  --repo <dir>       with --task: the repository (default MASCC_REPO, else this directory's)
+  --target <branch>  integration branch (default: the branch the workspace was created from)
+  --json             machine-readable output
+  -h, --help         show this help

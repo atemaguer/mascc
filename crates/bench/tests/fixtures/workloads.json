@@ -1,0 +1,1020 @@
+{
+ "mixed-1-0": {
+  "files": [
+   [
+    "pkg/__init__.py",
+    ""
+   ],
+   [
+    "run_tests.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(__file__).parent.joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    ".gitignore",
+    "__pycache__/\n*.pyc\n"
+   ],
+   [
+    "pkg/m0.py",
+    "# module m0\nfrom pkg import m1, m2, m3\n\n\ndef f0_0(x):\n    return x + 1\n\n\ndef f0_1(x):\n    return m1.f1_0(x) + 1\n\n\ndef f0_2(x):\n    return m1.f1_1(x) + 2\n\n\ndef f0_3(x):\n    return x + 5\n"
+   ],
+   [
+    "tests/test_m0.py",
+    "from pkg import m0\n\n\ndef test_f0_0():\n    assert isinstance(m0.f0_0(1), int)\n\n\ndef test_f0_1():\n    assert isinstance(m0.f0_1(1), int)\n\n\ndef test_f0_2():\n    assert isinstance(m0.f0_2(1), int)\n\n\ndef test_f0_3():\n    assert isinstance(m0.f0_3(1), int)\n"
+   ],
+   [
+    "pkg/m1.py",
+    "# module m1\nfrom pkg import m2, m3\n\n\ndef f1_0(x):\n    return m3.f3_3(x) + 2\n\n\ndef f1_1(x):\n    return m3.f3_0(x) + 8\n\n\ndef f1_2(x):\n    return m3.f3_0(x) + 1\n\n\ndef f1_3(x):\n    return m3.f3_3(x) + 5\n"
+   ],
+   [
+    "tests/test_m1.py",
+    "from pkg import m1\n\n\ndef test_f1_0():\n    assert isinstance(m1.f1_0(1), int)\n\n\ndef test_f1_1():\n    assert isinstance(m1.f1_1(1), int)\n\n\ndef test_f1_2():\n    assert isinstance(m1.f1_2(1), int)\n\n\ndef test_f1_3():\n    assert isinstance(m1.f1_3(1), int)\n"
+   ],
+   [
+    "pkg/m2.py",
+    "# module m2\nfrom pkg import m3\n\n\ndef f2_0(x):\n    return m3.f3_0(x) + 4\n\n\ndef f2_1(x):\n    return x + 6\n\n\ndef f2_2(x):\n    return x + 8\n\n\ndef f2_3(x):\n    return x + 1\n"
+   ],
+   [
+    "tests/test_m2.py",
+    "from pkg import m2\n\n\ndef test_f2_0():\n    assert isinstance(m2.f2_0(1), int)\n\n\ndef test_f2_1():\n    assert isinstance(m2.f2_1(1), int)\n\n\ndef test_f2_2():\n    assert isinstance(m2.f2_2(1), int)\n\n\ndef test_f2_3():\n    assert isinstance(m2.f2_3(1), int)\n"
+   ],
+   [
+    "pkg/m3.py",
+    "# module m3\n\n\ndef f3_0(x):\n    return x + 3\n\n\ndef f3_1(x):\n    return x + 5\n\n\ndef f3_2(x):\n    return x + 8\n\n\ndef f3_3(x):\n    return x + 9\n"
+   ],
+   [
+    "tests/test_m3.py",
+    "from pkg import m3\n\n\ndef test_f3_0():\n    assert isinstance(m3.f3_0(1), int)\n\n\ndef test_f3_1():\n    assert isinstance(m3.f3_1(1), int)\n\n\ndef test_f3_2():\n    assert isinstance(m3.f3_2(1), int)\n\n\ndef test_f3_3():\n    assert isinstance(m3.f3_3(1), int)\n"
+   ]
+  ],
+  "harness": [
+   [
+    "oracle.py",
+    "# Hidden oracle: calls every function in pkg/ of the repository given as argument with its declared arity.\nimport importlib, inspect, pathlib, sys, traceback\n\nroot = pathlib.Path(sys.argv[1]).resolve()\nsys.path.insert(0, str(root))\nEXPECTED = {\"m0\":[\"f0_0\",\"f0_1\",\"f0_2\",\"f0_3\"],\"m1\":[\"f1_0\",\"f1_1\",\"f1_2\",\"f1_3\"],\"m2\":[\"f2_0\",\"f2_1\",\"f2_2\",\"f2_3\"],\"m3\":[\"f3_0\",\"f3_1\",\"f3_2\",\"f3_3\"]}\nREQUIRED = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)\nfailed = passed = 0\nmodules = sorted(set(EXPECTED) | {p.stem for p in root.joinpath(\"pkg\").glob(\"m*.py\")})\nfor name in modules:\n    try:\n        mod = importlib.import_module(f\"pkg.{name}\")\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing test_{name}.py:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    defined = {n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__}\n    for fn in sorted(set(EXPECTED.get(name, [])) | defined):\n        try:\n            f = getattr(mod, fn)\n            n = sum(1 for p in inspect.signature(f).parameters.values() if p.kind in REQUIRED and p.default is p.empty)\n            assert isinstance(f(*[1] * n), int)\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL test_{name}.py::test_{fn}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    "visible.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve()))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(sys.argv[1]).resolve().joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ]
+  ],
+  "visibleTests": [
+   "f0_0",
+   "f0_1",
+   "f0_2",
+   "f0_3",
+   "f1_0",
+   "f1_1",
+   "f1_2",
+   "f1_3",
+   "f2_0",
+   "f2_1",
+   "f2_2",
+   "f2_3",
+   "f3_0",
+   "f3_1",
+   "f3_2",
+   "f3_3"
+  ],
+  "tasks": [
+   {
+    "id": 0,
+    "kind": "caller",
+    "target": "f1_2",
+    "targetModule": 1,
+    "callerModule": 0,
+    "salt": 586323
+   },
+   {
+    "id": 1,
+    "kind": "caller",
+    "target": "f3_0",
+    "targetModule": 3,
+    "callerModule": 0,
+    "salt": 383813
+   },
+   {
+    "id": 2,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 686968
+   },
+   {
+    "id": 3,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 156508
+   },
+   {
+    "id": 4,
+    "kind": "body",
+    "target": "f1_3",
+    "targetModule": 1,
+    "callerModule": null,
+    "salt": 325833
+   },
+   {
+    "id": 5,
+    "kind": "body",
+    "target": "f0_2",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 696810
+   },
+   {
+    "id": 6,
+    "kind": "caller",
+    "target": "f1_1",
+    "targetModule": 1,
+    "callerModule": 0,
+    "salt": 203991
+   },
+   {
+    "id": 7,
+    "kind": "signature",
+    "target": "f0_3",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 292450
+   }
+  ],
+  "pairs": null
+ },
+ "mixed-2-0.8": {
+  "files": [
+   [
+    "pkg/__init__.py",
+    ""
+   ],
+   [
+    "run_tests.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(__file__).parent.joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    ".gitignore",
+    "__pycache__/\n*.pyc\n"
+   ],
+   [
+    "pkg/m0.py",
+    "# module m0\nfrom pkg import m1, m2, m3\n\n\ndef f0_0(x):\n    return x + 2\n\n\ndef f0_1(x):\n    return m2.f2_0(x) + 9\n\n\ndef f0_2(x):\n    return x + 6\n\n\ndef f0_3(x):\n    return x + 4\n"
+   ],
+   [
+    "tests/test_m0.py",
+    "from pkg import m0\n\n\ndef test_f0_0():\n    assert isinstance(m0.f0_0(1), int)\n\n\ndef test_f0_1():\n    assert isinstance(m0.f0_1(1), int)\n\n\ndef test_f0_2():\n    assert isinstance(m0.f0_2(1), int)\n\n\ndef test_f0_3():\n    assert isinstance(m0.f0_3(1), int)\n"
+   ],
+   [
+    "pkg/m1.py",
+    "# module m1\nfrom pkg import m2, m3\n\n\ndef f1_0(x):\n    return x + 4\n\n\ndef f1_1(x):\n    return x + 8\n\n\ndef f1_2(x):\n    return m2.f2_3(x) + 7\n\n\ndef f1_3(x):\n    return m2.f2_2(x) + 5\n"
+   ],
+   [
+    "tests/test_m1.py",
+    "from pkg import m1\n\n\ndef test_f1_0():\n    assert isinstance(m1.f1_0(1), int)\n\n\ndef test_f1_1():\n    assert isinstance(m1.f1_1(1), int)\n\n\ndef test_f1_2():\n    assert isinstance(m1.f1_2(1), int)\n\n\ndef test_f1_3():\n    assert isinstance(m1.f1_3(1), int)\n"
+   ],
+   [
+    "pkg/m2.py",
+    "# module m2\nfrom pkg import m3\n\n\ndef f2_0(x):\n    return m3.f3_1(x) + 1\n\n\ndef f2_1(x):\n    return x + 7\n\n\ndef f2_2(x):\n    return m3.f3_3(x) + 9\n\n\ndef f2_3(x):\n    return m3.f3_1(x) + 9\n"
+   ],
+   [
+    "tests/test_m2.py",
+    "from pkg import m2\n\n\ndef test_f2_0():\n    assert isinstance(m2.f2_0(1), int)\n\n\ndef test_f2_1():\n    assert isinstance(m2.f2_1(1), int)\n\n\ndef test_f2_2():\n    assert isinstance(m2.f2_2(1), int)\n\n\ndef test_f2_3():\n    assert isinstance(m2.f2_3(1), int)\n"
+   ],
+   [
+    "pkg/m3.py",
+    "# module m3\n\n\ndef f3_0(x):\n    return x + 8\n\n\ndef f3_1(x):\n    return x + 5\n\n\ndef f3_2(x):\n    return x + 8\n\n\ndef f3_3(x):\n    return x + 9\n"
+   ],
+   [
+    "tests/test_m3.py",
+    "from pkg import m3\n\n\ndef test_f3_0():\n    assert isinstance(m3.f3_0(1), int)\n\n\ndef test_f3_1():\n    assert isinstance(m3.f3_1(1), int)\n\n\ndef test_f3_2():\n    assert isinstance(m3.f3_2(1), int)\n\n\ndef test_f3_3():\n    assert isinstance(m3.f3_3(1), int)\n"
+   ]
+  ],
+  "harness": [
+   [
+    "oracle.py",
+    "# Hidden oracle: calls every function in pkg/ of the repository given as argument with its declared arity.\nimport importlib, inspect, pathlib, sys, traceback\n\nroot = pathlib.Path(sys.argv[1]).resolve()\nsys.path.insert(0, str(root))\nEXPECTED = {\"m0\":[\"f0_0\",\"f0_1\",\"f0_2\",\"f0_3\"],\"m1\":[\"f1_0\",\"f1_1\",\"f1_2\",\"f1_3\"],\"m2\":[\"f2_0\",\"f2_1\",\"f2_2\",\"f2_3\"],\"m3\":[\"f3_0\",\"f3_1\",\"f3_2\",\"f3_3\"]}\nREQUIRED = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)\nfailed = passed = 0\nmodules = sorted(set(EXPECTED) | {p.stem for p in root.joinpath(\"pkg\").glob(\"m*.py\")})\nfor name in modules:\n    try:\n        mod = importlib.import_module(f\"pkg.{name}\")\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing test_{name}.py:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    defined = {n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__}\n    for fn in sorted(set(EXPECTED.get(name, [])) | defined):\n        try:\n            f = getattr(mod, fn)\n            n = sum(1 for p in inspect.signature(f).parameters.values() if p.kind in REQUIRED and p.default is p.empty)\n            assert isinstance(f(*[1] * n), int)\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL test_{name}.py::test_{fn}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    "visible.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve()))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(sys.argv[1]).resolve().joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ]
+  ],
+  "visibleTests": [
+   "f0_0",
+   "f0_1",
+   "f0_2",
+   "f0_3",
+   "f1_0",
+   "f1_1",
+   "f1_2",
+   "f1_3",
+   "f2_0",
+   "f2_1",
+   "f2_2",
+   "f2_3",
+   "f3_0",
+   "f3_1",
+   "f3_2",
+   "f3_3"
+  ],
+  "tasks": [
+   {
+    "id": 0,
+    "kind": "signature",
+    "target": "f1_0",
+    "targetModule": 1,
+    "callerModule": null,
+    "salt": 489535
+   },
+   {
+    "id": 1,
+    "kind": "signature",
+    "target": "f3_1",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 403832
+   },
+   {
+    "id": 2,
+    "kind": "signature",
+    "target": "f2_3",
+    "targetModule": 2,
+    "callerModule": null,
+    "salt": 691195
+   },
+   {
+    "id": 3,
+    "kind": "caller",
+    "target": "f3_0",
+    "targetModule": 3,
+    "callerModule": 1,
+    "salt": 63815
+   },
+   {
+    "id": 4,
+    "kind": "body",
+    "target": "f2_3",
+    "targetModule": 2,
+    "callerModule": null,
+    "salt": 259470
+   },
+   {
+    "id": 5,
+    "kind": "caller",
+    "target": "f2_3",
+    "targetModule": 2,
+    "callerModule": 1,
+    "salt": 348261
+   },
+   {
+    "id": 6,
+    "kind": "signature",
+    "target": "f3_1",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 311982
+   },
+   {
+    "id": 7,
+    "kind": "body",
+    "target": "f3_1",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 253460
+   }
+  ],
+  "pairs": null
+ },
+ "mixed-3-1.5-cov": {
+  "files": [
+   [
+    "pkg/__init__.py",
+    ""
+   ],
+   [
+    "run_tests.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, time, traceback\n\ntime.sleep(2.5)  # the suite takes this long\n\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(__file__).parent.joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    ".gitignore",
+    "__pycache__/\n*.pyc\n"
+   ],
+   [
+    "pkg/m0.py",
+    "# module m0\nfrom pkg import m1, m2, m3\n\n\ndef f0_0(x):\n    return x + 8\n\n\ndef f0_1(x):\n    return x + 1\n\n\ndef f0_2(x):\n    return x + 1\n\n\ndef f0_3(x):\n    return m2.f2_1(x) + 7\n"
+   ],
+   [
+    "tests/test_m0.py",
+    "from pkg import m0\n\n\ndef test_f0_0():\n    assert isinstance(m0.f0_0(1), int)\n\n\ndef test_f0_3():\n    assert isinstance(m0.f0_3(1), int)\n"
+   ],
+   [
+    "pkg/m1.py",
+    "# module m1\nfrom pkg import m2, m3\n\n\ndef f1_0(x):\n    return x + 8\n\n\ndef f1_1(x):\n    return m2.f2_1(x) + 9\n\n\ndef f1_2(x):\n    return x + 3\n\n\ndef f1_3(x):\n    return m3.f3_2(x) + 3\n"
+   ],
+   [
+    "tests/test_m1.py",
+    "from pkg import m1\n\n\ndef test_f1_0():\n    assert isinstance(m1.f1_0(1), int)\n\n\ndef test_f1_2():\n    assert isinstance(m1.f1_2(1), int)\n"
+   ],
+   [
+    "pkg/m2.py",
+    "# module m2\nfrom pkg import m3\n\n\ndef f2_0(x):\n    return m3.f3_3(x) + 8\n\n\ndef f2_1(x):\n    return x + 1\n\n\ndef f2_2(x):\n    return x + 7\n\n\ndef f2_3(x):\n    return x + 4\n"
+   ],
+   [
+    "tests/test_m2.py",
+    "from pkg import m2\n\n\ndef test_f2_1():\n    assert isinstance(m2.f2_1(1), int)\n\n\ndef test_f2_2():\n    assert isinstance(m2.f2_2(1), int)\n\n\ndef test_f2_3():\n    assert isinstance(m2.f2_3(1), int)\n"
+   ],
+   [
+    "pkg/m3.py",
+    "# module m3\n\n\ndef f3_0(x):\n    return x + 3\n\n\ndef f3_1(x):\n    return x + 1\n\n\ndef f3_2(x):\n    return x + 1\n\n\ndef f3_3(x):\n    return x + 9\n"
+   ],
+   [
+    "tests/test_m3.py",
+    "from pkg import m3\n\n\ndef test_f3_3():\n    assert isinstance(m3.f3_3(1), int)\n"
+   ]
+  ],
+  "harness": [
+   [
+    "oracle.py",
+    "# Hidden oracle: calls every function in pkg/ of the repository given as argument with its declared arity.\nimport importlib, inspect, pathlib, sys, traceback\n\nroot = pathlib.Path(sys.argv[1]).resolve()\nsys.path.insert(0, str(root))\nEXPECTED = {\"m0\":[\"f0_0\",\"f0_1\",\"f0_2\",\"f0_3\"],\"m1\":[\"f1_0\",\"f1_1\",\"f1_2\",\"f1_3\"],\"m2\":[\"f2_0\",\"f2_1\",\"f2_2\",\"f2_3\"],\"m3\":[\"f3_0\",\"f3_1\",\"f3_2\",\"f3_3\"]}\nREQUIRED = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)\nfailed = passed = 0\nmodules = sorted(set(EXPECTED) | {p.stem for p in root.joinpath(\"pkg\").glob(\"m*.py\")})\nfor name in modules:\n    try:\n        mod = importlib.import_module(f\"pkg.{name}\")\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing test_{name}.py:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    defined = {n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__}\n    for fn in sorted(set(EXPECTED.get(name, [])) | defined):\n        try:\n            f = getattr(mod, fn)\n            n = sum(1 for p in inspect.signature(f).parameters.values() if p.kind in REQUIRED and p.default is p.empty)\n            assert isinstance(f(*[1] * n), int)\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL test_{name}.py::test_{fn}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    "visible.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve()))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(sys.argv[1]).resolve().joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ]
+  ],
+  "visibleTests": [
+   "f0_0",
+   "f0_3",
+   "f1_0",
+   "f1_2",
+   "f2_1",
+   "f2_2",
+   "f2_3",
+   "f3_3"
+  ],
+  "tasks": [
+   {
+    "id": 0,
+    "kind": "signature",
+    "target": "f3_1",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 486052
+   },
+   {
+    "id": 1,
+    "kind": "signature",
+    "target": "f3_2",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 123668
+   },
+   {
+    "id": 2,
+    "kind": "caller",
+    "target": "f3_0",
+    "targetModule": 3,
+    "callerModule": 1,
+    "salt": 461748
+   },
+   {
+    "id": 3,
+    "kind": "caller",
+    "target": "f3_3",
+    "targetModule": 3,
+    "callerModule": 1,
+    "salt": 151565,
+    "untested": true
+   },
+   {
+    "id": 4,
+    "kind": "caller",
+    "target": "f3_3",
+    "targetModule": 3,
+    "callerModule": 0,
+    "salt": 607923,
+    "untested": true
+   },
+   {
+    "id": 5,
+    "kind": "body",
+    "target": "f2_0",
+    "targetModule": 2,
+    "callerModule": null,
+    "salt": 940855
+   },
+   {
+    "id": 6,
+    "kind": "caller",
+    "target": "f3_3",
+    "targetModule": 3,
+    "callerModule": 1,
+    "salt": 797009
+   },
+   {
+    "id": 7,
+    "kind": "body",
+    "target": "f3_3",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 756165
+   },
+   {
+    "id": 8,
+    "kind": "caller",
+    "target": "f2_0",
+    "targetModule": 2,
+    "callerModule": 0,
+    "salt": 143152
+   },
+   {
+    "id": 9,
+    "kind": "caller",
+    "target": "f1_0",
+    "targetModule": 1,
+    "callerModule": 0,
+    "salt": 849531
+   },
+   {
+    "id": 10,
+    "kind": "caller",
+    "target": "f3_3",
+    "targetModule": 3,
+    "callerModule": 2,
+    "salt": 233466,
+    "untested": true
+   },
+   {
+    "id": 11,
+    "kind": "caller",
+    "target": "f3_2",
+    "targetModule": 3,
+    "callerModule": 0,
+    "salt": 844011,
+    "untested": true
+   }
+  ],
+  "pairs": null
+ },
+ "hot-1-0.8": {
+  "files": [
+   [
+    "pkg/__init__.py",
+    ""
+   ],
+   [
+    "run_tests.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(__file__).parent.joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    ".gitignore",
+    "__pycache__/\n*.pyc\n"
+   ],
+   [
+    "pkg/m0.py",
+    "# module m0\nfrom pkg import m1, m2, m3\n\n\ndef f0_0(x):\n    return x + 1\n\n\ndef f0_1(x):\n    return m1.f1_0(x) + 1\n\n\ndef f0_2(x):\n    return m1.f1_2(x) + 2\n\n\ndef f0_3(x):\n    return x + 5\n\n\ndef f0_4(x):\n    return m2.f2_4(x) + 2\n\n\ndef f0_5(x):\n    return m2.f2_1(x) + 8\n"
+   ],
+   [
+    "tests/test_m0.py",
+    "from pkg import m0\n\n\ndef test_f0_0():\n    assert isinstance(m0.f0_0(1), int)\n\n\ndef test_f0_1():\n    assert isinstance(m0.f0_1(1), int)\n\n\ndef test_f0_2():\n    assert isinstance(m0.f0_2(1), int)\n\n\ndef test_f0_3():\n    assert isinstance(m0.f0_3(1), int)\n\n\ndef test_f0_4():\n    assert isinstance(m0.f0_4(1), int)\n\n\ndef test_f0_5():\n    assert isinstance(m0.f0_5(1), int)\n"
+   ],
+   [
+    "pkg/m1.py",
+    "# module m1\nfrom pkg import m2, m3\n\n\ndef f1_0(x):\n    return m3.f3_0(x) + 1\n\n\ndef f1_1(x):\n    return m3.f3_4(x) + 5\n\n\ndef f1_2(x):\n    return m3.f3_0(x) + 4\n\n\ndef f1_3(x):\n    return x + 6\n\n\ndef f1_4(x):\n    return x + 8\n\n\ndef f1_5(x):\n    return x + 1\n"
+   ],
+   [
+    "tests/test_m1.py",
+    "from pkg import m1\n\n\ndef test_f1_0():\n    assert isinstance(m1.f1_0(1), int)\n\n\ndef test_f1_1():\n    assert isinstance(m1.f1_1(1), int)\n\n\ndef test_f1_2():\n    assert isinstance(m1.f1_2(1), int)\n\n\ndef test_f1_3():\n    assert isinstance(m1.f1_3(1), int)\n\n\ndef test_f1_4():\n    assert isinstance(m1.f1_4(1), int)\n\n\ndef test_f1_5():\n    assert isinstance(m1.f1_5(1), int)\n"
+   ],
+   [
+    "pkg/m2.py",
+    "# module m2\nfrom pkg import m3\n\n\ndef f2_0(x):\n    return x + 3\n\n\ndef f2_1(x):\n    return x + 8\n\n\ndef f2_2(x):\n    return x + 3\n\n\ndef f2_3(x):\n    return x + 6\n\n\ndef f2_4(x):\n    return m3.f3_5(x) + 1\n\n\ndef f2_5(x):\n    return x + 7\n"
+   ],
+   [
+    "tests/test_m2.py",
+    "from pkg import m2\n\n\ndef test_f2_0():\n    assert isinstance(m2.f2_0(1), int)\n\n\ndef test_f2_1():\n    assert isinstance(m2.f2_1(1), int)\n\n\ndef test_f2_2():\n    assert isinstance(m2.f2_2(1), int)\n\n\ndef test_f2_3():\n    assert isinstance(m2.f2_3(1), int)\n\n\ndef test_f2_4():\n    assert isinstance(m2.f2_4(1), int)\n\n\ndef test_f2_5():\n    assert isinstance(m2.f2_5(1), int)\n"
+   ],
+   [
+    "pkg/m3.py",
+    "# module m3\n\n\ndef f3_0(x):\n    return x + 3\n\n\ndef f3_1(x):\n    return x + 9\n\n\ndef f3_2(x):\n    return x + 8\n\n\ndef f3_3(x):\n    return x + 4\n\n\ndef f3_4(x):\n    return x + 1\n\n\ndef f3_5(x):\n    return x + 4\n"
+   ],
+   [
+    "tests/test_m3.py",
+    "from pkg import m3\n\n\ndef test_f3_0():\n    assert isinstance(m3.f3_0(1), int)\n\n\ndef test_f3_1():\n    assert isinstance(m3.f3_1(1), int)\n\n\ndef test_f3_2():\n    assert isinstance(m3.f3_2(1), int)\n\n\ndef test_f3_3():\n    assert isinstance(m3.f3_3(1), int)\n\n\ndef test_f3_4():\n    assert isinstance(m3.f3_4(1), int)\n\n\ndef test_f3_5():\n    assert isinstance(m3.f3_5(1), int)\n"
+   ]
+  ],
+  "harness": [
+   [
+    "oracle.py",
+    "# Hidden oracle: calls every function in pkg/ of the repository given as argument with its declared arity.\nimport importlib, inspect, pathlib, sys, traceback\n\nroot = pathlib.Path(sys.argv[1]).resolve()\nsys.path.insert(0, str(root))\nEXPECTED = {\"m0\":[\"f0_0\",\"f0_1\",\"f0_2\",\"f0_3\",\"f0_4\",\"f0_5\"],\"m1\":[\"f1_0\",\"f1_1\",\"f1_2\",\"f1_3\",\"f1_4\",\"f1_5\"],\"m2\":[\"f2_0\",\"f2_1\",\"f2_2\",\"f2_3\",\"f2_4\",\"f2_5\"],\"m3\":[\"f3_0\",\"f3_1\",\"f3_2\",\"f3_3\",\"f3_4\",\"f3_5\"]}\nREQUIRED = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)\nfailed = passed = 0\nmodules = sorted(set(EXPECTED) | {p.stem for p in root.joinpath(\"pkg\").glob(\"m*.py\")})\nfor name in modules:\n    try:\n        mod = importlib.import_module(f\"pkg.{name}\")\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing test_{name}.py:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    defined = {n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__}\n    for fn in sorted(set(EXPECTED.get(name, [])) | defined):\n        try:\n            f = getattr(mod, fn)\n            n = sum(1 for p in inspect.signature(f).parameters.values() if p.kind in REQUIRED and p.default is p.empty)\n            assert isinstance(f(*[1] * n), int)\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL test_{name}.py::test_{fn}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    "visible.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve()))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(sys.argv[1]).resolve().joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ]
+  ],
+  "visibleTests": [
+   "f0_0",
+   "f0_1",
+   "f0_2",
+   "f0_3",
+   "f0_4",
+   "f0_5",
+   "f1_0",
+   "f1_1",
+   "f1_2",
+   "f1_3",
+   "f1_4",
+   "f1_5",
+   "f2_0",
+   "f2_1",
+   "f2_2",
+   "f2_3",
+   "f2_4",
+   "f2_5",
+   "f3_0",
+   "f3_1",
+   "f3_2",
+   "f3_3",
+   "f3_4",
+   "f3_5"
+  ],
+  "tasks": [
+   {
+    "id": 0,
+    "kind": "sweep",
+    "target": "m0",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 822266
+   },
+   {
+    "id": 1,
+    "kind": "body",
+    "target": "f0_2",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 152864
+   },
+   {
+    "id": 2,
+    "kind": "body",
+    "target": "f0_0",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 909165
+   },
+   {
+    "id": 3,
+    "kind": "body",
+    "target": "f3_2",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 74914
+   },
+   {
+    "id": 4,
+    "kind": "body",
+    "target": "f2_2",
+    "targetModule": 2,
+    "callerModule": null,
+    "salt": 767836
+   },
+   {
+    "id": 5,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 17197
+   },
+   {
+    "id": 6,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 90748
+   },
+   {
+    "id": 7,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 934833
+   },
+   {
+    "id": 8,
+    "kind": "body",
+    "target": "f0_0",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 912309
+   },
+   {
+    "id": 9,
+    "kind": "body",
+    "target": "f0_0",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 228566
+   },
+   {
+    "id": 10,
+    "kind": "body",
+    "target": "f3_4",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 175447
+   },
+   {
+    "id": 11,
+    "kind": "body",
+    "target": "f3_1",
+    "targetModule": 3,
+    "callerModule": null,
+    "salt": 135989
+   },
+   {
+    "id": 12,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 598837
+   },
+   {
+    "id": 13,
+    "kind": "body",
+    "target": "f0_5",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 918606
+   },
+   {
+    "id": 14,
+    "kind": "body",
+    "target": "f0_2",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 28531
+   },
+   {
+    "id": 15,
+    "kind": "body",
+    "target": "f0_1",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 532764
+   },
+   {
+    "id": 16,
+    "kind": "body",
+    "target": "f0_3",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 293593
+   },
+   {
+    "id": 17,
+    "kind": "body",
+    "target": "f0_4",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 677077
+   },
+   {
+    "id": 18,
+    "kind": "body",
+    "target": "f0_4",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 319611
+   },
+   {
+    "id": 19,
+    "kind": "body",
+    "target": "f0_5",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 561665
+   },
+   {
+    "id": 20,
+    "kind": "body",
+    "target": "f0_0",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 766963
+   },
+   {
+    "id": 21,
+    "kind": "body",
+    "target": "f0_4",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 671836
+   },
+   {
+    "id": 22,
+    "kind": "body",
+    "target": "f0_2",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 984141
+   },
+   {
+    "id": 23,
+    "kind": "body",
+    "target": "f0_4",
+    "targetModule": 0,
+    "callerModule": null,
+    "salt": 32676
+   }
+  ],
+  "pairs": null
+ },
+ "long-4": {
+  "files": [
+   [
+    "pkg/__init__.py",
+    ""
+   ],
+   [
+    "run_tests.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(__file__).parent.joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    ".gitignore",
+    "__pycache__/\n*.pyc\n"
+   ],
+   [
+    "pkg/h0.py",
+    "# helper h0\n\n\ndef h0(x):\n    return x + 4\n"
+   ],
+   [
+    "pkg/h1.py",
+    "# helper h1\n\n\ndef h1(x):\n    return x + 7\n"
+   ],
+   [
+    "pkg/h2.py",
+    "# helper h2\n\n\ndef h2(x):\n    return x + 2\n"
+   ],
+   [
+    "pkg/m0.py",
+    "# module m0\nfrom pkg import h0\n\n\ndef f0_0(x):\n    return h0.h0(x) + 5\n\n\ndef f0_1(x):\n    return x + 8\n"
+   ],
+   [
+    "tests/test_m0.py",
+    "from pkg import m0\n\n\ndef test_f0_0():\n    assert isinstance(m0.f0_0(1), int)\n\n\ndef test_f0_1():\n    assert isinstance(m0.f0_1(1), int)\n"
+   ],
+   [
+    "pkg/m1.py",
+    "# module m1\nfrom pkg import h0\n\n\ndef f1_0(x):\n    return h0.h0(x) + 7\n\n\ndef f1_1(x):\n    return x + 6\n"
+   ],
+   [
+    "tests/test_m1.py",
+    "from pkg import m1\n\n\ndef test_f1_0():\n    assert isinstance(m1.f1_0(1), int)\n\n\ndef test_f1_1():\n    assert isinstance(m1.f1_1(1), int)\n"
+   ],
+   [
+    "pkg/m2.py",
+    "# module m2\nfrom pkg import h0\n\n\ndef f2_0(x):\n    return h0.h0(x) + 5\n\n\ndef f2_1(x):\n    return x + 9\n"
+   ],
+   [
+    "tests/test_m2.py",
+    "from pkg import m2\n\n\ndef test_f2_0():\n    assert isinstance(m2.f2_0(1), int)\n\n\ndef test_f2_1():\n    assert isinstance(m2.f2_1(1), int)\n"
+   ],
+   [
+    "pkg/m3.py",
+    "# module m3\nfrom pkg import h0\n\n\ndef f3_0(x):\n    return h0.h0(x) + 3\n\n\ndef f3_1(x):\n    return x + 2\n"
+   ],
+   [
+    "tests/test_m3.py",
+    "from pkg import m3\n\n\ndef test_f3_0():\n    assert isinstance(m3.f3_0(1), int)\n\n\ndef test_f3_1():\n    assert isinstance(m3.f3_1(1), int)\n"
+   ],
+   [
+    "pkg/m4.py",
+    "# module m4\nfrom pkg import h0\n\n\ndef f4_0(x):\n    return h0.h0(x) + 4\n\n\ndef f4_1(x):\n    return x + 3\n"
+   ],
+   [
+    "tests/test_m4.py",
+    "from pkg import m4\n\n\ndef test_f4_0():\n    assert isinstance(m4.f4_0(1), int)\n\n\ndef test_f4_1():\n    assert isinstance(m4.f4_1(1), int)\n"
+   ],
+   [
+    "pkg/m5.py",
+    "# module m5\nfrom pkg import h1\n\n\ndef f5_0(x):\n    return h1.h1(x) + 1\n\n\ndef f5_1(x):\n    return x + 7\n"
+   ],
+   [
+    "tests/test_m5.py",
+    "from pkg import m5\n\n\ndef test_f5_0():\n    assert isinstance(m5.f5_0(1), int)\n\n\ndef test_f5_1():\n    assert isinstance(m5.f5_1(1), int)\n"
+   ],
+   [
+    "pkg/m6.py",
+    "# module m6\nfrom pkg import h1\n\n\ndef f6_0(x):\n    return h1.h1(x) + 7\n\n\ndef f6_1(x):\n    return x + 1\n"
+   ],
+   [
+    "tests/test_m6.py",
+    "from pkg import m6\n\n\ndef test_f6_0():\n    assert isinstance(m6.f6_0(1), int)\n\n\ndef test_f6_1():\n    assert isinstance(m6.f6_1(1), int)\n"
+   ],
+   [
+    "pkg/m7.py",
+    "# module m7\nfrom pkg import h1\n\n\ndef f7_0(x):\n    return h1.h1(x) + 1\n\n\ndef f7_1(x):\n    return x + 5\n"
+   ],
+   [
+    "tests/test_m7.py",
+    "from pkg import m7\n\n\ndef test_f7_0():\n    assert isinstance(m7.f7_0(1), int)\n\n\ndef test_f7_1():\n    assert isinstance(m7.f7_1(1), int)\n"
+   ],
+   [
+    "pkg/m8.py",
+    "# module m8\nfrom pkg import h1\n\n\ndef f8_0(x):\n    return h1.h1(x) + 7\n\n\ndef f8_1(x):\n    return x + 9\n"
+   ],
+   [
+    "tests/test_m8.py",
+    "from pkg import m8\n\n\ndef test_f8_0():\n    assert isinstance(m8.f8_0(1), int)\n\n\ndef test_f8_1():\n    assert isinstance(m8.f8_1(1), int)\n"
+   ],
+   [
+    "pkg/m9.py",
+    "# module m9\nfrom pkg import h1\n\n\ndef f9_0(x):\n    return h1.h1(x) + 8\n\n\ndef f9_1(x):\n    return x + 6\n"
+   ],
+   [
+    "tests/test_m9.py",
+    "from pkg import m9\n\n\ndef test_f9_0():\n    assert isinstance(m9.f9_0(1), int)\n\n\ndef test_f9_1():\n    assert isinstance(m9.f9_1(1), int)\n"
+   ],
+   [
+    "pkg/m10.py",
+    "# module m10\nfrom pkg import h2\n\n\ndef f10_0(x):\n    return h2.h2(x) + 3\n\n\ndef f10_1(x):\n    return x + 2\n"
+   ],
+   [
+    "tests/test_m10.py",
+    "from pkg import m10\n\n\ndef test_f10_0():\n    assert isinstance(m10.f10_0(1), int)\n\n\ndef test_f10_1():\n    assert isinstance(m10.f10_1(1), int)\n"
+   ],
+   [
+    "pkg/m11.py",
+    "# module m11\nfrom pkg import h2\n\n\ndef f11_0(x):\n    return h2.h2(x) + 8\n\n\ndef f11_1(x):\n    return x + 4\n"
+   ],
+   [
+    "tests/test_m11.py",
+    "from pkg import m11\n\n\ndef test_f11_0():\n    assert isinstance(m11.f11_0(1), int)\n\n\ndef test_f11_1():\n    assert isinstance(m11.f11_1(1), int)\n"
+   ],
+   [
+    "pkg/m12.py",
+    "# module m12\nfrom pkg import h2\n\n\ndef f12_0(x):\n    return h2.h2(x) + 7\n\n\ndef f12_1(x):\n    return x + 7\n"
+   ],
+   [
+    "tests/test_m12.py",
+    "from pkg import m12\n\n\ndef test_f12_0():\n    assert isinstance(m12.f12_0(1), int)\n\n\ndef test_f12_1():\n    assert isinstance(m12.f12_1(1), int)\n"
+   ],
+   [
+    "pkg/m13.py",
+    "# module m13\nfrom pkg import h2\n\n\ndef f13_0(x):\n    return h2.h2(x) + 1\n\n\ndef f13_1(x):\n    return x + 7\n"
+   ],
+   [
+    "tests/test_m13.py",
+    "from pkg import m13\n\n\ndef test_f13_0():\n    assert isinstance(m13.f13_0(1), int)\n\n\ndef test_f13_1():\n    assert isinstance(m13.f13_1(1), int)\n"
+   ],
+   [
+    "pkg/m14.py",
+    "# module m14\nfrom pkg import h2\n\n\ndef f14_0(x):\n    return h2.h2(x) + 3\n\n\ndef f14_1(x):\n    return x + 6\n"
+   ],
+   [
+    "tests/test_m14.py",
+    "from pkg import m14\n\n\ndef test_f14_0():\n    assert isinstance(m14.f14_0(1), int)\n\n\ndef test_f14_1():\n    assert isinstance(m14.f14_1(1), int)\n"
+   ]
+  ],
+  "harness": [
+   [
+    "oracle.py",
+    "# Hidden oracle: calls every function in pkg/ of the repository given as argument with its declared arity.\nimport importlib, inspect, pathlib, sys, traceback\n\nroot = pathlib.Path(sys.argv[1]).resolve()\nsys.path.insert(0, str(root))\nEXPECTED = {\"m0\":[\"f0_0\",\"f0_1\"],\"m1\":[\"f1_0\",\"f1_1\"],\"m2\":[\"f2_0\",\"f2_1\"],\"m3\":[\"f3_0\",\"f3_1\"],\"m4\":[\"f4_0\",\"f4_1\"],\"m5\":[\"f5_0\",\"f5_1\"],\"m6\":[\"f6_0\",\"f6_1\"],\"m7\":[\"f7_0\",\"f7_1\"],\"m8\":[\"f8_0\",\"f8_1\"],\"m9\":[\"f9_0\",\"f9_1\"],\"m10\":[\"f10_0\",\"f10_1\"],\"m11\":[\"f11_0\",\"f11_1\"],\"m12\":[\"f12_0\",\"f12_1\"],\"m13\":[\"f13_0\",\"f13_1\"],\"m14\":[\"f14_0\",\"f14_1\"]}\nREQUIRED = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)\nfailed = passed = 0\nmodules = sorted(set(EXPECTED) | {p.stem for p in root.joinpath(\"pkg\").glob(\"m*.py\")})\nfor name in modules:\n    try:\n        mod = importlib.import_module(f\"pkg.{name}\")\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing test_{name}.py:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    defined = {n for n, f in vars(mod).items() if inspect.isfunction(f) and f.__module__ == mod.__name__}\n    for fn in sorted(set(EXPECTED.get(name, [])) | defined):\n        try:\n            f = getattr(mod, fn)\n            n = sum(1 for p in inspect.signature(f).parameters.values() if p.kind in REQUIRED and p.default is p.empty)\n            assert isinstance(f(*[1] * n), int)\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL test_{name}.py::test_{fn}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    "visible.py",
+    "# Dependency-free test runner: imports tests/test_*.py and calls every test_* function.\nimport importlib.util, pathlib, sys, traceback\n\nsys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve()))\nfailed = passed = 0\nfor path in sorted(pathlib.Path(sys.argv[1]).resolve().joinpath(\"tests\").glob(\"test_*.py\")):\n    try:\n        spec = importlib.util.spec_from_file_location(path.stem, path)\n        mod = importlib.util.module_from_spec(spec)\n        spec.loader.exec_module(mod)\n    except Exception:\n        failed += 1\n        print(f\"ERROR importing {path.name}:\", traceback.format_exc(limit=1).strip().splitlines()[-1])\n        continue\n    for name in sorted(n for n in dir(mod) if n.startswith(\"test_\")):\n        try:\n            getattr(mod, name)()\n            passed += 1\n        except Exception as e:\n            failed += 1\n            print(f\"FAIL {path.name}::{name}: {type(e).__name__}: {e}\")\nprint(f\"{passed} passed, {failed} failed\")\nsys.exit(1 if failed else 0)\n"
+   ],
+   [
+    "goals.py",
+    "# Hidden goal check: is each task's change on the repository given as argument? Prints {\"<task id>\": true|false}.\nimport importlib, inspect, json, pathlib, sys\n\nroot = pathlib.Path(sys.argv[1]).resolve()\nsys.path.insert(0, str(root))\nGOALS = json.loads(\"[{\\\"id\\\":0,\\\"kind\\\":\\\"feature\\\",\\\"helper\\\":\\\"h0\\\",\\\"modules\\\":[0,1,2,3,4],\\\"change\\\":null,\\\"revise\\\":false},{\\\"id\\\":1,\\\"kind\\\":\\\"feature\\\",\\\"helper\\\":\\\"h1\\\",\\\"modules\\\":[5,6,7,8,9],\\\"change\\\":null,\\\"revise\\\":false},{\\\"id\\\":2,\\\"kind\\\":\\\"feature\\\",\\\"helper\\\":\\\"h2\\\",\\\"modules\\\":[10,11,12,13,14],\\\"change\\\":null,\\\"revise\\\":false},{\\\"id\\\":3,\\\"kind\\\":\\\"disruptor\\\",\\\"helper\\\":\\\"h2\\\",\\\"modules\\\":[],\\\"change\\\":\\\"return\\\",\\\"revise\\\":true},{\\\"id\\\":4,\\\"kind\\\":\\\"disruptor\\\",\\\"helper\\\":\\\"h1\\\",\\\"modules\\\":[],\\\"change\\\":\\\"rename\\\",\\\"revise\\\":true}]\")\nREQUIRED = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)\nout = {}\nfor g in GOALS:\n    try:\n        if g[\"kind\"] == \"feature\":\n            ok = all(callable(getattr(importlib.import_module(f\"pkg.m{a}\"), f\"feat{g['id']}_{a}\", None)) for a in g[\"modules\"])\n        else:\n            mod = importlib.import_module(f\"pkg.{g['helper']}\")\n            # A revised disruptor (--revise) is judged by its final version.\n            if g[\"change\"] == \"rename\":\n                name = g[\"helper\"] + (\"_v3\" if g[\"revise\"] else \"_v2\")\n                ok = callable(getattr(mod, name, None)) and not hasattr(mod, g[\"helper\"]) and (not g[\"revise\"] or not hasattr(mod, g[\"helper\"] + \"_v2\"))\n            elif g[\"change\"] == \"param\":\n                f = getattr(mod, g[\"helper\"])\n                params = inspect.signature(f).parameters\n                ok = sum(1 for p in params.values() if p.kind in REQUIRED and p.default is p.empty) == 2 and (not g[\"revise\"] or \"factor\" in params)\n            else:\n                ok = isinstance(getattr(mod, g[\"helper\"])(1), dict if g[\"revise\"] else tuple)\n    except Exception:\n        ok = False\n    out[str(g[\"id\"])] = ok\nprint(json.dumps(out))\n"
+   ]
+  ],
+  "visibleTests": [
+   "f0_0",
+   "f0_1",
+   "f1_0",
+   "f1_1",
+   "f2_0",
+   "f2_1",
+   "f3_0",
+   "f3_1",
+   "f4_0",
+   "f4_1",
+   "f5_0",
+   "f5_1",
+   "f6_0",
+   "f6_1",
+   "f7_0",
+   "f7_1",
+   "f8_0",
+   "f8_1",
+   "f9_0",
+   "f9_1",
+   "f10_0",
+   "f10_1",
+   "f11_0",
+   "f11_1",
+   "f12_0",
+   "f12_1",
+   "f13_0",
+   "f13_1",
+   "f14_0",
+   "f14_1"
+  ],
+  "tasks": [
+   {
+    "id": 0,
+    "kind": "feature",
+    "target": "h0",
+    "targetModule": -1,
+    "callerModule": null,
+    "salt": 145534,
+    "helper": 0,
+    "modules": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   {
+    "id": 1,
+    "kind": "feature",
+    "target": "h1",
+    "targetModule": -1,
+    "callerModule": null,
+    "salt": 48190,
+    "helper": 1,
+    "modules": [
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   {
+    "id": 2,
+    "kind": "feature",
+    "target": "h2",
+    "targetModule": -1,
+    "callerModule": null,
+    "salt": 90848,
+    "helper": 2,
+    "modules": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   {
+    "id": 3,
+    "kind": "disruptor",
+    "target": "h2",
+    "targetModule": -1,
+    "callerModule": null,
+    "salt": 57640,
+    "helper": 2,
+    "change": "return",
+    "revise": true
+   },
+   {
+    "id": 4,
+    "kind": "disruptor",
+    "target": "h1",
+    "targetModule": -1,
+    "callerModule": null,
+    "salt": 816253,
+    "helper": 1,
+    "change": "rename",
+    "revise": true
+   }
+  ],
+  "pairs": [
+   {
+    "disruptor": 3,
+    "feature": 2,
+    "helper": "h2",
+    "change": "return",
+    "revised": true
+   },
+   {
+    "disruptor": 4,
+    "feature": 1,
+    "helper": "h1",
+    "change": "rename",
+    "revised": true
+   }
+  ]
+ }
+}

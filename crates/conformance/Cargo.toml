@@ -1,0 +1,33 @@
+[package]
+name = "mascc-conformance"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. The black-box conformance suite of mascc's binary: the harness (a sandbox repository, hook events, the store by SQL), the golden traces and their replayer; runs whatever MASCC_BIN names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+tempfile = "3"
+prost = "0.14"
+prost-types = "0.14"
+tonic = { version = "0.14", default-features = false, features = ["codegen", "channel"] }
+tonic-prost = "0.14"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+# Only to drop the schemas the board tests make when they run on Postgres (MASCC_TEST_POSTGRES_URL).
+postgres = { version = "0.19", optional = true }
+
+[features]
+# Run the board tests on Postgres when MASCC_TEST_POSTGRES_URL is set (src/board.rs).
+postgres = ["dep:postgres"]
+
+[build-dependencies]
+tonic-prost-build = "0.14"
+protoc-bin-vendored = "3"

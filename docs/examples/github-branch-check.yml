@@ -1,0 +1,24 @@
+# An example GitHub Actions workflow (docs/several-people.md): the outer landing check of a pull
+# request's branch against its base branch, as a required check. Copy it to .github/workflows/ in your repository and
+# make "mascc branch check" a required status check of the base branch (Settings → Branches). This file is an
+# example; mascc's own repository does not run it.
+name: mascc branch check
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  branch-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history: the check needs the merge base
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Install mascc
+        # Replace with how your team installs mascc (a release binary, cargo install from your mirror, ...).
+        run: cargo install --locked --git https://example.invalid/your-mirror/mascc mascc-cli
+      - name: Fetch the branches' summaries
+        # Published by `mascc branch publish` (or the pre-push hook): they name who changed what on main.
+        run: git fetch origin '+refs/mascc/obs/*:refs/mascc/obs/*' || true
+      - name: Check the branch against its base
+        run: mascc branch check HEAD --target origin/${{ github.event.pull_request.base.ref }} --offline

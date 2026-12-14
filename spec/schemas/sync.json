@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mascc sync --json",
+  "description": "What `mascc sync --once --json`, `sync --ack --json`, `sync rehost --json`, `sync export --out <file> --json` and `sync apply --json` print (spec/cli.md `sync`, spec/distributed.md).",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["host", "entries", "out"],
+      "properties": {
+        "host": { "type": "string" },
+        "entries": { "type": "integer", "minimum": 0 },
+        "out": { "type": "string" }
+      }
+    },
+    {
+      "type": "object",
+      "description": "mascc sync --once --json: one exchange (also each report of the daemon).",
+      "required": ["host", "remoteId", "fetched", "applied", "errors", "batch", "updates", "push"],
+      "properties": {
+        "host": { "type": "string" },
+        "remoteId": { "type": "string" },
+        "fetched": { "type": "boolean" },
+        "applied": { "type": "array", "items": { "$ref": "#/$defs/applied" } },
+        "errors": { "type": "array", "items": { "type": "string" } },
+        "batch": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["from", "to", "entries"],
+              "properties": { "from": { "type": "integer" }, "to": { "type": "integer", "minimum": 0 }, "entries": { "type": "integer", "minimum": 0 } }
+            }
+          ]
+        },
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ref", "old", "new"],
+            "properties": {
+              "ref": { "type": "string", "pattern": "^refs/mascc/(hosts|wip)/" },
+              "old": { "type": ["string", "null"] },
+              "new": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "push": { "enum": ["pushed", "written", "none"] },
+        "content": { "enum": ["full", "metadata"], "description": "The content policy every entry got at least: --content or MASCC_SYNC_CONTENT, tightened by the repository's sync.content (a work recorded metadata is metadata whatever this says)." },
+        "states": { "type": "integer", "minimum": 0, "description": "The state entries logged for works under metadata (their files' blob ids, hunks and symbol lists), sent instead of work-in-progress commits." }
+      }
+    },
+    {
+      "type": "object",
+      "description": "mascc sync --once --ack <dir> --json.",
+      "required": ["updated", "already", "moved"],
+      "properties": {
+        "updated": { "type": "array", "items": { "type": "string" } },
+        "already": { "type": "array", "items": { "type": "string" } },
+        "moved": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    {
+      "type": "object",
+      "description": "mascc sync rehost --json.",
+      "required": ["from", "to"],
+      "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+    },
+    {
+      "type": "object",
+      "required": ["batches"],
+      "properties": {
+        "batches": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/applied" }
+        },
+        "error": { "type": "string" }
+      }
+    }
+  ],
+  "$defs": {
+    "applied": {
+      "type": "object",
+      "required": ["host", "applied", "skipped", "last"],
+      "properties": {
+        "host": { "type": "string" },
+        "applied": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "last": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

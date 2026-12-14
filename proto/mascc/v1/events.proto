@@ -1,0 +1,178 @@
+// The event stream of a repository (spec/grpc.md "Events"; docs/events.md): what applications follow without
+// polling. Every event is read from the store's rows, which carry revisions: the stream is ordered by revision and
+// resumable from one (replay from the store, then live). The JSON form (`mascc events --json`, the SDKs' objects) has
+// the same fields in camelCase.
+syntax = "proto3";
+
+package mascc.v1;
+
+import "google/protobuf/struct.proto";
+import "mascc/v1/txn.proto";
+
+message EventsRequest {
+  // Every event with a revision greater than this one: replayed from the store, then live. Absent: from the store's
+  // revision when the request arrives (the `started` response says which).
+  optional int64 since = 1;
+  // Only these kinds (empty: the default ones): begun, ended, read, wrote, synced, warned, ready, invalidated, landing,
+  // landed, rejected, deferred, policy; and the opt-in ones, which only a stream that names them gets: state,
+  // target-moved, peeked.
+  repeated string kinds = 2;
+  // Only the events of this work (its transaction id), of this task, of this owner's work, of this workspace (its id
+  // or its name). The `policy` events are the repository's: these filters keep them.
+  optional int64 txn = 3;
+  optional string task = 4;
+  optional string owner = 5;
+  optional string workspace = 6;
+  // How fine the read and wrote events are: "off" (none), "files" (paths and lines; the default), "symbols" (also the
+  // symbols, when known).
+  optional string attention = 7;
+  // How long a burst of reads (or writes) of one work may last and still be one event, in milliseconds (default 250).
+  // The server reads the store at most this often.
+  optional int64 coalesce_ms = 8;
+  // How many events the server holds for a subscriber that reads slowly (default 1000, at least 16): past that it
+  // sends a `gap` and ends the stream.
+  optional int64 buffer = 9;
+  // The user the subscriber watches for (signals.events): only a local caller (the Unix socket) may name one, as a
+  // harness names the owner of its sessions; over TCP it is the token's user, whatever this says. Absent: the
+  // caller's user.
+  optional string as_user = 10;
+  // These kinds too: with `kinds` empty, the default ones and these. A subscriber that wants an opt-in kind (`peeked`)
+  // asks for it here instead of naming every default kind, and so gets the default kinds a later server adds. An
+  // unknown kind is `invalid`, as in `kinds`. A server older than this field ignores it: `started.kinds` says what
+  // the stream carries.
+  repeated string also = 11;
+}
+
+// The first response: where the stream starts.
+message EventsStarted {
+  // Events with a revision greater than this one follow.
+  int64 since = 1;
+  // True when the request gave no `since`.
+  bool from_current = 2;
+  // The user the stream is for (signals.events).
+  string user = 3;
+  // The kinds the stream carries (of `kinds` and `also`; no read or wrote with attention "off"), in the order the
+  // spec lists them. Empty from a server older than this field.
+  repeated string kinds = 4;
+}
+
+// The subscriber read too slowly: the server stopped reading for it, and the stream ends. Every event with a revision
+// up to `resume_from` was sent; subscribe again with `since: resume_from`.
+message EventsGap {
+  int64 resume_from = 1;
+  string reason = 2;
+}
+
+// The work an event belongs to: a transaction, who works in it, for whom, where, on what.
+message EventWork {
+  int64 txn = 1;
+  optional string session = 2;
+  // The session's label (MASCC_AGENT, the SDK's `agent`), else its harness.
+  optional string agent = 3;
+  // The user who owns the work: its workspace's user, else the coordinator's own.
+  string owner = 4;
+  // The workspace's id, and its name (else its directory's name).
+  string workspace = 5;
+  optional string workspace_name = 6;
+  optional string branch = 7;
+  optional string task = 8;
+}
+
+// One file a work read or wrote.
+message TouchedFile {
+  string path = 1;
+  // Merged ranges of lines; empty with `whole`.
+  repeated LineRange lines = 2;
+  // The whole file (or lines not known).
+  bool whole = 3;
+  // With attention "symbols": the symbols, when known.
+  repeated string symbols = 4;
+}
+
+// `read`, `wrote`: what a work read or wrote since its last event of the kind, coalesced.
+message Attention {
+  repeated TouchedFile files = 1;
+  // The tool calls it covers.
+  int64 calls = 2;
+  // The revision of its first row (the event's `revision` is its last).
+  int64 from_revision = 3;
+}
+
+// `warned`: a warning queued for the work's agent.
+message Warned {
+  int64 id = 1;
+  // The finding's id (findings.md).
+  string kind = 2;
+  string severity = 3;
+  optional string path = 4;
+  // One sentence: the warning's first.
+  string sentence = 5;
+  // The recipient session.
+  string session = 6;
+  // The work whose change it is about.
+  optional int64 source_txn = 7;
+  // The finding, as the store keeps it (findings.md, schemas/finding.json).
+  google.protobuf.Value finding = 8;
+  // Who, why, state, why you, order, where it stands (spec/hooks.md "Warning delivery"); none for a warning
+  // about the agent's own work.
+  google.protobuf.Value envelope = 9;
+}
+
+message CheckResult {
+  string command = 1;
+  string source = 2;
+  bool ok = 3;
+  int64 ms = 4;
+}
+
+message FindingBrief {
+  string kind = 1;
+  string severity = 2;
+  optional string path = 3;
+  string message = 4;
+}
+
+// `landed`, `rejected`, `deferred`: a landing's outcome.
+message Outcome {
+  // landed, partial, rejected, deferred.
+  string result = 1;
+  string target = 2;
+  optional string candidate = 3;
+  // The files the work changes.
+  repeated string files = 4;
+  repeated CheckResult checks = 5;
+  // The landing's sentence (as `commit()`'s `summary`).
+  string summary = 6;
+  // The blocking findings (rejected).
+  repeated FindingBrief findings = 7;
+  optional string reason = 8;
+  optional string target_tip = 9;
+}
+
+message Event {
+  int64 revision = 1;
+  string kind = 2;
+  // Milliseconds since the epoch.
+  int64 ts = 3;
+  // The work it belongs to (absent for a warning to a session with no transaction, and for `policy`).
+  EventWork work = 4;
+  // The fields of the kind, as the JSON form has them (begun: base; ended: status, target, commit, reason; synced:
+  // head, origin, detail; ready: prepared, target; invalidated: reason, result; landing: target, auto; policy: by,
+  // profile, changed, atOnce, newWork, before, after, source, summary, or error and summary).
+  google.protobuf.Struct fields = 5;
+  oneof body {
+    Attention attention = 10;
+    Warned warned = 11;
+    Outcome outcome = 12;
+  }
+}
+
+message EventsResponse {
+  // The revision of the event (of the store, for `started` and `gap`).
+  int64 revision = 1;
+  oneof kind {
+    EventsStarted started = 2;
+    Event event = 3;
+    EventsGap gap = 4;
+  }
+}

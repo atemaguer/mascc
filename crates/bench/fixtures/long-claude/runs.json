@@ -1,0 +1,2928 @@
+[
+  {
+    "agent": "claude",
+    "condition": "warn",
+    "mascc": true,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "haiku",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 0,
+    "brokenPassedVisible": 0,
+    "rejections": 0,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 0,
+    "agentRuns": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 23111,
+        "costUsd": 0.0941842,
+        "inputTokens": 66,
+        "cacheReadTokens": 189972,
+        "cacheCreationTokens": 30413,
+        "outputTokens": 2859,
+        "turns": 17,
+        "error": null,
+        "line": 0,
+        "atMs": 134
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 28403,
+        "costUsd": 0.1053863,
+        "inputTokens": 84,
+        "cacheReadTokens": 250983,
+        "cacheCreationTokens": 31702,
+        "outputTokens": 3360,
+        "turns": 18,
+        "error": null,
+        "line": 0,
+        "atMs": 99
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 40826,
+        "costUsd": 0.1546626,
+        "inputTokens": 178,
+        "cacheReadTokens": 624886,
+        "cacheCreationTokens": 33833,
+        "outputTokens": 4866,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 33
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 61314,
+        "costUsd": 0.198575,
+        "inputTokens": 238,
+        "cacheReadTokens": 896350,
+        "cacheCreationTokens": 37886,
+        "outputTokens": 6586,
+        "turns": 34,
+        "error": null,
+        "line": 0,
+        "atMs": 0
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 69146,
+        "costUsd": 0.2310495999999999,
+        "inputTokens": 298,
+        "cacheReadTokens": 1144176,
+        "cacheCreationTokens": 39327,
+        "outputTokens": 7536,
+        "turns": 36,
+        "error": null,
+        "line": 0,
+        "atMs": 65
+      }
+    ],
+    "costUsd": 0.7838577,
+    "calls": 127,
+    "bashCalls": 23,
+    "readsObserved": 63,
+    "noticesDelivered": 20,
+    "committedVerdictReadCommitted": null,
+    "committedVerdictReadSet": null,
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [],
+    "probes": [],
+    "brokenFixed": 0,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 33
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 65
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 99
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 134
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 23685,
+        "line": 0
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 28645,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 41000,
+        "line": 0
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 61446,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 69348,
+        "line": 0
+      }
+    ],
+    "metrics": {
+      "makespanMs": 69348,
+      "landMedianMs": 40967,
+      "landMaxMs": 69283,
+      "agentMs": 222800,
+      "agentRuns": 5,
+      "repairs": 0,
+      "redos": 0,
+      "turns": 132,
+      "inputTokens": 864,
+      "outputTokens": 25207,
+      "cacheReadTokens": 3106367,
+      "cacheCreationTokens": 173161,
+      "costUsd": 0.7838577,
+      "correct": 5,
+      "broken": 0,
+      "brokenFixed": 0,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 0,
+      "givenUp": 0,
+      "correctPerHour": 259.56047759127875,
+      "correctPerUsd": 6.378708788597726,
+      "wastedRuns": 0,
+      "wastedMs": 0,
+      "wastedCostUsd": 0,
+      "wastedInputTokens": 0,
+      "wastedOutputTokens": 0,
+      "allCorrect": true,
+      "untilAllCorrectMs": 69348
+    },
+    "log": [
+      "t4 (disruptor h1): landed",
+      "t3 (disruptor h0): landed",
+      "t1 (feature h2): landed",
+      "t0 (feature h1): landed",
+      "t2 (feature h0): landed",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by note 0.7 s after the write, -12.6 s after the landing; adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by note 1.4 s after the write, -8.3 s after the landing; adapted before integrating"
+    ],
+    "startedAt": "2026-11-07T20:26:23.351Z",
+    "endedAt": "2026-11-07T20:27:33.288Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 15345,
+        "landMs": 28645,
+        "firstIntegrationMs": 69290,
+        "aware": {
+          "kind": "note",
+          "atMs": 16016
+        },
+        "fromWriteMs": 671,
+        "fromLandMs": -12629,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.009704104358892778,
+        "exposedShareCalls": 0
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 13969,
+        "landMs": 23685,
+        "firstIntegrationMs": 61391,
+        "aware": {
+          "kind": "note",
+          "atMs": 15379
+        },
+        "fromWriteMs": 1410,
+        "fromLandMs": -8306,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.02299637929347294,
+        "exposedShareCalls": 0
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 23685
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 28645
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 41000
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 61446
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 69348
+      }
+    ],
+    "notes": [
+      {
+        "task": 4,
+        "line": 0,
+        "atMs": 10045,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/m0.py",
+        "message": "pkg/m0.py: t0 (worktree wt-t0, branch t0) has uncommitted changes to before L11, lines you just read (`def f0_1(x): return x + 1` \u2192 `def f0_1(x): return x + 1 def feat0_0(x): return 2 * h1.h1(x) + 9`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 11802,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/m10.py",
+        "message": "pkg/m10.py: t2 (worktree wt-t2, branch t2) has uncommitted changes to before L11, lines you just read (`def f10_1(x): return x + 9` \u2192 `def f10_1(x): return x + 9 def feat2_10(x): return int(2 * h0.h0(x) + 9)`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 4,
+        "line": 0,
+        "atMs": 14612,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m0.py",
+        "message": "pkg/m0.py: t0 (worktree wt-t0, branch t0) is also changing other lines of this file (before L11) in their uncommitted work (`def f0_1(x): return x + 1` \u2192 `def f0_1(x): return x + 1 def feat0_0(x): return 2 * h1.h1(x) + 9`). Review the combination before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 15242,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/m11.py",
+        "message": "pkg/m11.py: t2 (worktree wt-t2, branch t2) just changed before L11, lines you read (L1-11) (`def f11_1(x): return x + 4` \u2192 `def f11_1(x): return x + 4 def feat2_11(x): return int(2 * h0.h0(x) + 9)`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 15379,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/h1.py",
+        "message": "pkg/h1.py: t4 (worktree wt-t4, branch t4) just changed L5, lines you read (L1-6) (`def h1(x): return x + 9` \u2192 `def h1(x): return (x + 9, x)`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 15379,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m0.py",
+        "message": "pkg/m0.py: t4 (worktree wt-t4, branch t4) just changed L6 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 15379,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m1.py",
+        "message": "pkg/m1.py: t4 (worktree wt-t4, branch t4) just changed L6, lines you read (L1-11) (`def f1_0(x): return h1.h1(x) + 4` \u2192 `def f1_0(x): return h1.h1(x)[0] + 4`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 15418,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m1.py",
+        "message": "pkg/m1.py: t4 (worktree wt-t4, branch t4) is also changing other lines of this file (L6) in their uncommitted work (`def f1_0(x): return h1.h1(x) + 4` \u2192 `def f1_0(x): return h1.h1(x)[0] + 4`). Review the combination before integrating."
+      },
+      {
+        "task": 4,
+        "line": 0,
+        "atMs": 15829,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m1.py",
+        "message": "pkg/m1.py: t0 (worktree wt-t0, branch t0) just changed before L11 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 16016,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "pkg/h0.py: t3 (worktree wt-t3, branch t3) just changed L4-5, lines you read (L1-6) (`def h0(x): return x + 7` \u2192 `def h0(x, scale): return (x + 7) * scale`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 17867,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m11.py",
+        "message": "pkg/m11.py: t2 (worktree wt-t2, branch t2) is also changing other lines of this file (before L11) in their uncommitted work (`def f11_1(x): return x + 4` \u2192 `def f11_1(x): return x + 4 def feat2_11(x): return int(2 * h0.h0(x) + 9)`). Review the combination before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 19046,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m10.py",
+        "message": "pkg/m10.py: t2 (worktree wt-t2, branch t2) is also changing other lines of this file (before L11) in their uncommitted work (`def f10_1(x): return x + 9` \u2192 `def f10_1(x): return x + 9 def feat2_10(x): return int(2 * h0.h0(x) + 9)`). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 19269,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m11.py",
+        "message": "pkg/m11.py: t3 (worktree wt-t3, branch t3) just changed L6 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 19269,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m10.py",
+        "message": "pkg/m10.py: t3 (worktree wt-t3, branch t3) just changed L6 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 24645,
+        "kind": "dirty_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "pkg/h0.py: you were told about txn #4's change to the signature of h0, which is still uncommitted and isn't on the target; your change uses it, so it may rest on a version the target doesn't have \u2014 land after txn #4, or check your change against the target's h0"
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 25232,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/h1.py",
+        "message": "Re-read pkg/h1.py before relying on it; main changed L5 (c92cdbc) after you read it."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 28058,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m12.py",
+        "message": "pkg/m12.py: t3 (worktree wt-t3, branch t3) has uncommitted changes to L6, lines you just read (`def f12_0(x): return h0.h0(x) + 6` \u2192 `def f12_0(x): return h0.h0(x, 1) + 6`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 30679,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "Re-read pkg/h0.py before relying on it; main changed L4-5 (45e6e9f) after you read it."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 30679,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m10.py",
+        "message": "main changed the signature of h0 (45e6e9f), which your change at L11-14 of pkg/m10.py uses; rebase onto main and update your code to the new signature."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 30679,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m11.py",
+        "message": "main changed the signature of h0 (45e6e9f), which your change at L11-14 of pkg/m11.py uses; rebase onto main and update your code to the new signature."
+      }
+    ],
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 61314,
+          "wastedMs": 0,
+          "costUsd": 0.198575,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 40826,
+          "wastedMs": 0,
+          "costUsd": 0.1546626,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 69146,
+          "wastedMs": 0,
+          "costUsd": 0.2310495999999999,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 28403,
+          "wastedMs": 0,
+          "costUsd": 0.1053863,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 23111,
+          "wastedMs": 0,
+          "costUsd": 0.0941842,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 5,
+        "wastedRuns": 0,
+        "agentMs": 222800,
+        "wastedMs": 0,
+        "costUsd": 0.7838577,
+        "wastedCostUsd": 0,
+        "wastedInputTokens": 0,
+        "wastedOutputTokens": 0,
+        "wastedCacheReadTokens": 0,
+        "wastedCacheCreationTokens": 0
+      }
+    },
+    "block": 1,
+    "position": 1,
+    "loadStart": [
+      3.740234375,
+      4.50390625,
+      4.27099609375
+    ],
+    "loadEnd": [
+      2.63037109375,
+      4.0849609375,
+      4.13232421875
+    ],
+    "versions": {
+      "mascc": "107d4898ce2ec67cb7f4200bba70ad07d90703c1",
+      "agent": "claude",
+      "agentCli": "2.1.280 (Claude Code)",
+      "model": "haiku",
+      "node": "v22.22.3"
+    }
+  },
+  {
+    "agent": "claude",
+    "condition": "check",
+    "mascc": true,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "haiku",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 1,
+    "brokenPassedVisible": 0,
+    "rejections": 1,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 1,
+    "agentRuns": [
+      {
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 25892,
+        "costUsd": 0.0734732,
+        "inputTokens": 106,
+        "cacheReadTokens": 356122,
+        "cacheCreationTokens": 11360,
+        "outputTokens": 3007,
+        "turns": 19,
+        "error": null,
+        "line": 0,
+        "atMs": 86
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 43108,
+        "costUsd": 0.12030129999999999,
+        "inputTokens": 186,
+        "cacheReadTokens": 671903,
+        "cacheCreationTokens": 14095,
+        "outputTokens": 4947,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 58
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 44135,
+        "costUsd": 0.059172499999999996,
+        "inputTokens": 74,
+        "cacheReadTokens": 240235,
+        "cacheCreationTokens": 10450,
+        "outputTokens": 2835,
+        "turns": 18,
+        "error": null,
+        "line": 0,
+        "atMs": 115
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 46090,
+        "costUsd": 0.13530109999999998,
+        "inputTokens": 218,
+        "cacheReadTokens": 800151,
+        "cacheCreationTokens": 14654,
+        "outputTokens": 5152,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 31
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "kind": "repair",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 29198,
+        "costUsd": 0.036325899999999994,
+        "inputTokens": 34,
+        "cacheReadTokens": 107459,
+        "cacheCreationTokens": 6623,
+        "outputTokens": 2460,
+        "turns": 13,
+        "error": null,
+        "line": 0,
+        "atMs": 46326
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 83931,
+        "costUsd": 0.1184424,
+        "inputTokens": 178,
+        "cacheReadTokens": 646014,
+        "cacheCreationTokens": 14324,
+        "outputTokens": 5003,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 0
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "kind": "redo",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 42209,
+        "costUsd": 0.0962658,
+        "inputTokens": 130,
+        "cacheReadTokens": 480808,
+        "cacheCreationTokens": 10650,
+        "outputTokens": 5351,
+        "turns": 27,
+        "error": null,
+        "line": 1,
+        "atMs": 85807
+      }
+    ],
+    "costUsd": 0.6392821999999999,
+    "calls": 150,
+    "bashCalls": 25,
+    "readsObserved": 68,
+    "noticesDelivered": 0,
+    "committedVerdictReadCommitted": "serializable",
+    "committedVerdictReadSet": "serializable",
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [
+      {
+        "task": 2,
+        "attempt": 0,
+        "findings": [
+          {
+            "kind": "stale_read",
+            "path": "pkg/h0.py",
+            "message": "pkg/h0.py: you read it at your snapshot; main has since changed L4-5 (9679791) \u2014 your change uses h0"
+          },
+          {
+            "kind": "write_skew",
+            "path": "pkg/m10.py",
+            "message": "pkg/m10.py L11-14: your change uses h0, but main changed h0's signature (`def h0(x)` \u2192 `def h0(x, scale)`) in pkg/h0.py \u2014 update your code to the new signature; git can merge this cleanly and still leave broken code (write skew)"
+          },
+          {
+            "kind": "write_skew",
+            "path": "pkg/m11.py",
+            "message": "pkg/m11.py L11-14: your change uses h0, but main changed h0's signature (`def h0(x)` \u2192 `def h0(x, scale)`) in pkg/h0.py \u2014 update your code to the new signature; git can merge this cleanly and still leave broken code (write skew)"
+          },
+          {
+            "kind": "write_skew",
+            "path": "pkg/m12.py",
+            "message": "pkg/m12.py L11-14: your change uses h0, but main changed h0's signature (`def h0(x)` \u2192 `def h0(x, scale)`) in pkg/h0.py \u2014 update your code to the new signature; git can merge this cleanly and still leave broken code (write skew)"
+          },
+          {
+            "kind": "write_skew",
+            "path": "pkg/m13.py",
+            "message": "pkg/m13.py L11-14: your change uses h0, but main changed h0's signature (`def h0(x)` \u2192 `def h0(x, scale)`) in pkg/h0.py \u2014 update your code to the new signature; git can merge this cleanly and still leave broken code (write skew)"
+          },
+          {
+            "kind": "write_skew",
+            "path": "pkg/m14.py",
+            "message": "pkg/m14.py L11-14: your change uses h0, but main changed h0's signature (`def h0(x)` \u2192 `def h0(x, scale)`) in pkg/h0.py \u2014 update your code to the new signature; git can merge this cleanly and still leave broken code (write skew)"
+          }
+        ]
+      }
+    ],
+    "probes": [
+      {
+        "task": 2,
+        "attempt": 0,
+        "main": "e5b7ca9482d708def3a3ccc76b3e6abf36a68503",
+        "tip": "e9b46e17c9e018b500c078dfedd4294b61d9e1d7",
+        "wouldPass": false,
+        "atMs": 129120
+      }
+    ],
+    "brokenFixed": 1,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 31
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 58
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 86
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 115
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "atMs": 46326
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "atMs": 85807
+      }
+    ],
+    "landings": [
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 27143,
+        "line": 0
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 46262,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 47989,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "atMs": 77267,
+        "line": 0
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "atMs": 128996,
+        "line": 1
+      }
+    ],
+    "metrics": {
+      "makespanMs": 128996,
+      "landMedianMs": 47958,
+      "landMaxMs": 128996,
+      "agentMs": 314563,
+      "agentRuns": 7,
+      "repairs": 1,
+      "redos": 1,
+      "turns": 158,
+      "inputTokens": 926,
+      "outputTokens": 28755,
+      "cacheReadTokens": 3302692,
+      "cacheCreationTokens": 82156,
+      "costUsd": 0.6392821999999999,
+      "correct": 5,
+      "broken": 1,
+      "brokenFixed": 1,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 1,
+      "givenUp": 0,
+      "correctPerHour": 139.53921051815558,
+      "correctPerUsd": 7.821272045428452,
+      "wastedRuns": 2,
+      "wastedMs": 113129,
+      "wastedCostUsd": 0.1547683,
+      "wastedInputTokens": 212,
+      "wastedOutputTokens": 7463,
+      "allCorrect": true,
+      "untilAllCorrectMs": 128996
+    },
+    "log": [
+      "t3 (disruptor h0): landed",
+      "t2 (feature h0): rejected \u2014 6 findings at or above high [stale_read h0 (signature+body) pkg/h0.py; write_skew h0 (signature) pkg/m10.py; write_skew h0 (signature) pkg/m11.py; write_skew h0 (signature) pkg/m12.py; write_skew h0 (signature) pkg/m13.py; write_skew h0 (signature) pkg/m14.py]",
+      "t4 (disruptor h1): landed",
+      "t1 (feature h2): landed",
+      "t2 (feature h0): landed",
+      "t0 (feature h1): landed BROKEN, reverted; redo",
+      "t0r1 (feature h1): landed",
+      "probe t2 attempt 0: would have broken main",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by rejection 36.5 s after the write, 17.6 s after the landing; not adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by oracle 61.9 s after the write, 39.5 s after the landing; not adapted before integrating"
+    ],
+    "startedAt": "2026-11-07T20:27:33.290Z",
+    "endedAt": "2026-11-07T20:29:49.242Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 8265,
+        "landMs": 27143,
+        "firstIntegrationMs": 43241,
+        "aware": {
+          "kind": "rejection",
+          "atMs": 44716
+        },
+        "fromWriteMs": 36451,
+        "fromLandMs": 17573,
+        "notedBeforeIntegration": false,
+        "adapted": false,
+        "broughtMainIn": false,
+        "exposedShareTime": 0.4826847011313031,
+        "exposedShareCalls": 0.6052631578947368
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 23849,
+        "landMs": 46262,
+        "firstIntegrationMs": 84003,
+        "aware": {
+          "kind": "oracle",
+          "atMs": 85783
+        },
+        "fromWriteMs": 61934,
+        "fromLandMs": 39521,
+        "notedBeforeIntegration": false,
+        "adapted": false,
+        "broughtMainIn": false,
+        "exposedShareTime": 0,
+        "exposedShareCalls": 0
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 27143
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "rejected",
+        "atMs": 44716
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 46262
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 47989
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 77267
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "broken",
+        "atMs": 85783
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "line": 1,
+        "outcome": "landed",
+        "atMs": 128996
+      }
+    ],
+    "notes": [],
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 2,
+          "wastedRuns": 1,
+          "agentMs": 126140,
+          "wastedMs": 83931,
+          "costUsd": 0.21470820000000002,
+          "wastedCostUsd": 0.1184424,
+          "wastedInputTokens": 178,
+          "wastedOutputTokens": 5003,
+          "wastedCacheReadTokens": 646014,
+          "wastedCacheCreationTokens": 14324
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 46090,
+          "wastedMs": 0,
+          "costUsd": 0.13530109999999998,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 2,
+          "wastedRuns": 1,
+          "agentMs": 72306,
+          "wastedMs": 29198,
+          "costUsd": 0.15662719999999997,
+          "wastedCostUsd": 0.036325899999999994,
+          "wastedInputTokens": 34,
+          "wastedOutputTokens": 2460,
+          "wastedCacheReadTokens": 107459,
+          "wastedCacheCreationTokens": 6623
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 25892,
+          "wastedMs": 0,
+          "costUsd": 0.0734732,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 44135,
+          "wastedMs": 0,
+          "costUsd": 0.059172499999999996,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 7,
+        "wastedRuns": 2,
+        "agentMs": 314563,
+        "wastedMs": 113129,
+        "costUsd": 0.6392821999999999,
+        "wastedCostUsd": 0.1547683,
+        "wastedInputTokens": 212,
+        "wastedOutputTokens": 7463,
+        "wastedCacheReadTokens": 753473,
+        "wastedCacheCreationTokens": 20947
+      }
+    },
+    "block": 1,
+    "position": 2,
+    "loadStart": [
+      2.63037109375,
+      4.0849609375,
+      4.13232421875
+    ],
+    "loadEnd": [
+      2.6123046875,
+      3.453125,
+      3.86083984375
+    ],
+    "versions": {
+      "mascc": "107d4898ce2ec67cb7f4200bba70ad07d90703c1",
+      "agent": "claude",
+      "agentCli": "2.1.280 (Claude Code)",
+      "model": "haiku",
+      "node": "v22.22.3"
+    }
+  },
+  {
+    "agent": "claude",
+    "condition": "none+ci",
+    "mascc": false,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "haiku",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 0,
+    "brokenPassedVisible": 0,
+    "rejections": 2,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 2,
+    "agentRuns": [
+      {
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 25088,
+        "costUsd": 0.0632794,
+        "inputTokens": 82,
+        "cacheReadTokens": 267634,
+        "cacheCreationTokens": 10667,
+        "outputTokens": 3020,
+        "turns": 18,
+        "error": null,
+        "line": 0,
+        "atMs": 94
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 27940,
+        "costUsd": 0.07454990000000002,
+        "inputTokens": 122,
+        "cacheReadTokens": 422199,
+        "cacheCreationTokens": 8054,
+        "outputTokens": 3220,
+        "turns": 18,
+        "error": null,
+        "line": 0,
+        "atMs": 127
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 43386,
+        "costUsd": 0.1355403,
+        "inputTokens": 218,
+        "cacheReadTokens": 800613,
+        "cacheCreationTokens": 14568,
+        "outputTokens": 5225,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 43506,
+        "costUsd": 0.13543299999999997,
+        "inputTokens": 218,
+        "cacheReadTokens": 801760,
+        "cacheCreationTokens": 14607,
+        "outputTokens": 5165,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 29
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 43837,
+        "costUsd": 0.1331884,
+        "inputTokens": 210,
+        "cacheReadTokens": 772704,
+        "cacheCreationTokens": 14634,
+        "outputTokens": 5288,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 61
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "kind": "repair",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 19765,
+        "costUsd": 0.0402249,
+        "inputTokens": 42,
+        "cacheReadTokens": 134719,
+        "cacheCreationTokens": 6688,
+        "outputTokens": 2667,
+        "turns": 14,
+        "error": null,
+        "line": 0,
+        "atMs": 43877
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "kind": "repair",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 22063,
+        "costUsd": 0.04633110000000001,
+        "inputTokens": 58,
+        "cacheReadTokens": 190061,
+        "cacheCreationTokens": 6846,
+        "outputTokens": 2715,
+        "turns": 14,
+        "error": null,
+        "line": 0,
+        "atMs": 44164
+      }
+    ],
+    "costUsd": 0.628547,
+    "calls": null,
+    "bashCalls": null,
+    "readsObserved": 0,
+    "noticesDelivered": 0,
+    "committedVerdictReadCommitted": null,
+    "committedVerdictReadSet": null,
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "findings": [
+          {
+            "kind": "tests",
+            "path": null,
+            "message": "FAIL test_m0.py::test_feat0_0: TypeError: can only concatenate tuple (not \"int\") to tuple\nFAIL test_m1.py::test_feat0_1: TypeError: can only concatenate tuple (not \"int\") to tuple\nFAIL test_m2.py::test_feat0_2: TypeError: can only concatenate tuple (not \"int\") to tuple\nFAIL test_m3.py::test_feat0_3: TypeError: can only concatenate tuple (not \"int\") to tuple\nFAIL test_m4.py::test_feat0_4: TypeError: can only concatenate tuple (not \"int\") to tuple\n30 passed, 5 failed"
+          }
+        ]
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "findings": [
+          {
+            "kind": "tests",
+            "path": null,
+            "message": "FAIL test_m10.py::test_feat2_10: TypeError: h0() missing 1 required positional argument: 'scale'\nFAIL test_m11.py::test_feat2_11: TypeError: h0() missing 1 required positional argument: 'scale'\nFAIL test_m12.py::test_feat2_12: TypeError: h0() missing 1 required positional argument: 'scale'\nFAIL test_m13.py::test_feat2_13: TypeError: h0() missing 1 required positional argument: 'scale'\nFAIL test_m14.py::test_feat2_14: TypeError: h0() missing 1 required positional argument: 'scale'\n35 passed, 5 failed"
+          }
+        ]
+      }
+    ],
+    "probes": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "main": "1a31b5ae234070a4a47a8c198287957a52e3012c",
+        "tip": "26214a095b020c967f5a6c62f687d715078b6cb6",
+        "wouldPass": false,
+        "atMs": 66979
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "main": "6ae14d93bc4166c7be45ba810696f46ed430b828",
+        "tip": "3d80d3d4bf78e9da1af7519806585696e07a1439",
+        "wouldPass": false,
+        "atMs": 67278
+      }
+    ],
+    "brokenFixed": 0,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 29
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 61
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 94
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 127
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "atMs": 43877
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "atMs": 44164
+      }
+    ],
+    "landings": [
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 25422,
+        "line": 0
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 28316,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 43835,
+        "line": 0
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "atMs": 64120,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "atMs": 66754,
+        "line": 0
+      }
+    ],
+    "metrics": {
+      "makespanMs": 66754,
+      "landMedianMs": 43806,
+      "landMaxMs": 66693,
+      "agentMs": 225585,
+      "agentRuns": 7,
+      "repairs": 2,
+      "redos": 0,
+      "turns": 145,
+      "inputTokens": 950,
+      "outputTokens": 27300,
+      "cacheReadTokens": 3389690,
+      "cacheCreationTokens": 76064,
+      "costUsd": 0.628547,
+      "correct": 5,
+      "broken": 0,
+      "brokenFixed": 0,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 2,
+      "givenUp": 0,
+      "correctPerHour": 269.64676274080955,
+      "correctPerUsd": 7.954854609122309,
+      "wastedRuns": 2,
+      "wastedMs": 41828,
+      "wastedCostUsd": 0.08655600000000001,
+      "wastedInputTokens": 100,
+      "wastedOutputTokens": 5382,
+      "allCorrect": true,
+      "untilAllCorrectMs": 66754
+    },
+    "log": [
+      "t3 (disruptor h0): landed",
+      "t4 (disruptor h1): landed",
+      "t0 (feature h1): rejected \u2014 the tests failed on the merged result",
+      "t1 (feature h2): landed",
+      "t2 (feature h0): rejected \u2014 the tests failed on the merged result",
+      "t0 (feature h1): landed",
+      "t2 (feature h0): landed",
+      "probe t0 attempt 0: would have broken main",
+      "probe t2 attempt 0: would have broken main",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by queue 39.0 s after the write, 18.7 s after the landing; not adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by queue 26.9 s after the write, 15.3 s after the landing; not adapted before integrating"
+    ],
+    "startedAt": "2026-11-07T20:29:49.243Z",
+    "endedAt": "2026-11-07T20:30:57.500Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 5145,
+        "landMs": 25422,
+        "firstIntegrationMs": 43966,
+        "aware": {
+          "kind": "queue",
+          "atMs": 44099
+        },
+        "fromWriteMs": 38954,
+        "fromLandMs": 18677,
+        "notedBeforeIntegration": false,
+        "adapted": false,
+        "broughtMainIn": false,
+        "exposedShareTime": 0.5880576631259484,
+        "exposedShareCalls": null
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 16691,
+        "landMs": 28316,
+        "firstIntegrationMs": 43452,
+        "aware": {
+          "kind": "queue",
+          "atMs": 43574
+        },
+        "fromWriteMs": 26883,
+        "fromLandMs": 15258,
+        "notedBeforeIntegration": false,
+        "adapted": false,
+        "broughtMainIn": false,
+        "exposedShareTime": 0.42271697993697643,
+        "exposedShareCalls": null
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 25422
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 28316
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "queue",
+        "atMs": 43574
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 43835
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "queue",
+        "atMs": 44099
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 64120
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 66754
+      }
+    ],
+    "notes": [],
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 2,
+          "wastedRuns": 1,
+          "agentMs": 63151,
+          "wastedMs": 19765,
+          "costUsd": 0.1757652,
+          "wastedCostUsd": 0.0402249,
+          "wastedInputTokens": 42,
+          "wastedOutputTokens": 2667,
+          "wastedCacheReadTokens": 134719,
+          "wastedCacheCreationTokens": 6688
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 43506,
+          "wastedMs": 0,
+          "costUsd": 0.13543299999999997,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 2,
+          "wastedRuns": 1,
+          "agentMs": 65900,
+          "wastedMs": 22063,
+          "costUsd": 0.17951950000000003,
+          "wastedCostUsd": 0.04633110000000001,
+          "wastedInputTokens": 58,
+          "wastedOutputTokens": 2715,
+          "wastedCacheReadTokens": 190061,
+          "wastedCacheCreationTokens": 6846
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 25088,
+          "wastedMs": 0,
+          "costUsd": 0.0632794,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 27940,
+          "wastedMs": 0,
+          "costUsd": 0.07454990000000002,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 7,
+        "wastedRuns": 2,
+        "agentMs": 225585,
+        "wastedMs": 41828,
+        "costUsd": 0.628547,
+        "wastedCostUsd": 0.08655600000000001,
+        "wastedInputTokens": 100,
+        "wastedOutputTokens": 5382,
+        "wastedCacheReadTokens": 324780,
+        "wastedCacheCreationTokens": 13534
+      }
+    },
+    "block": 1,
+    "position": 3,
+    "loadStart": [
+      2.6123046875,
+      3.453125,
+      3.86083984375
+    ],
+    "loadEnd": [
+      7.65380859375,
+      4.6826171875,
+      4.28369140625
+    ],
+    "versions": {
+      "mascc": "107d4898ce2ec67cb7f4200bba70ad07d90703c1",
+      "agent": "claude",
+      "agentCli": "2.1.280 (Claude Code)",
+      "model": "haiku",
+      "node": "v22.22.3"
+    }
+  },
+  {
+    "agent": "claude",
+    "condition": "warn+check",
+    "mascc": true,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "haiku",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 0,
+    "brokenPassedVisible": 0,
+    "rejections": 0,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 0,
+    "agentRuns": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 25352,
+        "costUsd": 0.052867300000000006,
+        "inputTokens": 74,
+        "cacheReadTokens": 243583,
+        "cacheCreationTokens": 7080,
+        "outputTokens": 2855,
+        "turns": 17,
+        "error": null,
+        "line": 0,
+        "atMs": 336
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 32474,
+        "costUsd": 0.06382460000000001,
+        "inputTokens": 94,
+        "cacheReadTokens": 304876,
+        "cacheCreationTokens": 8084,
+        "outputTokens": 3415,
+        "turns": 19,
+        "error": null,
+        "line": 0,
+        "atMs": 239
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 47446,
+        "costUsd": 0.1189128,
+        "inputTokens": 178,
+        "cacheReadTokens": 646798,
+        "cacheCreationTokens": 14345,
+        "outputTokens": 5073,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 82
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 60307,
+        "costUsd": 0.1267009,
+        "inputTokens": 160,
+        "cacheReadTokens": 583739,
+        "cacheCreationTokens": 16156,
+        "outputTokens": 7171,
+        "turns": 38,
+        "error": null,
+        "line": 0,
+        "atMs": 164
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 73280,
+        "costUsd": 0.1860218,
+        "inputTokens": 280,
+        "cacheReadTokens": 1096248,
+        "cacheCreationTokens": 18981,
+        "outputTokens": 7631,
+        "turns": 34,
+        "error": null,
+        "line": 0,
+        "atMs": 0
+      }
+    ],
+    "costUsd": 0.5483274,
+    "calls": 130,
+    "bashCalls": 24,
+    "readsObserved": 62,
+    "noticesDelivered": 25,
+    "committedVerdictReadCommitted": "serializable",
+    "committedVerdictReadSet": "serializable",
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [],
+    "probes": [],
+    "brokenFixed": 0,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 82
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 164
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 239
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 336
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 35727,
+        "line": 0
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 45042,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 53285,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 64759,
+        "line": 0
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 75214,
+        "line": 0
+      }
+    ],
+    "metrics": {
+      "makespanMs": 75214,
+      "landMedianMs": 53203,
+      "landMaxMs": 75214,
+      "agentMs": 238859,
+      "agentRuns": 5,
+      "repairs": 0,
+      "redos": 0,
+      "turns": 135,
+      "inputTokens": 786,
+      "outputTokens": 26145,
+      "cacheReadTokens": 2875244,
+      "cacheCreationTokens": 64646,
+      "costUsd": 0.5483274,
+      "correct": 5,
+      "broken": 0,
+      "brokenFixed": 0,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 0,
+      "givenUp": 0,
+      "correctPerHour": 239.3171484032228,
+      "correctPerUsd": 9.118639703213809,
+      "wastedRuns": 0,
+      "wastedMs": 0,
+      "wastedCostUsd": 0,
+      "wastedInputTokens": 0,
+      "wastedOutputTokens": 0,
+      "allCorrect": true,
+      "untilAllCorrectMs": 75214
+    },
+    "log": [
+      "t4 (disruptor h1): landed",
+      "t3 (disruptor h0): landed",
+      "t1 (feature h2): landed",
+      "t2 (feature h0): landed",
+      "t0 (feature h1): landed",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by note 1.6 s after the write, -28.9 s after the landing; adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by note 0.5 s after the write, -25.5 s after the landing; adapted before integrating"
+    ],
+    "startedAt": "2026-11-07T20:30:57.502Z",
+    "endedAt": "2026-11-07T20:32:19.751Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 14562,
+        "landMs": 45042,
+        "firstIntegrationMs": 60551,
+        "aware": {
+          "kind": "note",
+          "atMs": 16114
+        },
+        "fromWriteMs": 1552,
+        "fromLandMs": -28928,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.025734989304724162,
+        "exposedShareCalls": 0
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 9720,
+        "landMs": 35727,
+        "firstIntegrationMs": 73344,
+        "aware": {
+          "kind": "note",
+          "atMs": 10189
+        },
+        "fromWriteMs": 469,
+        "fromLandMs": -25538,
+        "notedBeforeIntegration": true,
+        "adapted": true,
+        "broughtMainIn": true,
+        "exposedShareTime": 0.006400109170305677,
+        "exposedShareCalls": 0
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 35727
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 45042
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 53285
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 64759
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 75214
+      }
+    ],
+    "notes": [
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 10189,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/h1.py",
+        "message": "pkg/h1.py: t4 (worktree wt-t4, branch t4) just changed L5, lines you read (L1-6) (`def h1(x): return x + 9` \u2192 `def h1(x): return (x + 9, x)`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 10865,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/m10.py",
+        "message": "pkg/m10.py: t2 (worktree wt-t2, branch t2) just changed before L11, lines you read (L1-11) (`def f10_1(x): return x + 9` \u2192 `def f10_1(x): return x + 9 def feat2_10(x): return 2 * h0.h0(x) + 9`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 4,
+        "line": 0,
+        "atMs": 11022,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m0.py",
+        "message": "pkg/m0.py: t0 (worktree wt-t0, branch t0) has uncommitted changes to before L11, lines you just read (`def f0_1(x): return x + 1` \u2192 `def f0_1(x): return x + 1 def feat0_0(x): return 2 * h1.h1(x) + 9`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 4,
+        "line": 0,
+        "atMs": 14607,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m0.py",
+        "message": "pkg/m0.py: t0 (worktree wt-t0, branch t0) is also changing other lines of this file (before L11) in their uncommitted work (`def f0_1(x): return x + 1` \u2192 `def f0_1(x): return x + 1 def feat0_0(x): return 2 * h1.h1(x) + 9`). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 16114,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "pkg/h0.py: t3 (worktree wt-t3, branch t3) just changed L4-5, lines you read (L1-6) (`def h0(x): return x + 7` \u2192 `def h0(x, scale): return (x + 7) * scale`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 16302,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m11.py",
+        "message": "pkg/m11.py: t2 (worktree wt-t2, branch t2) just changed before L11, lines you read (L1-11) (`def f11_1(x): return x + 4` \u2192 `def f11_1(x): return x + 4 def feat2_11(x): return 2 * h0.h0(x) + 9`), in their uncommitted work (not in your snapshot). If your change depends on that code, account for their change before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 16368,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m10.py",
+        "message": "pkg/m10.py: t2 (worktree wt-t2, branch t2) is also changing other lines of this file (before L11) in their uncommitted work (`def f10_1(x): return x + 9` \u2192 `def f10_1(x): return x + 9 def feat2_10(x): return 2 * h0.h0(x) + 9`). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 16847,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m10.py",
+        "message": "pkg/m10.py: t3 (worktree wt-t3, branch t3) just changed L6 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 3,
+        "line": 0,
+        "atMs": 17036,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m11.py",
+        "message": "pkg/m11.py: t2 (worktree wt-t2, branch t2) is also changing other lines of this file (before L11) in their uncommitted work (`def f11_1(x): return x + 4` \u2192 `def f11_1(x): return x + 4 def feat2_11(x): return 2 * h0.h0(x) + 9`). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 17245,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m11.py",
+        "message": "pkg/m11.py: t3 (worktree wt-t3, branch t3) just changed L6 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 17707,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m0.py",
+        "message": "pkg/m0.py: t4 (worktree wt-t4, branch t4) just changed L6 in their uncommitted work, a file you are also changing (other lines). Review the combination before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 21797,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m1.py",
+        "message": "pkg/m1.py: t4 (worktree wt-t4, branch t4) has uncommitted changes to L6, lines you just read (`def f1_0(x): return h1.h1(x) + 4` \u2192 `def f1_0(x): return h1.h1(x)[0] + 4`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 28440,
+        "kind": "dirty_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "pkg/h0.py: you were told about txn #1's change to the signature of h0, which is still uncommitted and isn't on the target; your change uses it, so it may rest on a version the target doesn't have \u2014 land after txn #1, or check your change against the target's h0"
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 28460,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m12.py",
+        "message": "pkg/m12.py: t3 (worktree wt-t3, branch t3) has uncommitted changes to L6, lines you just read (`def f12_0(x): return h0.h0(x) + 6` \u2192 `def f12_0(x): return h0.h0(x, 1) + 6`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 31111,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m12.py",
+        "message": "pkg/m12.py: t3 (worktree wt-t3, branch t3) is also changing other lines of this file (L6) in their uncommitted work (`def f12_0(x): return h0.h0(x) + 6` \u2192 `def f12_0(x): return h0.h0(x, 1) + 6`). Review the combination before integrating."
+      },
+      {
+        "task": 0,
+        "line": 0,
+        "atMs": 32461,
+        "kind": "stale_read",
+        "severity": "medium",
+        "path": "pkg/h1.py",
+        "message": "Re-read pkg/h1.py before relying on it; main changed L5 (75ed522) after you read it."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 33877,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m13.py",
+        "message": "pkg/m13.py: t3 (worktree wt-t3, branch t3) has uncommitted changes to L6, lines you just read (`def f13_0(x): return h0.h0(x) + 6` \u2192 `def f13_0(x): return h0.h0(x, 1) + 6`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 36079,
+        "kind": "ww",
+        "severity": "low",
+        "path": "pkg/m13.py",
+        "message": "pkg/m13.py: t3 (worktree wt-t3, branch t3) is also changing other lines of this file (L6) in their uncommitted work (`def f13_0(x): return h0.h0(x) + 6` \u2192 `def f13_0(x): return h0.h0(x, 1) + 6`). Review the combination before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 39752,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/m14.py",
+        "message": "pkg/m14.py: t3 (worktree wt-t3, branch t3) has uncommitted changes to L6, lines you just read (`def f14_0(x): return h0.h0(x) + 7` \u2192 `def f14_0(x): return h0.h0(x, 1) + 7`). They are not in your snapshot; if your change depends on that code, account for theirs before integrating."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 42143,
+        "kind": "stale_read",
+        "severity": "high",
+        "path": "pkg/h0.py",
+        "message": "Re-read pkg/h0.py before relying on it; main changed L4-5 (dbbd060) after you read it."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 42143,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m10.py",
+        "message": "main changed the signature of h0 (dbbd060), which your change at L11-14 of pkg/m10.py uses; rebase onto main and update your code to the new signature."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 42143,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m11.py",
+        "message": "main changed the signature of h0 (dbbd060), which your change at L11-14 of pkg/m11.py uses; rebase onto main and update your code to the new signature."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 42143,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m12.py",
+        "message": "main changed the signature of h0 (dbbd060), which your change at L11-14 of pkg/m12.py uses; rebase onto main and update your code to the new signature."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 42143,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m13.py",
+        "message": "main changed the signature of h0 (dbbd060), which your change at L11-14 of pkg/m13.py uses; rebase onto main and update your code to the new signature."
+      },
+      {
+        "task": 2,
+        "line": 0,
+        "atMs": 46651,
+        "kind": "write_skew",
+        "severity": "high",
+        "path": "pkg/m14.py",
+        "message": "main changed the signature of h0 (dbbd060), which your change at L11-14 of pkg/m14.py uses; rebase onto main and update your code to the new signature."
+      }
+    ],
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 73280,
+          "wastedMs": 0,
+          "costUsd": 0.1860218,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 47446,
+          "wastedMs": 0,
+          "costUsd": 0.1189128,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 60307,
+          "wastedMs": 0,
+          "costUsd": 0.1267009,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 32474,
+          "wastedMs": 0,
+          "costUsd": 0.06382460000000001,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 25352,
+          "wastedMs": 0,
+          "costUsd": 0.052867300000000006,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 5,
+        "wastedRuns": 0,
+        "agentMs": 238859,
+        "wastedMs": 0,
+        "costUsd": 0.5483274,
+        "wastedCostUsd": 0,
+        "wastedInputTokens": 0,
+        "wastedOutputTokens": 0,
+        "wastedCacheReadTokens": 0,
+        "wastedCacheCreationTokens": 0
+      }
+    },
+    "block": 1,
+    "position": 4,
+    "loadStart": [
+      7.65380859375,
+      4.6826171875,
+      4.28369140625
+    ],
+    "loadEnd": [
+      11.58447265625,
+      7.22998046875,
+      5.330078125
+    ],
+    "versions": {
+      "mascc": "107d4898ce2ec67cb7f4200bba70ad07d90703c1",
+      "agent": "claude",
+      "agentCli": "2.1.280 (Claude Code)",
+      "model": "haiku",
+      "node": "v22.22.3"
+    }
+  },
+  {
+    "agent": "claude",
+    "condition": "none",
+    "mascc": false,
+    "seed": 1,
+    "skew": 0.8,
+    "testSeconds": 0,
+    "coverage": 1,
+    "visibleTests": [
+      "f0_0",
+      "f0_1",
+      "f1_0",
+      "f1_1",
+      "f2_0",
+      "f2_1",
+      "f3_0",
+      "f3_1",
+      "f4_0",
+      "f4_1",
+      "f5_0",
+      "f5_1",
+      "f6_0",
+      "f6_1",
+      "f7_0",
+      "f7_1",
+      "f8_0",
+      "f8_1",
+      "f9_0",
+      "f9_1",
+      "f10_0",
+      "f10_1",
+      "f11_0",
+      "f11_1",
+      "f12_0",
+      "f12_1",
+      "f13_0",
+      "f13_1",
+      "f14_0",
+      "f14_1"
+    ],
+    "model": "haiku",
+    "tasks": 5,
+    "correct": 5,
+    "broken": 2,
+    "brokenPassedVisible": 0,
+    "rejections": 0,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 0,
+    "agentRuns": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 23566,
+        "costUsd": 0.0633994,
+        "inputTokens": 82,
+        "cacheReadTokens": 268324,
+        "cacheCreationTokens": 10860,
+        "outputTokens": 2953,
+        "turns": 18,
+        "error": null,
+        "line": 0,
+        "atMs": 133
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 26535,
+        "costUsd": 0.07147400000000001,
+        "inputTokens": 98,
+        "cacheReadTokens": 323660,
+        "cacheCreationTokens": 11590,
+        "outputTokens": 3166,
+        "turns": 20,
+        "error": null,
+        "line": 0,
+        "atMs": 99
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 36757,
+        "costUsd": 0.1002399,
+        "inputTokens": 138,
+        "cacheReadTokens": 490969,
+        "cacheCreationTokens": 13670,
+        "outputTokens": 4733,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 66
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 41404,
+        "costUsd": 0.11745100000000001,
+        "inputTokens": 178,
+        "cacheReadTokens": 644480,
+        "cacheCreationTokens": 14185,
+        "outputTokens": 4891,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 31
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 44458,
+        "costUsd": 0.1352152,
+        "inputTokens": 218,
+        "cacheReadTokens": 801232,
+        "cacheCreationTokens": 14807,
+        "outputTokens": 5052,
+        "turns": 27,
+        "error": null,
+        "line": 0,
+        "atMs": 0
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "kind": "redo",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 50356,
+        "costUsd": 0.132888,
+        "inputTokens": 218,
+        "cacheReadTokens": 819730,
+        "cacheCreationTokens": 11411,
+        "outputTokens": 5575,
+        "turns": 27,
+        "error": null,
+        "line": 1,
+        "atMs": 37518
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "kind": "redo",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 54400,
+        "costUsd": 0.14035309999999998,
+        "inputTokens": 218,
+        "cacheReadTokens": 841431,
+        "cacheCreationTokens": 12471,
+        "outputTokens": 6210,
+        "turns": 27,
+        "error": null,
+        "line": 1,
+        "atMs": 45356
+      }
+    ],
+    "costUsd": 0.7610206,
+    "calls": null,
+    "bashCalls": null,
+    "readsObserved": 0,
+    "noticesDelivered": 0,
+    "committedVerdictReadCommitted": null,
+    "committedVerdictReadSet": null,
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [],
+    "probes": [],
+    "brokenFixed": 2,
+    "agentStarts": [
+      {
+        "task": 0,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 31
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "atMs": 66
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 99
+      },
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 133
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "atMs": 37518
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "atMs": 45356
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 23829,
+        "line": 0
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "atMs": 26813,
+        "line": 0
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "atMs": 41872,
+        "line": 0
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "atMs": 88176,
+        "line": 1
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "atMs": 99977,
+        "line": 1
+      }
+    ],
+    "metrics": {
+      "makespanMs": 99977,
+      "landMedianMs": 41841,
+      "landMaxMs": 99977,
+      "agentMs": 277476,
+      "agentRuns": 7,
+      "repairs": 0,
+      "redos": 2,
+      "turns": 173,
+      "inputTokens": 1150,
+      "outputTokens": 32580,
+      "cacheReadTokens": 4189826,
+      "cacheCreationTokens": 88994,
+      "costUsd": 0.7610206,
+      "correct": 5,
+      "broken": 2,
+      "brokenFixed": 2,
+      "brokenPassedVisible": 0,
+      "conflicts": 0,
+      "rejections": 0,
+      "givenUp": 0,
+      "correctPerHour": 180.04140952419056,
+      "correctPerUsd": 6.570124382966768,
+      "wastedRuns": 2,
+      "wastedMs": 81215,
+      "wastedCostUsd": 0.23545510000000003,
+      "wastedInputTokens": 356,
+      "wastedOutputTokens": 9785,
+      "allCorrect": true,
+      "untilAllCorrectMs": 99977
+    },
+    "log": [
+      "t4 (disruptor h1): landed",
+      "t3 (disruptor h0): landed",
+      "t2 (feature h0): landed BROKEN, reverted; redo",
+      "t1 (feature h2): landed",
+      "t0 (feature h1): landed BROKEN, reverted; redo",
+      "t2r1 (feature h0): landed",
+      "t0r1 (feature h1): landed",
+      "pair t3 (param h0) \u2192 t2: disruptor-first; told by oracle 23.9 s after the write, 10.6 s after the landing; not adapted before integrating",
+      "pair t4 (return h1) \u2192 t0: disruptor-first; told by oracle 31.6 s after the write, 21.4 s after the landing; not adapted before integrating"
+    ],
+    "startedAt": "2026-11-07T20:32:19.752Z",
+    "endedAt": "2026-11-07T20:34:00.654Z",
+    "workload": "long",
+    "long": {
+      "features": 3,
+      "featureModules": 5,
+      "disruptors": 2
+    },
+    "pairs": [
+      {
+        "disruptor": 3,
+        "feature": 2,
+        "helper": "h0",
+        "change": "param",
+        "order": "disruptor-first",
+        "writeMs": 13531,
+        "landMs": 26813,
+        "firstIntegrationMs": 37043,
+        "aware": {
+          "kind": "oracle",
+          "atMs": 37419
+        },
+        "fromWriteMs": 23888,
+        "fromLandMs": 10606,
+        "notedBeforeIntegration": false,
+        "adapted": false,
+        "broughtMainIn": false,
+        "exposedShareTime": 0,
+        "exposedShareCalls": null
+      },
+      {
+        "disruptor": 4,
+        "feature": 0,
+        "helper": "h1",
+        "change": "return",
+        "order": "disruptor-first",
+        "writeMs": 13662,
+        "landMs": 23829,
+        "firstIntegrationMs": 44714,
+        "aware": {
+          "kind": "oracle",
+          "atMs": 45245
+        },
+        "fromWriteMs": 31583,
+        "fromLandMs": 21416,
+        "notedBeforeIntegration": false,
+        "adapted": false,
+        "broughtMainIn": false,
+        "exposedShareTime": 0,
+        "exposedShareCalls": null
+      }
+    ],
+    "goals": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true
+    },
+    "integrations": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 23829
+      },
+      {
+        "task": 3,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 26813
+      },
+      {
+        "task": 2,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "broken",
+        "atMs": 37419
+      },
+      {
+        "task": 1,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "landed",
+        "atMs": 41872
+      },
+      {
+        "task": 0,
+        "attempt": 0,
+        "line": 0,
+        "outcome": "broken",
+        "atMs": 45245
+      },
+      {
+        "task": 2,
+        "attempt": 1,
+        "line": 1,
+        "outcome": "landed",
+        "atMs": 88176
+      },
+      {
+        "task": 0,
+        "attempt": 1,
+        "line": 1,
+        "outcome": "landed",
+        "atMs": 99977
+      }
+    ],
+    "notes": [],
+    "waste": {
+      "perTask": [
+        {
+          "task": 0,
+          "runs": 2,
+          "wastedRuns": 1,
+          "agentMs": 98858,
+          "wastedMs": 44458,
+          "costUsd": 0.2755683,
+          "wastedCostUsd": 0.1352152,
+          "wastedInputTokens": 218,
+          "wastedOutputTokens": 5052,
+          "wastedCacheReadTokens": 801232,
+          "wastedCacheCreationTokens": 14807
+        },
+        {
+          "task": 1,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 41404,
+          "wastedMs": 0,
+          "costUsd": 0.11745100000000001,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 2,
+          "runs": 2,
+          "wastedRuns": 1,
+          "agentMs": 87113,
+          "wastedMs": 36757,
+          "costUsd": 0.2331279,
+          "wastedCostUsd": 0.1002399,
+          "wastedInputTokens": 138,
+          "wastedOutputTokens": 4733,
+          "wastedCacheReadTokens": 490969,
+          "wastedCacheCreationTokens": 13670
+        },
+        {
+          "task": 3,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 26535,
+          "wastedMs": 0,
+          "costUsd": 0.07147400000000001,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        },
+        {
+          "task": 4,
+          "runs": 1,
+          "wastedRuns": 0,
+          "agentMs": 23566,
+          "wastedMs": 0,
+          "costUsd": 0.0633994,
+          "wastedCostUsd": 0,
+          "wastedInputTokens": 0,
+          "wastedOutputTokens": 0,
+          "wastedCacheReadTokens": 0,
+          "wastedCacheCreationTokens": 0
+        }
+      ],
+      "total": {
+        "runs": 7,
+        "wastedRuns": 2,
+        "agentMs": 277476,
+        "wastedMs": 81215,
+        "costUsd": 0.7610206,
+        "wastedCostUsd": 0.23545510000000003,
+        "wastedInputTokens": 356,
+        "wastedOutputTokens": 9785,
+        "wastedCacheReadTokens": 1292201,
+        "wastedCacheCreationTokens": 28477
+      }
+    },
+    "block": 1,
+    "position": 5,
+    "loadStart": [
+      11.58447265625,
+      7.22998046875,
+      5.330078125
+    ],
+    "loadEnd": [
+      27.58447265625,
+      13.275390625,
+      7.83154296875
+    ],
+    "versions": {
+      "mascc": "107d4898ce2ec67cb7f4200bba70ad07d90703c1",
+      "agent": "claude",
+      "agentCli": "2.1.280 (Claude Code)",
+      "model": "haiku",
+      "node": "v22.22.3"
+    }
+  }
+]

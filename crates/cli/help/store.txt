@@ -1,0 +1,11 @@
+usage: mascc store path [--dir] [--json]
+
+Print the absolute path of this repository's store (state.db), or with --dir
+its state directory. Creates nothing; works before `mascc setup` (it prints
+where the store would be).
+
+options:
+  --dir         print the state directory instead of state.db
+  --json        print {store, dir, enabled, socket, grpcSocket} as JSON: whether mascc
+                is enabled here, and where `mascc serve` listens
+  -h, --help    show this help

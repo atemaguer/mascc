@@ -1,0 +1,46 @@
+{
+  "name": "mascc",
+  "version": "0.1.0",
+  "description": "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. This package holds the clients of its two tools: stig (coordination through the shared work; the mascc.v1 service of `mascc serve`) and, as `mascc/board`, the board (coordination through communication; mascc.board.v1)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    },
+    "./board": {
+      "types": "./dist/src/board/index.d.ts",
+      "import": "./dist/src/board/index.js"
+    }
+  },
+  "files": [
+    "dist/src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "generate": "buf generate --template buf.gen.yaml",
+    "build": "tsc -p tsconfig.json",
+    "prepare": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test:node && npm run test:bun",
+    "test:node": "tsc -p tsconfig.json && node --test --test-concurrency=1 dist/test/*.test.js",
+    "test:bun": "tsc -p tsconfig.json && s=0; for f in dist/test/*.test.js; do bun test --timeout 120000 \"./$f\" || s=1; done; exit $s",
+    "example": "tsc -p tsconfig.json && node dist/examples/two-agents.js"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "1.75.0",
+    "@types/node": "^22.0.0",
+    "ts-proto": "2.23.8",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@grpc/grpc-js": "1.14.7"
+  }
+}

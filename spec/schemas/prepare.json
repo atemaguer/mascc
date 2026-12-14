@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prepare.json",
+  "title": "mascc prepare --json",
+  "description": "With --task and no open work recorded for the task: txnId null, prepared false, blocking and findings empty, and exit 0 (nothing blocks).",
+  "type": "object",
+  "required": ["txnId", "prepared", "target", "base", "summary", "blocking", "findings"],
+  "properties": {
+    "txnId": { "type": ["integer", "null"] },
+    "task": { "type": "string", "description": "With --task: the task." },
+    "prepared": { "type": "boolean", "description": "true: recorded as prepared (exit 0); false: a finding blocks it (exit 1)." },
+    "target": { "type": "string" },
+    "base": { "type": ["string", "null"], "description": "The target tip it was validated against." },
+    "summary": { "type": "string", "description": "One sentence a harness can show a person as it is, as the landing's `summary`: \"The changes are ready to land in <target> (validated; its checks run when it lands).\", or \"The changes are not ready to land in <target>: <the main reason>.\" (the first sentence of the most severe blocking finding, with its path in front when the message lacks it), then \"(and <n> more problems)\" when there are more." },
+    "blocking": { "type": "array", "items": { "$ref": "finding.json" } },
+    "findings": { "type": "array", "items": { "$ref": "finding.json" }, "description": "All findings, blocking or not." },
+    "warnings": { "type": "array", "items": { "$ref": "warning.json" }, "description": "The findings as warning objects for a host, in the same order: the id and host severity the warning of each has when it is queued (spec/hooks.md \"The answer for a host\")." },
+    "readsRecorded": { "const": false, "description": "Present (false) when no hook and no SDK observation saw this work: it was judged from its diff alone, and stale reads were not checked. Absent when its reads were recorded." }
+  },
+  "additionalProperties": false
+}

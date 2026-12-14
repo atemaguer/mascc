@@ -1,0 +1,18 @@
+usage: mascc test-status [--json] [--agent codex] [--response <file>] <line>
+       mascc test-status [--json] -        (the line on stdin)
+
+Say whether mascc would count this shell line as a passing test run, when it
+succeeds ("Checkpoint: `npm test` passed"), and why. The line must run a test
+command (automation.green, or the usual test runners and landing.checks), and
+that command's exit status must be the line's: `npm run build && npm test`
+counts, `npm test | tail` and `npm test || true` don't.
+
+Quote the line, so that your shell passes it as one argument.
+
+exit codes: 0 green, 1 not green, 2 wrong usage or a bad policy
+
+options:
+  --json          machine-readable output
+  --agent <kind>  claude-code (default) or codex; Codex also needs evidence of success
+  --response <file>  tool_response JSON or raw stdout (use - for stdin); requires --agent codex
+  -h, --help      show this help

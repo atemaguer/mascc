@@ -1,0 +1,10 @@
+usage: mascc sessions [options]
+
+One row per agent session (subagents are listed as <session>/<agent>).
+State: ended (SessionEnd seen), active (seen in the last 30 min), else idle.
+
+options:
+  --since <t>   only sessions active since t (30s, 15m, 2h, 1d, or an ISO date);
+                counts then cover only calls since t
+  --json        machine-readable output
+  -h, --help    show this help

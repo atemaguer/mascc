@@ -1,0 +1,19 @@
+usage: mascc debug capture <on|off|show|shapes> [options]
+
+Raw capture stores every hook payload in the raw_payload table (also enabled by
+MASCC_DEBUG_CAPTURE=1 in the hook's environment). Use it to learn undocumented formats.
+
+  on                 start storing raw payloads
+  off                stop storing raw payloads (already stored ones are kept)
+  show               print stored payloads as pretty JSON (newest --limit, oldest first)
+  shapes             per tool and event, the JSON key paths (with value types and
+                     occurrence counts) seen in tool_response across stored payloads
+
+options (show, shapes):
+  --tool <name>      only payloads for this tool
+  --event <name>     only payloads for this hook event (e.g. PostToolUse)
+  --session <id>     only payloads from sessions whose id starts with id
+  --limit <n>        show: number of payloads (default 20)
+  --field <name>     shapes: top-level payload field to analyse (default tool_response)
+  --json             machine-readable output
+  -h, --help         show this help

@@ -1,0 +1,282 @@
+[
+  {
+    "condition": "none",
+    "mascc": false,
+    "seed": 1,
+    "skew": 0.8,
+    "model": "haiku",
+    "tasks": 2,
+    "correct": 2,
+    "broken": 1,
+    "rejections": 0,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 0,
+    "agentRuns": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 13809,
+        "costUsd": 0.07343060000000001,
+        "inputTokens": 42,
+        "cacheReadTokens": 105736,
+        "cacheCreationTokens": 27755,
+        "outputTokens": 1461,
+        "turns": 7,
+        "error": null
+      },
+      {
+        "task": 5,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 14725,
+        "costUsd": 0.0771815,
+        "inputTokens": 50,
+        "cacheReadTokens": 133345,
+        "cacheCreationTokens": 28096,
+        "outputTokens": 1521,
+        "turns": 8,
+        "error": null
+      },
+      {
+        "task": 5,
+        "attempt": 1,
+        "kind": "redo",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 20237,
+        "costUsd": 0.04921339999999999,
+        "inputTokens": 82,
+        "cacheReadTokens": 267894,
+        "cacheCreationTokens": 5626,
+        "outputTokens": 2218,
+        "turns": 10,
+        "error": null
+      }
+    ],
+    "costUsd": 0.19982550000000002,
+    "calls": null,
+    "bashCalls": null,
+    "readsObserved": 0,
+    "noticesDelivered": 0,
+    "committedVerdictReadCommitted": null,
+    "committedVerdictReadSet": null,
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [],
+    "brokenFixed": 1,
+    "agentStarts": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 5,
+        "attempt": 0,
+        "atMs": 29
+      },
+      {
+        "task": 5,
+        "attempt": 1,
+        "atMs": 14947
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 13961
+      },
+      {
+        "task": 5,
+        "attempt": 1,
+        "atMs": 35385
+      }
+    ],
+    "metrics": {
+      "makespanMs": 35385,
+      "landMedianMs": 24658.5,
+      "landMaxMs": 35356,
+      "agentMs": 48771,
+      "agentRuns": 3,
+      "repairs": 0,
+      "redos": 1,
+      "turns": 25,
+      "inputTokens": 174,
+      "outputTokens": 5200,
+      "cacheReadTokens": 506975,
+      "cacheCreationTokens": 61477,
+      "costUsd": 0.19982550000000002,
+      "correct": 2,
+      "broken": 1,
+      "brokenFixed": 1,
+      "conflicts": 0,
+      "rejections": 0,
+      "givenUp": 0,
+      "correctPerHour": 203.47604917337856,
+      "correctPerUsd": 10.00873261921026
+    },
+    "log": [
+      "t4 (caller f2_3): landed",
+      "t5 (signature f2_3): landed BROKEN, reverted; redo",
+      "t5r1 (signature f2_3): landed"
+    ]
+  },
+  {
+    "condition": "none+ci",
+    "mascc": false,
+    "seed": 1,
+    "skew": 0.8,
+    "model": "haiku",
+    "tasks": 2,
+    "correct": 2,
+    "broken": 0,
+    "rejections": 1,
+    "conflicts": 0,
+    "givenUp": 0,
+    "rejectionsThatWouldHavePassed": 0,
+    "rejectionsProbed": 1,
+    "agentRuns": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 15483,
+        "costUsd": 0.037631099999999994,
+        "inputTokens": 42,
+        "cacheReadTokens": 125761,
+        "cacheCreationTokens": 8429,
+        "outputTokens": 1631,
+        "turns": 9,
+        "error": null
+      },
+      {
+        "task": 5,
+        "attempt": 0,
+        "kind": "initial",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 18842,
+        "costUsd": 0.0506821,
+        "inputTokens": 74,
+        "cacheReadTokens": 233471,
+        "cacheCreationTokens": 8763,
+        "outputTokens": 1947,
+        "turns": 9,
+        "error": null
+      },
+      {
+        "task": 5,
+        "attempt": 1,
+        "kind": "repair",
+        "exit": 0,
+        "timedOut": false,
+        "ms": 35170,
+        "costUsd": 0.06198700000000001,
+        "inputTokens": 74,
+        "cacheReadTokens": 252650,
+        "cacheCreationTokens": 8029,
+        "outputTokens": 4118,
+        "turns": 13,
+        "error": null
+      }
+    ],
+    "costUsd": 0.1503002,
+    "calls": null,
+    "bashCalls": null,
+    "readsObserved": 0,
+    "noticesDelivered": 0,
+    "committedVerdictReadCommitted": null,
+    "committedVerdictReadSet": null,
+    "readVersionViolations": 0,
+    "partials": 0,
+    "agentFailures": 0,
+    "reads": "read-committed",
+    "landing": "whole",
+    "worktrees": "git",
+    "rejectionDetails": [
+      {
+        "task": 5,
+        "attempt": 0,
+        "findings": [
+          {
+            "kind": "tests",
+            "path": null,
+            "message": "FAIL test_m0.py::test_g4_95: TypeError: f2_3() missing 1 required positional argument: 'p1'\n16 passed, 1 failed"
+          }
+        ]
+      }
+    ],
+    "brokenFixed": 0,
+    "agentStarts": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 0
+      },
+      {
+        "task": 5,
+        "attempt": 0,
+        "atMs": 27
+      },
+      {
+        "task": 5,
+        "attempt": 1,
+        "atMs": 19152
+      }
+    ],
+    "landings": [
+      {
+        "task": 4,
+        "attempt": 0,
+        "atMs": 15758
+      },
+      {
+        "task": 5,
+        "attempt": 1,
+        "atMs": 54588
+      }
+    ],
+    "metrics": {
+      "makespanMs": 54588,
+      "landMedianMs": 35159.5,
+      "landMaxMs": 54561,
+      "agentMs": 69495,
+      "agentRuns": 3,
+      "repairs": 1,
+      "redos": 0,
+      "turns": 31,
+      "inputTokens": 190,
+      "outputTokens": 7696,
+      "cacheReadTokens": 611882,
+      "cacheCreationTokens": 25221,
+      "costUsd": 0.1503002,
+      "correct": 2,
+      "broken": 0,
+      "brokenFixed": 0,
+      "conflicts": 0,
+      "rejections": 1,
+      "givenUp": 0,
+      "correctPerHour": 131.89712024620798,
+      "correctPerUsd": 13.306702186690371
+    },
+    "log": [
+      "t4 (caller f2_3): landed",
+      "t5 (signature f2_3): rejected — the tests failed on the merged result (probe: would have broken main)",
+      "t5 (signature f2_3): landed"
+    ]
+  }
+]

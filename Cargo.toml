@@ -1,0 +1,15 @@
+# The Rust build of mascc. One workspace, one binary (`mascc`, crates/cli).
+# Each crate is added under crates/ by the phase that ports it; see crates/README.md.
+[workspace]
+resolver = "2"
+members = ["crates/shared/*", "crates/stig/*", "crates/board/*", "crates/cli", "crates/conformance", "crates/bench"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "MIT"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

@@ -1,0 +1,169 @@
+{
+ "ws": [
+  {
+   "kind": "write_skew",
+   "direction": "incoming",
+   "severity": "high",
+   "txnId": 7,
+   "path": "pkg/b.py",
+   "lines": [
+    5,
+    6
+   ],
+   "otherLines": [
+    1,
+    2
+   ],
+   "precision": "symbol",
+   "live": false,
+   "other": {
+    "commits": [
+     "C"
+    ]
+   },
+   "callIds": [
+    1
+   ],
+   "symbols": [
+    "h0 (signature)"
+   ],
+   "message": "pkg/b.py L5-6: your change uses h0, but main changed h0's signature (`def h0(x)` → `def h0(x, y)`) in pkg/a.py — update your code to the new signature; git can merge this cleanly and still leave broken code (write skew)"
+  },
+  {
+   "kind": "write_skew",
+   "direction": "incoming",
+   "severity": "high",
+   "txnId": 7,
+   "path": "pkg/b.py",
+   "lines": [
+    6,
+    6
+   ],
+   "otherLines": [
+    5,
+    6
+   ],
+   "precision": "symbol",
+   "live": false,
+   "other": {
+    "commits": [
+     "C"
+    ]
+   },
+   "callIds": [
+    1
+   ],
+   "symbols": [
+    "h1 (returns)"
+   ],
+   "defPath": "pkg/a.py",
+   "message": "pkg/b.py L6: your change uses the value h1 returns, but main changed what h1 returns (now a pair) in pkg/a.py — update your code to the new return value; git can merge this cleanly and still leave broken code (write skew)"
+  }
+ ],
+ "rev": [
+  {
+   "kind": "write_skew",
+   "direction": "incoming",
+   "severity": "high",
+   "txnId": 7,
+   "path": "pkg/g.py",
+   "lines": [
+    1,
+    2
+   ],
+   "otherLines": [
+    1,
+    5
+   ],
+   "precision": "symbol",
+   "live": false,
+   "other": {
+    "commits": [
+     "C"
+    ]
+   },
+   "callIds": [
+    2
+   ],
+   "symbols": [
+    "g (signature)"
+   ],
+   "message": "pkg/g.py: you changed g's signature (`def g(x)` → `def g(x, z)`), but main added code using g in pkg/c.py L1-5 that your snapshot didn't have — update those uses too (write skew)"
+  }
+ ],
+ "fs1": [
+  {
+   "kind": "ww",
+   "severity": "medium",
+   "txnId": 7,
+   "path": "pkg/a.py",
+   "lines": [
+    2,
+    2
+   ],
+   "otherLines": [
+    1,
+    2
+   ],
+   "precision": "lines",
+   "live": false,
+   "other": null,
+   "callIds": [],
+   "message": "x — both inside h0: review the combined function",
+   "symbols": [
+    "h0 (body)",
+    "h0 (signature+body)"
+   ]
+  },
+  {
+   "kind": "stale_read",
+   "severity": "high",
+   "txnId": 7,
+   "path": "pkg/a.py",
+   "lines": [
+    5,
+    6
+   ],
+   "otherLines": null,
+   "precision": "lines",
+   "live": false,
+   "other": null,
+   "callIds": [],
+   "message": "y [h1 (signature+body)]",
+   "symbols": [
+    "h1 (signature+body)"
+   ]
+  }
+ ],
+ "modified": [
+  "pkg/b.py:use",
+  "pkg/g.py:g"
+ ],
+ "h0": "yes",
+ "g": "no",
+ "hsy": [
+  [
+   {
+    "qualname": "h0",
+    "name": "h0",
+    "label": "h0 (signature)",
+    "baseRange": [
+     1,
+     2
+    ]
+   }
+  ],
+  [
+   {
+    "qualname": "h1",
+    "name": "h1",
+    "label": "h1 (body)",
+    "baseRange": [
+     5,
+     6
+    ]
+   }
+  ]
+ ],
+ "rc": "def h1(x)\nreturn (1, 2)"
+}

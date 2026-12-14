@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "metrics.json",
+  "title": "mascc metrics --json",
+  "description": "Per-transaction metrics and a summary. Reads only the store (or --db). Times are Unix milliseconds. Field names are camelCase. `refreshes` counts syncs.",
+  "type": "object",
+  "required": ["summary", "transactions"],
+  "additionalProperties": true,
+  "properties": {
+    "summary": {
+      "type": "object",
+      "required": ["from", "to", "transactions", "committed", "aborted", "open", "landed", "rejectedLandings", "rejectRate", "noticesQueued", "noticesDelivered", "noticesByKind", "medianNoticeLatencyMs", "deniedWrites", "refreshes", "committedPerHour", "medianTxnDurationMs"],
+      "additionalProperties": true,
+      "properties": {
+        "from": { "type": ["integer", "null"], "description": "--since, or null." },
+        "to": { "type": "integer", "description": "Now." },
+        "transactions": { "type": "integer", "minimum": 0 },
+        "committed": { "type": "integer", "minimum": 0 },
+        "aborted": { "type": "integer", "minimum": 0 },
+        "open": { "type": "integer", "minimum": 0 },
+        "landed": { "type": "integer", "minimum": 0 },
+        "rejectedLandings": { "type": "integer", "minimum": 0 },
+        "rejectRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "rejected / (landed + rejected) landing attempts; null if none." },
+        "noticesQueued": { "type": "integer", "minimum": 0 },
+        "noticesDelivered": { "type": "integer", "minimum": 0 },
+        "noticesByKind": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "Notifications by finding kind (including the notification-only kinds checkpoint, landing, refresh)." },
+        "medianNoticeLatencyMs": { "type": ["number", "null"] },
+        "deniedWrites": { "type": "integer", "minimum": 0 },
+        "refreshes": { "type": "integer", "minimum": 0 },
+        "committedPerHour": { "type": ["number", "null"] },
+        "medianTxnDurationMs": { "type": ["number", "null"] }
+      }
+    },
+    "transactions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["txnId", "workspace", "branch", "status", "policy", "beganAt", "endedAt", "durationMs", "sessions", "calls", "failedCalls", "deniedCalls", "reads", "writes", "predicates", "execCalls", "filesWritten", "noticesReceived", "noticesDelivered", "noticeLatencyMsP50", "refreshes", "landAttempts", "landResult", "rejectReasons"],
+        "additionalProperties": true,
+        "properties": {
+          "txnId": { "type": "integer" },
+          "workspace": { "type": "string", "description": "The workspace's basename." },
+          "branch": { "type": ["string", "null"] },
+          "status": { "enum": ["open", "validating", "committed", "aborted"] },
+          "policy": { "type": "string", "description": "The transaction boundary policy (`branch` for live work)." },
+          "beganAt": { "type": ["integer", "null"] },
+          "endedAt": { "type": ["integer", "null"] },
+          "durationMs": { "type": ["integer", "null"] },
+          "sessions": { "type": "integer", "minimum": 0, "description": "Distinct top-level sessions." },
+          "calls": { "type": "integer", "minimum": 0 },
+          "failedCalls": { "type": "integer", "minimum": 0 },
+          "deniedCalls": { "type": "integer", "minimum": 0 },
+          "reads": { "type": "integer", "minimum": 0 },
+          "writes": { "type": "integer", "minimum": 0 },
+          "predicates": { "type": "integer", "minimum": 0 },
+          "execCalls": { "type": "integer", "minimum": 0 },
+          "filesWritten": { "type": "integer", "minimum": 0 },
+          "noticesReceived": { "type": "integer", "minimum": 0 },
+          "noticesDelivered": { "type": "integer", "minimum": 0 },
+          "noticeLatencyMsP50": { "type": ["number", "null"] },
+          "refreshes": { "type": "integer", "minimum": 0, "description": "Syncs (the snapshot base moved)." },
+          "landAttempts": { "type": "integer", "minimum": 0 },
+          "landResult": { "enum": ["landed", "rejected", null], "description": "The latest landing attempt's result." },
+          "rejectReasons": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

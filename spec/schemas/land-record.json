@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "land-record.json",
+  "title": "mascc land --record <commit> --task <key> --json",
+  "description": "The task's work recorded as landed in a commit its host made (spec/cli.md, mascc land).",
+  "type": "object",
+  "required": ["task", "txnId", "result", "commit", "target", "notified", "detached"],
+  "properties": {
+    "task": { "type": "string" },
+    "txnId": { "type": ["integer", "null"], "description": "The work recorded as landed; null: the task had no open work (expired, or recorded already): nothing was recorded, and its attachment closed if it had one." },
+    "result": { "enum": ["landed", "none"] },
+    "commit": { "type": "string", "description": "The commit, as a full id." },
+    "target": { "type": ["string", "null"], "description": "The integration branch it landed on (--target, else the attach's, else the repository's)." },
+    "notified": { "type": "integer", "minimum": 0, "description": "Warnings queued for other open works about what the landing changed." },
+    "detached": { "type": "boolean", "description": "Whether the task's attachment was closed." }
+  },
+  "additionalProperties": false
+}

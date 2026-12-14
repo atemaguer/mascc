@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sessions.json",
+  "title": "mascc sessions --json",
+  "description": "An array with one entry per agent session; a subagent's id is `<session>/<agent>`. Times are Unix milliseconds. With --since, the counts cover only calls since that time.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "parent_id", "agent_kind", "model", "agent_type", "label", "workspace_root", "branch", "base_commit", "started_at", "last_seen_at", "ended_at", "end_reason", "calls", "reads", "writes", "files_written", "state"],
+    "additionalProperties": true,
+    "properties": {
+      "id": { "type": "string" },
+      "parent_id": { "type": ["string", "null"], "description": "The parent session of a subagent." },
+      "agent_kind": { "type": "string", "description": "`claude-code`, `codex` or `generic` (spec/hooks.md §12)." },
+      "harness": { "type": ["string", "null"], "description": "A generic session's harness, as its host named it (`Cursor`; spec/hooks.md §12), else null." },
+      "model": { "type": ["string", "null"] },
+      "agent_type": { "type": ["string", "null"], "description": "The subagent type, for a subagent." },
+      "label": { "type": ["string", "null"], "description": "MASCC_AGENT of the session, if set." },
+      "workspace_root": { "type": ["string", "null"] },
+      "branch": { "type": ["string", "null"] },
+      "base_commit": { "type": ["string", "null"] },
+      "started_at": { "type": ["integer", "null"] },
+      "last_seen_at": { "type": ["integer", "null"] },
+      "ended_at": { "type": ["integer", "null"] },
+      "end_reason": { "type": ["string", "null"], "description": "The SessionEnd reason, as the harness sent it." },
+      "calls": { "type": "integer", "minimum": 0 },
+      "reads": { "type": "integer", "minimum": 0 },
+      "writes": { "type": "integer", "minimum": 0 },
+      "files_written": { "type": "integer", "minimum": 0 },
+      "state": { "enum": ["ended", "active", "idle"], "description": "ended: SessionEnd seen; active: seen in the last 30 minutes; else idle." }
+    }
+  }
+}

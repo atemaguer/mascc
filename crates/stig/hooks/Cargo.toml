@@ -1,0 +1,25 @@
+[package]
+name = "mascc-stig-hooks"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's capture: the hook handler (Claude Code and Codex), agent hook settings, Codex's sandbox block, workspaces (the store side), shared checkouts, the client side of `mascc serve` the hook uses (the `Hook` call)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-stig-core = { path = "../core" }
+mascc-stig-store = { path = "../store" }
+mascc-stig-git = { path = "../git" }
+mascc-stig-lang = { path = "../lang" }
+mascc-stig-check = { path = "../check" }
+mascc-stig-live = { path = "../live" }
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+libc = "0.2"
+tempfile = "3"
+mascc-proto = { path = "../../shared/proto" }
+tonic = { version = "0.14", default-features = false }
+tokio = { version = "1", features = ["rt", "time"] }
+
+[dev-dependencies]
+tempfile = "3"

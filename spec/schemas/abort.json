@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "abort.json",
+  "title": "mascc abort --json",
+  "description": "With --task: also `task` and `detached`; when the task had an attachment and no open work, txnId null and aborted false.",
+  "type": "object",
+  "required": ["txnId", "aborted", "reservationReleased", "readersWarned", "warnings"],
+  "properties": {
+    "txnId": { "type": ["integer", "null"] },
+    "aborted": { "type": "boolean", "description": "true, except with --task when the task had no open work (only its attachment was closed)." },
+    "task": { "type": "string" },
+    "detached": { "type": "boolean", "description": "With --task: whether the task's attachment (spec/store.md §7.4) was closed." },
+    "reservationReleased": { "type": "boolean" },
+    "readersWarned": { "type": "array", "items": { "type": "integer" }, "description": "Ids of the open transactions that read the aborted work's unlanded code; their agents were warned." },
+    "warnings": { "type": "integer", "minimum": 0, "description": "Warnings queued." }
+  },
+  "additionalProperties": false
+}

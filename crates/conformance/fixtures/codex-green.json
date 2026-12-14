@@ -1,0 +1,128 @@
+[
+  {
+    "call": 869,
+    "notification": 237,
+    "transcript": "rollout-2026-11-07T12-23-57-01a1b7ae-9f03-7480-906a-ba39673425b7.jsonl",
+    "line": 119,
+    "exitCode": 1,
+    "payload": {
+      "session_id": "codex-replay",
+      "tool_use_id": "exec-df3c4483-6f45-40c0-b61f-086e1f431127",
+      "model": "gpt-6.1-sol",
+      "turn_id": "turn-replay",
+      "transcript_path": null,
+      "cwd": "/repo",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node --no-warnings --test .dist-report-validation/bench/test/live-report.test.js"
+      },
+      "tool_response": "TAP version 13\n# Subtest: recorded long-check: waste share, pair medians/ranges, adaptation and notes noise\nnot ok 1 - recorded long-check: waste share, pair medians/ranges, adaptation and notes noise\n  ---\n  duration_ms: 1.662083\n  type: 'test'\n  location: '/repo/.dist-report-validation/bench/test/live-report.test.js:11:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    Expected values to be strictly deep-equal:\n    + actual - expected\n    \n      {\n        max: 21.266,\n    +   median: 15.907499999999999,\n    -   median: 15.9075,\n        min: 10.549,\n        n: 2\n      }\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected:\n    n: 2\n    median: 15.9075\n    min: 10.549\n    max: 21.266\n  actual:\n    n: 2\n    median: 15.907499999999999\n    min: 10.549\n    max: 21.266\n  operator: 'deepStrictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///repo/.dist-report-validation/bench/test/live-report.test.js:18:12)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.start (node:internal/test_runner/test:944:17)\n    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)\n  ...\n# Subtest: seed pairing averages repetitions, uses per-run shares, and subtracts before taking medians\nok 2 - seed pairing averages repetitions, uses per-run shares, and subtracts before taking medians\n  ---\n  duration_ms: 1.110542\n  type: 'test'\n  ...\n# Subtest: awareness pools measured pairs; feature-first and missing values are excluded without inventing zeroes\nok 3 - awareness pools measured pairs; feature-first and missing values are excluded without inventing zeroes\n  ---\n  duration_ms: 0.312334\n  type: 'test'\n  ...\n# Subtest: layout: primary notify vs none, queue last, safety as backstop; long and short groups remain separate\nok 4 - layout: primary notify vs none, queue last, safety as backstop; long and short groups remain separate\n  ---\n  duration_ms: 2.209625\n  type: 'test'\n  ...\n# Subtest: --report rebuilds only report.md from recorded runs, without invoking agents or checking load\nnot ok 5 - --report rebuilds only report.md from recorded runs, without invoking agents or checking load\n  ---\n  duration_ms: 31.208833\n  type: 'test'\n  location: '/repo/.dist-report-validation/bench/test/live-report.test.js:102:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    TypeError [ERR_PARSE_ARGS_INVALID_OPTION_VALUE]: Option '--max-load' argument is ambiguous.\n    Did you forget to specify the option argument for '--max-load'?\n    To specify an option argument starting with a dash use '--max-load=-XYZ'.\n        at checkOptionLikeValue (node:internal/util/parse_args/parse_args:82:11)\n        at node:internal/util/parse_args/parse_args:377:9\n        at Array.forEach (<anonymous>)\n        at parseArgs (node:internal/util/parse_args/parse_args:373:3)\n        at main (file:///repo/.dist-report-validation/bench/live.js:978:24)\n        at file:///repo/.dist-report-validation/bench/live.js:1177:5\n        at ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n        at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)\n        at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)\n    \n    \n    1 !== 0\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 0\n  actual: 1\n  operator: 'strictEqual'\n  stack: |-\n    checkOptionLikeValue (node:internal/util/parse_args/parse_args:82:11)\n    node:internal/util/parse_args/parse_args:377:9\n    Array.forEach (<anonymous>)\n    parseArgs (node:internal/util/parse_args/parse_args:373:3)\n    main (file:///repo/.dist-report-validation/bench/live.js:978:24)\n    file:///repo/.dist-report-validation/bench/live.js:1177:5\n    ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n    async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)\n    async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)\n    TestContext.<anonymous> (file:///repo/.dist-report-validation/bench/test/live-report.test.js:117:16)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:744:18)\n    Test.postRun (node:internal/test_runner/test:1173:19)\n    Test.run (node:internal/test_runner/test:1101:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n1..5\n# tests 5\n# suites 0\n# pass 3\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 74.123916\n"
+    }
+  },
+  {
+    "call": 875,
+    "notification": 238,
+    "transcript": "rollout-2026-11-07T12-23-57-01a1b7ae-9f03-7480-906a-ba39673425b7.jsonl",
+    "line": 136,
+    "exitCode": 0,
+    "payload": {
+      "session_id": "codex-replay",
+      "tool_use_id": "exec-06ed4ab0-dccd-4511-abb5-98f84dacb189",
+      "model": "gpt-6.1-sol",
+      "turn_id": "turn-replay",
+      "transcript_path": null,
+      "cwd": "/repo",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node --no-warnings --test .dist-report-validation/bench/test/live-report.test.js"
+      },
+      "tool_response": "TAP version 13\n# Subtest: recorded long-check: waste share, pair medians/ranges, adaptation and notes noise\nok 1 - recorded long-check: waste share, pair medians/ranges, adaptation and notes noise\n  ---\n  duration_ms: 2.004084\n  type: 'test'\n  ...\n# Subtest: seed pairing averages repetitions, uses per-run shares, and subtracts before taking medians\nok 2 - seed pairing averages repetitions, uses per-run shares, and subtracts before taking medians\n  ---\n  duration_ms: 1.243667\n  type: 'test'\n  ...\n# Subtest: awareness pools measured pairs; feature-first and missing values are excluded without inventing zeroes\nok 3 - awareness pools measured pairs; feature-first and missing values are excluded without inventing zeroes\n  ---\n  duration_ms: 0.422541\n  type: 'test'\n  ...\n# Subtest: layout: primary notify vs none, queue last, safety as backstop; long and short groups remain separate\nok 4 - layout: primary notify vs none, queue last, safety as backstop; long and short groups remain separate\n  ---\n  duration_ms: 2.317708\n  type: 'test'\n  ...\n# Subtest: --report rebuilds only report.md from recorded runs, without invoking agents or checking load\nok 5 - --report rebuilds only report.md from recorded runs, without invoking agents or checking load\n  ---\n  duration_ms: 66.403709\n  type: 'test'\n  ...\n1..5\n# tests 5\n# suites 0\n# pass 5\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 115.612541\n"
+    }
+  },
+  {
+    "call": 883,
+    "notification": 245,
+    "transcript": "rollout-2026-11-07T12-23-57-01a1b7ae-9f03-7480-906a-ba39673425b7.jsonl",
+    "line": 210,
+    "exitCode": 1,
+    "payload": {
+      "session_id": "codex-replay",
+      "tool_use_id": "exec-b232490e-8c11-47bd-af95-d163023e3706",
+      "model": "gpt-6.1-sol",
+      "turn_id": "turn-replay",
+      "transcript_path": null,
+      "cwd": "/repo",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node --no-warnings --test '.dist-report-validation/bench/test/*.test.js' > .dist-report-validation/bench-tests.log 2>&1"
+      },
+      "tool_response": ""
+    }
+  },
+  {
+    "call": 946,
+    "notification": 256,
+    "transcript": "rollout-2026-11-07T12-23-57-01a1b7ae-9efe-7d73-8d8d-a7593b5d95a3.jsonl",
+    "line": 414,
+    "exitCode": 1,
+    "payload": {
+      "session_id": "codex-replay",
+      "tool_use_id": "exec-23100009-3d28-4c1e-8d80-203babb8da63",
+      "model": "gpt-6.1-sol",
+      "turn_id": "turn-replay",
+      "transcript_path": null,
+      "cwd": "/repo",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm run typecheck && npm test > /tmp/test.log 2>&1"
+      },
+      "tool_response": "\n> mascc@0.1.0 typecheck\n> tsc -p . --noEmit\n\n"
+    }
+  },
+  {
+    "call": 1291,
+    "notification": 316,
+    "transcript": "rollout-2026-11-07T14-46-55-01a1b831-8335-71c1-9044-7fc0479f5064.jsonl",
+    "line": 109,
+    "exitCode": 1,
+    "payload": {
+      "session_id": "codex-replay",
+      "tool_use_id": "exec-91c04aa0-06d6-4684-99ce-e230f909e3c3",
+      "model": "gpt-6.1-sol",
+      "turn_id": "turn-replay",
+      "transcript_path": null,
+      "cwd": "/repo",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node --no-warnings --test --test-name-pattern='delivered live return warning' dist/test/check-notify.test.js"
+      },
+      "tool_response": "TAP version 13\n# Subtest: mascc conflicts --warn\n    # Subtest: a delivered live return warning gets a separate landed warning (lines)\n    not ok 1 - a delivered live return warning gets a separate landed warning (lines)\n      ---\n      duration_ms: 2208.943542\n      type: 'test'\n      location: '/repo/dist/test/check-notify.test.js:61:9'\n      failureType: 'testCodeFailure'\n      error: |-\n        The input did not match the regular expression /main now has .*change to foo \\(what it returns\\)/. Input:\n        \n        ''\n        \n      code: 'ERR_ASSERTION'\n      name: 'AssertionError'\n      expected:\n      actual: ''\n      operator: 'match'\n      stack: |-\n        TestContext.<anonymous> (file:///repo/dist/test/check-notify.test.js:79:24)\n        Test.runInAsyncScope (node:async_hooks:214:14)\n        Test.run (node:internal/test_runner/test:1047:25)\n        Test.start (node:internal/test_runner/test:944:17)\n        node:internal/test_runner/test:1440:71\n        node:internal/per_context/primordials:466:82\n        new Promise (<anonymous>)\n        new SafePromise (node:internal/per_context/primordials:435:3)\n        node:internal/per_context/primordials:466:9\n        Array.map (<anonymous>)\n      ...\n    # Subtest: a delivered live return warning gets a separate landed warning (symbol)\n    not ok 2 - a delivered live return warning gets a separate landed warning (symbol)\n      ---\n      duration_ms: 1934.617542\n      type: 'test'\n      location: '/repo/dist/test/check-notify.test.js:61:9'\n      failureType: 'testCodeFailure'\n      error: |-\n        The input did not match the regular expression /main now has .*change to foo \\(what it returns\\)/. Input:\n        \n        ''\n        \n      code: 'ERR_ASSERTION'\n      name: 'AssertionError'\n      expected:\n      actual: ''\n      operator: 'match'\n      stack: |-\n        TestContext.<anonymous> (file:///repo/dist/test/check-notify.test.js:79:24)\n        Test.runInAsyncScope (node:async_hooks:214:14)\n        Test.run (node:internal/test_runner/test:1047:25)\n        Suite.processPendingSubtests (node:internal/test_runner/test:744:18)\n        Test.postRun (node:internal/test_runner/test:1173:19)\n        Test.run (node:internal/test_runner/test:1101:12)\n        async Promise.all (index 0)\n        async Suite.run (node:internal/test_runner/test:1442:7)\n        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)\n      ...\n    1..2\nnot ok 1 - mascc conflicts --warn\n  ---\n  duration_ms: 4144.3155\n  type: 'suite'\n  location: '/repo/dist/test/check-notify.test.js:59:1'\n  failureType: 'subtestsFailed'\n  error: '2 subtests failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 2\n# suites 1\n# pass 0\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 4184.764791\n"
+    }
+  },
+  {
+    "call": 1300,
+    "notification": 320,
+    "transcript": "rollout-2026-11-07T14-46-55-01a1b831-8335-71c1-9044-7fc0479f5064.jsonl",
+    "line": 186,
+    "exitCode": 1,
+    "payload": {
+      "session_id": "codex-replay",
+      "tool_use_id": "exec-877b6d54-1572-45db-8e37-c8b735f6af6f",
+      "model": "gpt-6.1-sol",
+      "turn_id": "turn-replay",
+      "transcript_path": null,
+      "cwd": "/repo",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm run build && node --no-warnings --test dist/bench/test/long.test.js"
+      },
+      "tool_response": "\n> mascc@0.1.0 build\n> tsc -p . && chmod +x dist/src/cli.js\n\nTAP version 13\n# Subtest: the long workload: the same for every condition with a seed, different across seeds; known pairs; the default workload is unchanged\nok 1 - the long workload: the same for every condition with a seed, different across seeds; known pairs; the default workload is unchanged\n  ---\n  duration_ms: 3.95575\n  type: 'test'\n  ...\n# Subtest: wasted work: every run of an attempt that did not land, and every repair turn; not the initial run of an attempt that was repaired and landed\nok 2 - wasted work: every run of an attempt that did not land, and every repair turn; not the initial run of an attempt that was repaired and landed\n  ---\n  duration_ms: 0.3355\n  type: 'test'\n  ...\n# Subtest: time to awareness: each way of being told (note, rejection, merge queue, conflict, oracle break), measured from the write and from the landing\nok 3 - time to awareness: each way of being told (note, rejection, merge queue, conflict, oracle break), measured from the write and from the landing\n  ---\n  duration_ms: 0.272417\n  type: 'test'\n  ...\n# Subtest: long \"none\": the feature lands broken (found by the oracle), is reverted and redone; its first attempt is wasted\nok 4 - long \"none\": the feature lands broken (found by the oracle), is reverted and redone; its first attempt is wasted\n  ---\n  duration_ms: 4059.539125\n  type: 'test'\n  ...\n# Subtest: long \"gate\": the gate rejects the feature; a repair turn fixes it in place; only the repair is wasted\nok 5 - long \"gate\": the gate rejects the feature; a repair turn fixes it in place; only the repair is wasted\n  ---\n  duration_ms: 18302.313333\n  type: 'test'\n  ...\n# Subtest: long \"none+ci\": the merge queue rejects the feature; awareness by the queue\nok 6 - long \"none+ci\": the merge queue rejects the feature; awareness by the queue\n  ---\n  duration_ms: 3083.637625\n  type: 'test'\n  ...\n# Subtest: long \"warn\": the return disruptor's landing reaches the feature through the production git hook\nok 7 - long \"warn\": the return disruptor's landing reaches the feature through the production git hook\n  ---\n  duration_ms: 6009.071292\n  type: 'test'\n  ...\n# Subtest: long \"warn+check\": the return disruptor's landing reaches the feature through the production git hook\nnot ok 8 - long \"warn+check\": the return disruptor's landing reaches the feature through the production git hook\n  ---\n  duration_ms: 19923.52975\n  type: 'test'\n  location: '/repo/dist/bench/test/long.test.js:291:5'\n  failureType: 'testCodeFailure'\n  error: 'a note after the landing, from the post-merge hook (mascc conflicts --all --warn): [{\"task\":0,\"line\":0,\"atMs\":1112,\"kind\":\"stale_read\",\"severity\":\"high\",\"path\":\"pkg/h0.py\",\"message\":\"pkg/h0.py: agent fake-t1- (worktree wt-t1, branch t1) changed what h0 returns: `return x + 4` \u2192 `return (x + 4, x)` in their uncommitted work. You call h0 in pkg/m0.py lines 1\u201314; account for their change before integrating. h0 now returns a pair (tuple) instead of a number; callers that used its value need `[0]` or to unpack it.\"},{\"task\":0,\"line\":0,\"atMs\":1112,\"kind\":\"ww\",\"severity\":\"high\",\"path\":\"pkg/m0.py\",\"message\":\"pkg/m0.py: agent fake-t1- (worktree wt-t1, branch t1) changed what f0_0 returns: `return h0.h0(x) + 6` \u2192 `return h0.h0(x)[0] + 6` in their uncommitted work. You call f0_0 in tests/test_m0.py lines 1\u201313; account for their change before integrating.\"},{\"task\":0,\"line\":0,\"atMs\":1326,\"kind\":\"stale_read\",\"severity\":\"high\",\"path\":\"pkg/m1.py\",\"message\":\"pkg/m1.py: agent fake-t1- (worktree wt-t1, branch t1) changed what f1_0 returns: `return h0.h0(x) + 6` \u2192 `return h0.h0(x)[0] + 6` in their uncommitted work. You read f1_0, and their change is not in your snapshot. If your change depends on it, account for their change before integrating.\"},{\"task\":0,\"line\":0,\"atMs\":1385,\"kind\":\"ww\",\"severity\":\"high\",\"path\":\"pkg/m1.py\",\"message\":\"pkg/m1.py: agent fake-t1- (worktree wt-t1, branch t1) changed what f1_0 returns: `return h0.h0(x) + 6` \u2192 `return h0.h0(x)[0] + 6` in their uncommitted work. You call f1_0 in pkg/m1.py lines 1\u201314; account for their change before integrating.\"},{\"task\":0,\"line\":0,\"atMs\":3469,\"kind\":\"stale_read\",\"severity\":\"high\",\"path\":\"pkg/m2.py\",\"message\":\"pkg/m2.py: agent fake-t1- (worktree wt-t1, branch t1) changed what f2_0 returns: `return h0.h0(x) + 3` \u2192 `return h0.h0(x)[0] + 3` in their uncommitted work. You read f2_0, and their change is not in your snapshot. If your change depends on it, account for their change before integrating.\"},{\"task\":0,\"line\":0,\"atMs\":3886,\"kind\":\"ww\",\"severity\":\"high\",\"path\":\"pkg/m2.py\",\"message\":\"pkg/m2.py: agent fake-t1- (worktree wt-t1, branch t1) changed what f2_0 returns: `return h0.h0(x) + 3` \u2192 `return h0.h0(x)[0] + 3` in their uncommitted work. You call f2_0 in pkg/m2.py lines 1\u201314; account for their change before integrating.\"}]'\n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: true\n  actual: false\n  operator: '=='\n  stack: |-\n    TestContext.<anonymous> (file:///repo/dist/bench/test/long.test.js:306:20)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n1..8\n# tests 8\n# suites 0\n# pass 7\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 51435.146083\n"
+    }
+  }
+]

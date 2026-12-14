@@ -1,0 +1,16 @@
+[package]
+name = "mascc-stig-store"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's store: the Store trait and its SQLite implementation on mascc-kernel (schema v15, revisions, leases), metrics and history queries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-stig-core = { path = "../core" }
+mascc-kernel = { path = "../../shared/kernel" }
+rusqlite = { version = "0.43", features = ["bundled", "functions"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+tempfile = "3"

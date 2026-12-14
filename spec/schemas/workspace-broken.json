@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workspace-broken.json",
+  "title": "mascc land --json and mascc prepare --json in a workspace whose git link is broken (exit 1)",
+  "type": "object",
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "required": ["code", "why", "message"],
+      "properties": {
+        "code": { "const": "workspace-broken" },
+        "why": { "enum": ["no_git", "gitdir_missing", "other_repository", "branch_missing", "no_common_history"], "description": "How the link is broken." },
+        "message": { "type": "string", "description": "One sentence for a person, e.g. `The workspace /w/a is not a git worktree of /repo any more: its .git file points to /repo/.git/worktrees/a, which is missing, so mascc can't sync or land it.`" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

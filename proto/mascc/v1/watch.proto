@@ -1,0 +1,60 @@
+// The events a Watch streams (spec/grpc.md, "Watch"), read from the store's rows: every event has the revision of the
+// row it reports.
+syntax = "proto3";
+
+package mascc.v1;
+
+import "google/protobuf/struct.proto";
+
+// A warning was queued for a session (a `notification` row). It is not delivered by the event: Invalidations takes
+// it.
+message InvalidateEvent {
+  // The recipient's session.
+  string session = 1;
+  // The notification's id.
+  int64 notification = 2;
+  string kind = 3;
+  string severity = 4;
+  optional string path = 5;
+  string message = 6;
+  // The transaction whose change it is about.
+  optional int64 source_txn = 7;
+}
+
+// A transaction landed (`txn_event` "commit").
+message LandEvent {
+  optional string target = 1;
+  // The commit the target is at after the landing.
+  optional string commit = 2;
+}
+
+// A transaction was synced, or a sync was skipped (`txn_event` "refresh", "refresh_skip").
+message SyncEvent {
+  bool skipped = 1;
+}
+
+// A server lease was granted, revoked or expired (`lifecycle` rows).
+message LeaseEvent {
+  int64 lease = 1;
+  optional string session = 2;
+}
+
+message WatchEvent {
+  int64 revision = 1;
+  // "invalidate", "land", "sync", "prepare", "unprepare", "abort", "expire", "begin", …, "lease_grant",
+  // "lease_revoke", "lease_expired". New kinds may be added.
+  string event = 2;
+  // The transaction (the recipient's, for invalidate).
+  optional int64 txn = 3;
+  // Milliseconds since the epoch (transaction and lease events).
+  optional int64 ts = 4;
+  // The row's detail as the store keeps it (transaction events): JSON whose shape is the event kind's.
+  google.protobuf.Value detail = 5;
+  // The fields of the kinds that have more.
+  oneof body {
+    InvalidateEvent invalidate = 10;
+    LandEvent land = 11;
+    SyncEvent sync = 12;
+    LeaseEvent lease = 13;
+  }
+}

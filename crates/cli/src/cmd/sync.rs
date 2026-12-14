@@ -1,0 +1,293 @@
+//! `mascc sync` (spec/cli.md `sync`, spec/distributed.md): `--once`, one exchange of this host's log with the other
+//! hosts' through refs of the shared remote (mascc-stig-hooks `sync`); without it, the daemon, an exchange per
+//! `sync.interval`; `--ack`, the host's acknowledgement of a `--refs-out` export; `rehost`, the store's host renamed;
+//! `export` and `apply`, a host's log as a batch file and other hosts' batch files applied (no network).
+
+use super::out;
+use crate::args::{flag, parse_cli, string, Cli};
+use mascc_stig_core::json::pretty;
+use serde_json::json;
+
+const USAGE: &str = include_str!("../../help/sync.txt");
+
+pub fn run(args: &[String]) -> crate::Result<i32> {
+    let opts = [
+        string("host"),
+        string("since"),
+        string("out"),
+        string("repo"),
+        flag("json"),
+        flag("once"),
+        string("transport"),
+        string("command"),
+        string("remote"),
+        string("remote-id"),
+        string("refs-in"),
+        string("refs-out"),
+        string("ack"),
+        string("to"),
+        flag("force"),
+        string("content"),
+    ];
+    let p = match parse_cli("sync", args, &opts, USAGE, true) {
+        Cli::Exit(c) => return Ok(c),
+        Cli::Run(p) => p,
+    };
+    let sub = p.positionals.first().map(String::as_str);
+    let content = match process_content(p.str("content")) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("mascc sync: {e}");
+            return Ok(1);
+        }
+    };
+    let usage_error = |what: &str| {
+        eprint!("mascc sync: {what}\n\n{USAGE}");
+        Ok(1)
+    };
+    match sub {
+        Some("export") => {
+            if p.positionals.len() > 1 {
+                return usage_error("export takes no file (use --out <file>)");
+            }
+            let since = match p.str("since").map(str::parse::<i64>) {
+                None => 0,
+                Some(Ok(n)) if n >= 0 => n,
+                Some(_) => return usage_error("--since takes a sequence number (0 or more)"),
+            };
+            if let Some(h) = p.str("host").filter(|h| !mascc_stig_store::log::valid_host(h)) {
+                return usage_error(&format!("{h:?} is not a host name ([A-Za-z0-9][A-Za-z0-9._-]{{0,63}})"));
+            }
+            let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+            let floor = match mascc_stig_hooks::content::floor(&ctx, content) {
+                Ok(f) => f,
+                Err(e) => {
+                    eprintln!("mascc sync: {e}");
+                    return Ok(1);
+                }
+            };
+            let (text, n) = mascc_stig_hooks::log::export(&db, p.str("host"), since, floor).map_err(crate::Error::Msg)?;
+            let host = match p.str("host") {
+                Some(h) => h.to_string(),
+                None => mascc_stig_store::log::store_host(&db)?,
+            };
+            match p.str("out") {
+                Some(file) => {
+                    std::fs::write(file, &text).map_err(|e| crate::Error::Msg(format!("writing {file}: {e}")))?;
+                    if p.flag("json") {
+                        out(&format!("{}\n", pretty(&json!({ "host": host, "entries": n, "out": file }))));
+                    } else {
+                        out(&format!("{n} entries of host {host} written to {file}\n"));
+                    }
+                }
+                None => out(&text),
+            }
+            Ok(0)
+        }
+        Some("apply") => {
+            let files = &p.positionals[1..];
+            if files.is_empty() {
+                return usage_error("apply takes one or more batch files");
+            }
+            // Applying runs the hook's analyses (tree-sitter walks deep trees recursively): on a thread with a large stack.
+            crate::cmd::land::big_stack(|| apply(&p, files))
+        }
+        Some("rehost") => {
+            let Some(to) = p.str("to") else { return usage_error("rehost needs --to <host>") };
+            if !mascc_stig_store::log::valid_host(to) {
+                return usage_error(&format!("{to:?} is not a host name ([A-Za-z0-9][A-Za-z0-9._-]{{0,63}})"));
+            }
+            let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+            match mascc_stig_hooks::sync::rehost(&ctx, &db, to, p.flag("force")) {
+                Ok((from, to)) => {
+                    if p.flag("json") {
+                        out(&format!("{}\n", pretty(&json!({ "from": from, "to": to }))));
+                    } else {
+                        out(&format!("this store is host {to}'s now (was {from}); run its processes with MASCC_MACHINE={to}\n"));
+                    }
+                    Ok(0)
+                }
+                Err(e) => fail(&e),
+            }
+        }
+        Some(other) => usage_error(&format!("unknown subcommand '{other}'")),
+        None => {
+            if let Some(dir) = p.str("ack") {
+                let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+                return match mascc_stig_hooks::sync::ack(&ctx, &db, std::path::Path::new(dir)) {
+                    Ok(a) => {
+                        if p.flag("json") {
+                            out(&format!("{}\n", pretty(&a.to_json())));
+                        } else {
+                            out(&format!("{} refs acknowledged, {} already there, {} moved on since\n", a.updated.len(), a.already.len(), a.moved.len()));
+                        }
+                        Ok(0)
+                    }
+                    Err(e) => fail(&e),
+                };
+            }
+            let transport = p.str("transport");
+            if transport.is_some_and(|t| t != "git" && t != "command") {
+                return usage_error("--transport takes git or command");
+            }
+            if (p.str("refs-in").is_some() || p.str("refs-out").is_some()) && (transport.is_some() || p.str("command").is_some()) {
+                return usage_error("--refs-in and --refs-out are the host's transport: not with --transport or --command");
+            }
+            if !p.flag("once") && (p.str("refs-in").is_some() || p.str("refs-out").is_some()) {
+                return usage_error("--refs-in and --refs-out go with --once (the host runs each exchange)");
+            }
+            crate::cmd::land::big_stack(|| exchange(&p, content))
+        }
+    }
+}
+
+/// The content policy this process asks for (spec/distributed.md §7): `--content`, `MASCC_SYNC_CONTENT`, the stricter of
+/// the two when both are given (nothing here loosens a `metadata`). A value other than `full` or `metadata` is an error.
+pub fn process_content(arg: Option<&str>) -> Result<Option<&'static str>, String> {
+    let given = arg.map(|a| mascc_stig_core::policy::parse_content(a, "--content")).transpose()?;
+    let env = mascc_stig_core::policy::env_content()?;
+    Ok(match (given, env) {
+        (Some(a), Some(b)) => Some(mascc_stig_core::policy::stricter_content(a, b)),
+        (a, b) => a.or(b),
+    })
+}
+
+fn fail(e: &mascc_stig_hooks::sync::SyncError) -> crate::Result<i32> {
+    eprintln!("mascc sync: {e}");
+    Ok(match e {
+        mascc_stig_hooks::sync::SyncError::Busy => mascc_stig_hooks::sync::EXIT_BUSY,
+        _ => 1,
+    })
+}
+
+/// `--once`: one exchange; without it, the daemon: an exchange per `sync.interval` (`sync.idle_interval` after one that
+/// brought and sent nothing), until it is stopped.
+fn exchange(p: &crate::args::Parsed, content: Option<&'static str>) -> crate::Result<i32> {
+    use mascc_stig_hooks::sync::{self as s, Options, SyncError, Transport};
+    let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+    let policy = mascc_stig_core::load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).unwrap_or_else(|_| mascc_stig_core::default_policy());
+    let remote = p.str("remote").map(str::to_string).unwrap_or_else(|| policy.sync.remote.clone());
+    let transport = if p.str("refs-in").is_some() || p.str("refs-out").is_some() {
+        Transport::Host { refs_in: p.str("refs-in").map(Into::into), refs_out: p.str("refs-out").map(Into::into), remote: remote.clone() }
+    } else {
+        let kind = p.str("transport").or(p.str("command").map(|_| "command")).unwrap_or(match policy.sync.transport {
+            "command" => "command",
+            _ => "git",
+        });
+        if kind == "command" {
+            let Some(command) = p.str("command").map(str::to_string).or_else(|| policy.sync.command.clone()) else {
+                eprintln!("mascc sync: the command transport needs --command <program> or sync.command in the policy");
+                return Ok(1);
+            };
+            Transport::Command { command, remote }
+        } else {
+            Transport::Git { remote }
+        }
+    };
+    let remote_id = p.str("remote-id").map(str::to_string).or_else(s::env_remote_id);
+    let o = Options { transport, remote_id, idle_ms: policy.sync.idle_interval_ms, push_only: false, lock_wait: std::time::Duration::ZERO, content };
+    if p.flag("once") {
+        return match s::exchange(&ctx, &db, &o) {
+            Ok(r) => {
+                report(p, &r);
+                Ok(if r.errors.is_empty() { 0 } else { 1 })
+            }
+            Err(e) => fail(&e),
+        };
+    }
+    loop {
+        let wait = match s::exchange(&ctx, &db, &o) {
+            Ok(r) => {
+                if r.busy() || !r.errors.is_empty() {
+                    report(p, &r);
+                }
+                if r.busy() {
+                    policy.sync.interval_ms
+                } else {
+                    policy.sync.idle_interval_ms.max(policy.sync.interval_ms)
+                }
+            }
+            Err(SyncError::Busy) => policy.sync.interval_ms,
+            Err(e) => {
+                eprintln!("mascc sync: {e}");
+                policy.sync.interval_ms
+            }
+        };
+        std::thread::sleep(std::time::Duration::from_millis(wait.max(50) as u64));
+    }
+}
+
+fn report(p: &crate::args::Parsed, r: &mascc_stig_hooks::sync::Report) {
+    if p.flag("json") {
+        out(&format!("{}\n", pretty(&r.to_json())));
+        return;
+    }
+    let applied: i64 = r.applied.iter().map(|a| a.applied).sum();
+    let hosts: Vec<String> = r.applied.iter().filter(|a| a.applied > 0).map(|a| a.host.clone()).collect();
+    let mut line = format!("host {}: {applied} entries applied", r.host);
+    if !hosts.is_empty() {
+        line.push_str(&format!(" (of {})", hosts.join(", ")));
+    }
+    match r.batch {
+        Some((_, to, n)) => line.push_str(&format!("; batch of {n} entries (to {to})")),
+        None => line.push_str("; no batch"),
+    }
+    let wip = r.updates.iter().filter(|u| u.reference.starts_with("refs/mascc/wip/")).count();
+    line.push_str(&format!(", {wip} work-in-progress refs"));
+    if r.content == mascc_stig_core::policy::CONTENT_METADATA || r.states > 0 {
+        line.push_str(&format!(", {} work states (content: metadata)", r.states));
+    }
+    line.push_str(&format!("; {}\n", match r.outcome {
+        "pushed" => "pushed",
+        "written" => "written for the host to push (then --ack)",
+        _ => "nothing to push",
+    }));
+    out(&line);
+    for e in &r.errors {
+        eprintln!("mascc sync: {e}");
+    }
+}
+
+fn apply(p: &crate::args::Parsed, files: &[String]) -> crate::Result<i32> {
+    let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+    let mut done = vec![];
+    for file in files {
+        let text = match std::fs::read_to_string(file) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("mascc sync: reading {file}: {e}");
+                return Ok(1);
+            }
+        };
+        match mascc_stig_hooks::log::apply(&ctx, &db, &text) {
+            Ok(a) => {
+                if !p.flag("json") {
+                    out(&format!("{file}: host {}: {} applied, {} applied before; last applied {}\n", a.host, a.applied, a.skipped, a.last));
+                }
+                done.push(a.to_json());
+            }
+            Err(e) => {
+                eprintln!("mascc sync: {file}: {e}");
+                if p.flag("json") {
+                    out(&format!("{}\n", pretty(&json!({ "batches": done, "error": format!("{file}: {e}") }))));
+                }
+                return Ok(1);
+            }
+        }
+    }
+    if p.flag("json") {
+        out(&format!("{}\n", pretty(&json!({ "batches": done }))));
+    }
+    Ok(0)
+}
+
+/// After a prepare or a landing that succeeded: push this host's news at once, when the repository syncs
+/// (`sync.transport`; spec/distributed.md §5). The repository is `--repo`'s, else `MASCC_REPO`'s, else the current
+/// directory's. Nothing is said: errors go to the state directory's error log.
+pub fn push_after(cmd: &str, args: &[String]) {
+    let repo = args.iter().position(|a| a == "--repo").and_then(|i| args.get(i + 1)).cloned().or_else(|| std::env::var("MASCC_REPO").ok().filter(|v| !v.trim().is_empty()));
+    let dir = repo.map(std::path::PathBuf::from).unwrap_or_else(mascc_stig_hooks::context::cwd);
+    let Some(ctx) = mascc_stig_hooks::context::resolve_context(&dir).filter(|c| c.is_enabled()) else { return };
+    let Ok(db) = mascc_stig_store::SqliteStore::open(&ctx.db_path, mascc_stig_store::StoreOptions::default()) else { return };
+    mascc_stig_hooks::sync::push_now(&ctx, &db, cmd);
+}

@@ -1,0 +1,15 @@
+usage: mascc uninstall [--agent claude-code|codex|all] [--scope local|project|user | --all] [--dry-run] [--git-hooks]
+
+Remove mascc's hooks from the agents' settings, its blocks from the git hooks, and (Codex)
+its sandbox block from each workspace's .codex/config.toml, and the lines `mascc setup` added
+to the local exclude (.git/info/exclude). Other settings, hooks and exclude rules are kept. The mascc store (~/.mascc/repos/<repo>) is never
+deleted.
+
+options:
+  --scope S  local (default; every workspace), project, or user — as for `mascc setup`
+  --agent    which agent's hooks to remove (default: all agents)
+  --all      all three scopes
+  --dry-run  list the files that would change; write nothing
+  --git-hooks  remove the mascc block from the repo's git hooks (in <git-common-dir>/hooks
+             and in core.hooksPath, if set); the rest is kept. Done without options too;
+             with --agent or --scope only when given.

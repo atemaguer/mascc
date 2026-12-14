@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "diff.json",
+  "title": "mascc diff --uncommitted <path | symbol> --json",
+  "description": "Other works' unlanded versions of a file or symbol. --stat and --name-only do not change the JSON. Exit 0 also when no other work changes it (`peers` is empty).",
+  "type": "object",
+  "required": ["target", "kind", "path", "peers", "equal", "against"],
+  "additionalProperties": true,
+  "properties": {
+    "target": { "type": "string", "description": "The argument as given." },
+    "kind": { "enum": ["path", "symbol"] },
+    "path": { "type": ["string", "null"], "description": "Workspace-relative path for kind `path`; null for a symbol." },
+    "against": { "enum": ["integration", "workspace"], "description": "The --against option." },
+    "peers": {
+      "type": "array",
+      "description": "One entry for each other work that changes the file or symbol and has not landed.",
+      "items": {
+        "type": "object",
+        "required": ["work", "path", "symbol", "state", "changedAt", "green", "text", "lines", "fileText", "version", "against", "diff", "insertions", "deletions"],
+        "additionalProperties": true,
+        "properties": {
+          "work": {
+            "type": "object",
+            "required": ["txnId", "workspace", "branch", "who"],
+            "additionalProperties": true,
+            "properties": {
+              "txnId": { "type": ["integer", "null"], "description": "null when the store could not be read." },
+              "workspace": { "type": "string" },
+              "branch": { "type": ["string", "null"] },
+              "who": { "type": "string", "description": "e.g. `agent t3 (workspace wt-t3, branch t3)`." }
+            }
+          },
+          "path": { "type": "string" },
+          "symbol": { "type": ["string", "null"], "description": "null: the whole file." },
+          "renamedFrom": { "type": "string", "description": "The symbol was renamed in their version; `symbol` is the new name." },
+          "state": { "enum": ["uncommitted", "committed, not landed", null] },
+          "changedAt": { "type": ["number", "null"], "description": "When their file last changed: Unix milliseconds, may have a fraction (a file's mtime)." },
+          "green": {
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["at", "command", "afterLastChange"],
+                "additionalProperties": true,
+                "properties": {
+                  "at": { "type": "integer" },
+                  "command": { "type": ["string", "null"] },
+                  "afterLastChange": { "type": "boolean" }
+                }
+              }
+            ]
+          },
+          "text": { "type": ["string", "null"], "description": "The file's or the symbol's text; null: they deleted the file, or (`precision` `lines`) its text is in their host's sandbox." },
+          "lines": { "anyOf": [{ "type": "null" }, { "type": "array", "prefixItems": [{ "type": "integer" }, { "type": "integer" }], "minItems": 2, "maxItems": 2 }] },
+          "fileText": { "type": ["string", "null"] },
+          "version": { "type": ["string", "null"], "description": "Git blob id of their file." },
+          "against": { "type": "string", "description": "What the diff is against: the integration branch's name, or `your workspace`." },
+          "diff": { "type": ["string", "null"], "description": "Unified diff in git's format; null with `precision` `lines`." },
+          "insertions": { "type": ["integer", "null"], "minimum": 0, "description": "null with `precision` `lines`." },
+          "deletions": { "type": ["integer", "null"], "minimum": 0, "description": "null with `precision` `lines`." },
+          "precision": { "const": "lines", "description": "Only for a work attached with no directory whose file's text is not in the repository (spec/hooks.md §12 \"A work with no directory\"): mascc has the lines it changed and its blob id (`version`), not its text." },
+          "changedLines": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "integer" }, { "type": "integer" }], "minItems": 2, "maxItems": 2 }, "description": "With `precision`: the lines it changed against its base, in its version, `[start, end]`." }
+        }
+      }
+    },
+    "equal": {
+      "type": "array",
+      "description": "A file only: the other works that wrote it but whose copy of it is byte for byte their integration branch's (a change undone, or one the branch has too). Nothing to account for; no diff, no code (`text`, `fileText` are null), and the look is not recorded as a read of theirs. Empty for a symbol.",
+      "items": {
+        "type": "object",
+        "required": ["work", "path", "state", "changedAt", "against"],
+        "additionalProperties": true,
+        "properties": {
+          "work": { "type": "object", "description": "As in `peers`." },
+          "path": { "type": "string" },
+          "state": { "enum": ["uncommitted", "committed, not landed", null] },
+          "changedAt": { "type": ["number", "null"] },
+          "against": { "type": "string", "description": "The integration branch's name (also with --against workspace)." }
+        }
+      }
+    }
+  }
+}

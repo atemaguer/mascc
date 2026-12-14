@@ -1,0 +1,36 @@
+usage: mascc status [--verbose] [--json] [--warnings]
+       mascc status (--task <key> | --all) [--repo <dir>] [--json]
+
+examples:
+  mascc status --warnings   the warnings held for you (a verdict first); asking
+                            delivers them
+  mascc status              who works where, what landed, what waits to land
+
+Who is working where: the sessions working in each checkout (two or more in one
+checkout share its files: a shared checkout), and the workspaces mascc knows.
+What landed in the last day, and how (automatically when a session ended, or by
+`mascc land`). What is waiting to land, and why: uncommitted changes, another
+session still working, a rejected landing and its findings, ready to land.
+An attached workspace's work (a checkout its host manages) is named by its
+agent and labels, and its host lands it.
+
+options:
+  --verbose     also the store, totals, raw capture, every workspace and hook
+                file, each open work's last boundary and background check, and
+                errors.log
+  --json        machine-readable output (everything)
+  --warnings    the warnings queued for this workspace's sessions and not
+                delivered: those held for a boundary (signals.delivery
+                digest) or by the task's token budget, which this delivers.
+                First a verdict ("Nothing blocks your landing; 2 warnings
+                from 1 other work."), then one line per warning under the
+                other work. With --verbose, each in full, and the silent
+                ones too, which stay recorded
+  --task <key>  one work of the task: its state (open, prepared, landed,
+                abandoned), agent and labels, the files it read and wrote,
+                its last activity and attach, the warnings queued for it
+  --all         every open work of the repository, the same for each, and
+                each attached task with nothing recorded yet
+  --repo <dir>  with --task or --all: the repository (else MASCC_REPO, else
+                the current directory's)
+  -h, --help    show this help

@@ -1,0 +1,121 @@
+usage: mascc workspace new --kind clone [<name>] [--remote <path or URL>] [--branch <branch>] [--from <commit>]
+                           [--target <branch>] [--task <key>] [--dir <path>] [--json]
+       mascc workspace new --kind sandbox [<name>] --gateway <socket> [--branch <branch>] [--from <commit>]
+                           [--dir <path>] [--agent claude-code|codex|all|none] [--json]
+       mascc workspace list [--json]
+       mascc workspace show [<id> | <path>] [--json]
+       mascc workspace remove <id> | <path> [--json]
+       mascc workspace prune [--dry-run] [--json]
+       mascc workspace publish [--background] [--json]
+       mascc workspace remote [--remote <path or URL>] [--target <branch>] [--json]
+       mascc workspace attach (<dir> | --no-dir [--root <path>]) --repo <repository> --task <key>
+                              [--start <commit>] [--base <commit>] [--agent <name>] [--title <text>] [--for <text>] [--target <branch>]
+                              [--max-per-delivery <n>] [--interruptions-per-hour <n>] [--content full|metadata] [--json]
+       mascc workspace hold --task <key> [--reason <text>] [--until <duration>] [--repo <repository>] [--json]
+       mascc workspace resume --task <key> [--repo <repository>] [--json]
+       mascc workspace release --task <key> [--repo <repository>] [--json]
+       mascc workspace join <dir> --server <host:port | unix:<socket>> [--remote <path or URL>] [--branch <branch>] [--from <commit>]
+                            [--token <token>] [--ca <file>] [--agent claude-code|codex|all|none] [--json]
+
+A workspace is an isolated copy of the repository where one piece of work happens. Each has an id and a kind. A git
+worktree (kind git-worktree, made by `mascc worktree new`) shares the repository's git objects and disk. A clone (kind
+clone) is its own git clone of the repository's shared remote: mascc learns what is uncommitted in it only from what
+the clone publishes to the remote, and it lands by pushing to the remote. A sandbox (kind sandbox) is a clone inside an
+isolated machine whose only link out is a gateway (`mascc gateway`): its git and mascc's calls go through the gateway's
+socket, and its identity (user, agent, sandbox) is the gateway's. An attached workspace (kind attached) is a directory
+another program manages (an orchestrator's own checkout): mascc reads it, writes nothing in it, never syncs it, and
+leaves its landing to that program. A workspace is named by its id, or by any directory inside it.
+
+new     Make a workspace. --kind clone (default: git-worktree, as `mascc worktree new`) clones the repository's shared
+        remote into <dir> (default <main checkout>.clones/<name>), on a new branch (default <branch_prefix><name>)
+        from --from (default the integration branch), copies this checkout's agent hooks into it and publishes its
+        first state.
+          --remote  the shared remote, for the repository's first clone: a path (a bare repository is created there
+                    if it doesn't exist) or a URL. Default: a bare repository in the repository's state directory,
+                    next to the store. Every clone of a repository shares one remote; another is refused.
+        --kind sandbox joins a new clone through the gateway's socket (--gateway, default MASCC_GATEWAY), as
+        `join --server unix:<socket> --remote mascc::<socket>` does, and checks that the coordinator registered it as
+        a sandbox. Its directory: --dir, else <main checkout>.sandboxes/<name> (in a checkout), else ./<name>. git
+        needs git-remote-mascc on the PATH (a link to the mascc binary). In a real sandbox, run it inside the sandbox;
+        on one machine it simulates one.
+          --gateway the sandbox's socket of a running `mascc gateway`
+list    Every workspace of the repository: the git worktrees (the main checkout first), then the clones on this
+        machine, then the workspaces of other kinds mascc was told about. For each: its branch, who created it, its
+        integration branch, its open work, and whether it started from history the integration branch doesn't have.
+show    One workspace (default: the one this directory is in), with its id, kind and machine.
+remove  Remove a workspace. A git worktree is removed (`git worktree remove --force`); if mascc created it, its
+        branch is deleted too when it has no commits beyond its base (a branch with work still to land is kept). A
+        clone's work-in-progress ref is deleted from the remote and, on this machine, its directory too. For another
+        kind, mascc forgets it: its files belong to the harness that made it.
+prune   Remove the git worktrees mascc created that hold nothing to lose: no changed or untracked files, no commits
+        beyond their base, and no running session in them. Their branches go too. Claude Code keeps the worktrees
+        made for its subagents; mascc removes the clean ones when the session ends, and prune finds the ones left
+        over (for example, when a session crashed).
+          --dry-run  only say what would be removed
+publish In a clone: push its current state (a commit of its working tree, `refs/mascc/wip/<id>` on the remote) now.
+        After each write, mascc's hooks ask the clone's background process to do this, at most once per
+        workspaces.publish_interval (default 1s), so they never wait for the remote; a harness that writes without
+        hooks runs it after its writes.
+          --background  be the clone's background process (the hooks start it): push and fetch what they ask for,
+                        then end when nothing was asked for a while
+        In a clone joined to a coordinator on another machine (join), it also sends the events its hooks queued and
+        brings the news, waiting for both.
+attach  Attach <dir>, a directory another program manages whose files are the repository at a base plus edits, to the
+        task --task, and print the workspace's id: the same for every attach of the task. mascc writes nothing in
+        <dir> (it reads it through a git directory of its own, in the state directory). Attaching the task again
+        (another attempt, in a new directory, maybe from a new base) continues its open work there. The host runs the
+        agent's hooks with MASCC_REPO=<repository> and MASCC_WORKSPACE=<id>; it lands the work itself and records the
+        landing with `mascc land` (see its help), or ends it with `mascc abort`. Work nothing is heard of for
+        lease.abandon_attached_after (default 24h) is abandoned, unless its host holds it (hold).
+          --no-dir  no directory on this machine: the agent works in a sandbox mascc can't read, and its host
+                    sends the work's state (each changed file's blob ids and hunks against the base) with the
+                    hook events that write (`state`, docs/generic-hook.md)
+          --root    with --no-dir: the checkout's path as the agent sees it in its sandbox (absolute; never read
+                    here), for events with absolute paths; without it, give paths relative to the checkout
+          --repo    the repository (any directory of it) where mascc is set up
+          --start   the commit the directory's files start from: the base is its merge base with the target's tip
+                    (a merge of the target into the work: the target commit merged in; a task going on after its
+                    work landed: the start itself), so only the work's own changes count
+          --base    the base when --start is not given or gives none (not in the repository, no target branch,
+                    no common history); one of the two is required
+          --task    the task (one workspace and one open work per task)
+          --agent   who works there (recorded as its owner)
+          --title   what the work is, and --for whom it works for: how other agents' warnings name it
+          --target  the integration branch its work lands on (--start needs one)
+          --max-per-delivery  warnings per delivery for this work, 1-20 (over warn.max_per_delivery; a short
+                    follow-up may want 1)
+          --interruptions-per-hour  this work's ceiling on interruptions, counted across its sessions (over
+                    signals.budget, which counts per session; 0: no ceiling)
+          --content what of this work may leave this host when it syncs (else MASCC_SYNC_CONTENT): full, or
+                    metadata: no file content (other hosts get its paths, line ranges, blob ids and symbol lists,
+                    never its text or a work-in-progress commit). Recorded for the task's work and never loosened:
+                    neither a later attach with full nor a repository policy can raise it
+        --agent, --title, --for, --target and the two limits are kept for the task's later attaches that don't give
+        them; `policy` as a limit's value drops it (back to the policy's).
+remote  On the coordinator: print the repository's shared remote (made now if it has none: a bare repository in the
+        state directory, or --remote), with the target pushed to it. What a machine without the coordinator clones.
+hold    The task's open work waits, for a person (a question, an approval), with its work uncommitted: any work
+        with a task key (MASCC_TASK or attach --task). Until it resumes, its lease does not expire (it keeps its
+        write locks and its task's reservation), an attached work is not abandoned for idleness, and other agents
+        are told it is paused and why ('Builder ("Add a glossary") is paused: waiting on Alice').
+          --reason  why, as people read it after "is paused: " (waiting on Alice)
+          --until   end the hold by itself after this long (90m, 8h, 2d); the normal rules apply from then
+          --repo    the repository (any directory of it), else MASCC_REPO, else this directory's
+resume  The held work works again: its lease's time starts again now. The next hook event of its sessions that
+        shows its agent working (a prompt, a tool call; not the end of a turn) resumes it too, without this.
+release This host gives up the task's open attached work, for another host (or this one, later) to continue: the
+        work stays open, under its id, and the next attach of the task on any host continues it. Its sessions here
+        end, and its attachment here closes. Without it, another host's attach of the task continues the work too
+        (this host learns it at its next sync); release says it first, for an explicit handoff.
+          --repo    the repository (any directory of it), else MASCC_REPO, else this directory's
+join    On a machine without the coordinator: make a clone of the shared remote at <dir> (--remote, as this machine
+        reaches it; or take <dir> if it is a clone already), register it with the coordinator at --server over TCP
+        with TLS, put it on its branch (--branch, default the directory's name, made from --from, default the target),
+        keep its token and CA in its git directory, install the agents' hooks (--agent, default claude-code; none for
+        SDK programs) and publish its first state. Its hooks then record events here and a background process sends
+        them to the coordinator in order; `mascc land` there asks the coordinator to land.
+          --server  the coordinator's address, <host>:<port> (default MASCC_SERVER); in a
+                    sandbox, its gateway's socket, unix:<path>, with --remote mascc::<path>
+          --token   the token the coordinator gave this user (default MASCC_TOKEN)
+          --ca      the certificate (PEM) the coordinator's certificate must be signed by (default MASCC_CA)
+

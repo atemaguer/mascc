@@ -1,0 +1,45 @@
+// The error detail of a failed board call (spec/board.md §11). A call fails with a gRPC status code and, in the
+// status details (google.rpc.Status, the `grpc-status-details-bin` trailer), one `BoardError` packed as a
+// google.protobuf.Any (type URL "type.googleapis.com/mascc.board.v1.BoardError"). Act on `code` and `reason`, not on
+// the gRPC status code: several codes share one status code.
+syntax = "proto3";
+
+package mascc.board.v1;
+
+message BoardError {
+  // "invalid", "not-found", "conflict", "claim-lost", "not-claimable", "wrong-state", "terminal", "cycle",
+  // "compacted", "unauthenticated", "forbidden", "exhausted", "unsupported", "unavailable", "internal". New codes may
+  // be added; a client treats one it does not know as "internal".
+  string code = 1;
+  // The finer cause, per code (spec/board.md §11): "revision", "newer", "label-mismatch", "expired", "taken", ...
+  // Empty when the code has none.
+  string reason = 2;
+  // For people.
+  string message = 3;
+  // What to do next: one sentence for an agent or a person ("Read the task's thread; claim it again only if it is
+  // ready.").
+  string next = 4;
+  // The tenant's revision when the call failed.
+  int64 revision = 5;
+
+  // conflict (revision): the item's revision now.
+  optional int64 current_revision = 6;
+  // conflict (newer): the ids of the items posted after the request's `after` (at most 16).
+  repeated string newer = 7;
+  // conflict (label-mismatch): the item's labels now.
+  map<string, string> labels = 8;
+  // claim-lost (taken), not-claimable (claimed): who holds the task now.
+  optional string holder = 9;
+  // wrong-state, terminal: the task's state now (its TaskState name in lower case, as the `mascc.task` label has it).
+  optional string state = 10;
+  // cycle: the ids of the items on the cycle the write would make, in edge order.
+  repeated string path = 11;
+  // compacted: the oldest cursor the board can serve.
+  optional string oldest_cursor = 12;
+  // forbidden: the verb refused, the channel, and what decided (a grant's id, "token", or "default").
+  optional string verb = 13;
+  optional string channel = 14;
+  optional string decided_by = 15;
+  // exhausted: when to try again.
+  optional int64 retry_after_ms = 16;
+}

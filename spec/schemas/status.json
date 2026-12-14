@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "status.json",
+  "title": "mascc status --json",
+  "description": "One object. `--verbose` does not change the JSON (it always has everything). Times are Unix milliseconds. Paths are absolute.",
+  "type": "object",
+  "required": ["common_dir", "data_dir", "enabled", "db", "workspaces", "totals", "raw_capture", "hooks", "errors", "automation", "shared", "transactions", "working", "landed", "waiting"],
+  "additionalProperties": true,
+  "properties": {
+    "common_dir": { "type": "string", "description": "The git common directory of the repository." },
+    "data_dir": { "type": "string", "description": "The repository's state directory: $MASCC_HOME/repos/<name>-<hash>." },
+    "enabled": { "type": "boolean", "description": "mascc is enabled for this repository (`mascc setup` ran)." },
+    "not_enabled": { "type": ["string", "null"], "description": "Why mascc is not enabled here: where it looked for the state and the likely cause (spec/hooks.md §7 \"Not set up\"); null when enabled." },
+    "db": {
+      "description": "The store; null when mascc is not enabled.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["path", "size", "wal_size", "schema_version", "error"],
+          "additionalProperties": true,
+          "properties": {
+            "path": { "type": "string", "description": "The store file (state.db)." },
+            "size": { "type": ["integer", "null"], "minimum": 0, "description": "Bytes; null when the file does not exist." },
+            "wal_size": { "type": ["integer", "null"], "minimum": 0 },
+            "schema_version": { "type": ["integer", "null"], "description": "PRAGMA user_version; null when the store was not opened." },
+            "revision": { "type": ["integer", "null"], "description": "The store's revision (spec/store.md §5.1); null when the store was not opened." },
+            "error": { "type": ["string", "null"], "description": "Why the store could not be read." }
+          }
+        }
+      ]
+    },
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["root", "branch", "head", "current", "sessions", "calls", "last_activity"],
+        "additionalProperties": true,
+        "properties": {
+          "root": { "type": "string" },
+          "branch": { "type": ["string", "null"], "description": "null for a detached HEAD." },
+          "head": { "type": ["string", "null"], "description": "Commit id." },
+          "current": { "type": "boolean", "description": "The workspace the command ran in." },
+          "sessions": { "type": "integer", "minimum": 0 },
+          "calls": { "type": "integer", "minimum": 0 },
+          "last_activity": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "totals": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["sessions", "calls", "accesses", "raw_payloads"],
+          "additionalProperties": true,
+          "properties": {
+            "sessions": { "type": "integer", "minimum": 0 },
+            "calls": { "type": "integer", "minimum": 0 },
+            "accesses": { "type": "integer", "minimum": 0 },
+            "raw_payloads": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "raw_capture": {
+      "type": "object",
+      "required": ["enabled", "meta", "env"],
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "meta": { "type": "boolean", "description": "Turned on by `mascc debug capture on`." },
+        "env": { "type": "boolean", "description": "Turned on by MASCC_DEBUG_CAPTURE=1 in this process's environment." }
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "description": "Every hook settings file mascc looks at, whether it exists or not.",
+      "items": {
+        "type": "object",
+        "required": ["agent", "scope", "path", "workspace_root", "exists", "events", "error"],
+        "additionalProperties": true,
+        "properties": {
+          "agent": { "enum": ["claude-code", "codex"] },
+          "scope": { "enum": ["user", "project", "local"] },
+          "path": { "type": "string" },
+          "workspace_root": { "type": ["string", "null"], "description": "null for the user scope." },
+          "exists": { "type": "boolean" },
+          "events": { "type": "array", "items": { "type": "string" }, "description": "Hook events whose command runs mascc." },
+          "error": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "hooks_by_harness": {
+      "enum": [null, "lander", "begun"],
+      "description": "Whether a harness passes the hooks itself, so that no hook settings file is needed: `lander` (the policy's automation.lander is harness, for the repository or an owner), `begun` (work was begun with a harness: a session the SDK began, or one a harness named an owner for), null (neither)."
+    },
+    "errors": {
+      "description": "The state directory's errors.log; null when it does not exist.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["path", "lines", "last"],
+          "additionalProperties": true,
+          "properties": {
+            "path": { "type": "string" },
+            "lines": { "type": "integer", "minimum": 0 },
+            "last": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "automation": {
+      "description": "From the effective policy; null when the policy is invalid.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["boundaries", "landing", "ready_check"],
+          "additionalProperties": true,
+          "properties": {
+            "boundaries": { "enum": ["manual", "assisted", "autonomous"] },
+            "landing": { "enum": ["manual", "auto", "on-done"] },
+            "ready_check": { "enum": ["validate", "full"] }
+          }
+        }
+      ]
+    },
+    "shared": { "description": "workspaces.shared of the policy; null when the policy is invalid.", "enum": ["warn", "steer", null] },
+    "leases": {
+      "type": "array",
+      "description": "Every open transaction and its lease (spec/store.md §5.2).",
+      "items": {
+        "type": "object", "required": ["txnId", "branch", "workspace", "state", "expiresAt", "renewedAt"], "additionalProperties": false,
+        "properties": {
+          "txnId": { "type": "integer" },
+          "branch": { "type": ["string", "null"] },
+          "workspace": { "type": "string" },
+          "state": { "enum": ["active", "expired", "none"], "description": "active; expired (its write locks and reservation were released; still open and landable); none (no lease, or closed)." },
+            "expiresAt": { "type": ["integer", "null"], "description": "Epoch ms; null: no lease yet." },
+          "renewedAt": { "type": ["integer", "null"], "description": "The store revision of its last renewal." },
+          "paused": {
+            "description": "Held by its host (`mascc workspace hold`, spec/store.md §5.2 \"Held\"): its lease does not expire meanwhile (state stays active). null: not held.",
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object", "required": ["reason", "since", "until", "text"], "additionalProperties": false,
+                "properties": {
+                  "reason": { "type": ["string", "null"] },
+                  "since": { "type": "integer" },
+                  "until": { "type": ["integer", "null"] },
+                  "text": { "type": "string", "description": "The sentence status shows: `Builder (\"Add a glossary\") is paused: waiting on Alice`." }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "transactions": {
+      "type": "array",
+      "description": "Open transactions that have a background probe or landing, a running background runner, or a boundary.",
+      "items": {
+        "type": "object",
+        "required": ["id", "branch", "workspace_root", "running", "last", "boundary"],
+        "additionalProperties": true,
+        "properties": {
+          "id": { "type": "integer" },
+          "branch": { "type": ["string", "null"] },
+          "workspace_root": { "type": "string" },
+          "running": { "type": "boolean", "description": "A background runner is working on it now." },
+          "last": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/autoEvent" }] },
+          "boundary": {
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["ts", "reason", "trigger"],
+                "additionalProperties": true,
+                "properties": {
+                  "ts": { "type": "integer" },
+                  "reason": { "type": ["string", "null"] },
+                  "trigger": { "type": "string" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "working": {
+      "type": "array",
+      "description": "Checkouts with sessions working (or idle between turns) in them.",
+      "items": {
+        "type": "object",
+        "required": ["workspace_root", "branch", "sessions", "shared"],
+        "additionalProperties": true,
+        "properties": {
+          "workspace_root": { "type": "string" },
+          "branch": { "type": ["string", "null"] },
+          "shared": { "type": "boolean", "description": "More than one top-level session works in this checkout." },
+          "attached": { "type": ["string", "null"], "description": "An attached workspace (spec/store.md §7.4): its labels (`for Ada; \"Add a glossary\"`, or `an attached work`), which the text shows instead of its directory and branch." },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "agent", "subagents", "idle", "last_seen_at"],
+              "additionalProperties": true,
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string", "description": "Display label, e.g. `agent cc-bob`." },
+                "agent": { "type": "string", "description": "Display name of the harness: `Claude Code` or `Codex` (not the agent kind)." },
+                "subagents": { "type": "integer", "minimum": 0 },
+                "idle": { "type": "boolean" },
+                "last_seen_at": { "type": ["integer", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "landed": {
+      "type": "array",
+      "description": "Landings in the last day.",
+      "items": {
+        "type": "object",
+        "required": ["txn", "branch", "target", "candidate", "result", "at", "automatic"],
+        "additionalProperties": true,
+        "properties": {
+          "txn": { "type": "integer" },
+          "branch": { "type": ["string", "null"] },
+          "target": { "type": "string" },
+          "candidate": { "type": ["string", "null"], "description": "The commit that landed on the target." },
+          "result": { "type": "string" },
+          "at": { "type": "integer" },
+          "automatic": { "type": "boolean", "description": "Landed by the background runner, not by `mascc land`." },
+          "host": { "type": "boolean", "description": "An attached workspace's work, landed by its host (`land --record`)." },
+          "name": { "type": "string", "description": "An attached workspace's work: its agent and labels (`Builder (for Ada; \"Add a glossary\")`)." }
+        }
+      }
+    },
+    "background": {
+      "type": "array",
+      "description": "The detached mascc processes that run for this repository (spec/daemon.md \"Detached processes\"), oldest first: a clone's publisher (`publish`) or forwarding process (`forward`), the automation runner (`runner`), the outer level's fetch (`branches`). Each exits when what it works for is gone.",
+      "items": {
+        "type": "object",
+        "required": ["pid", "kind", "started"],
+        "additionalProperties": true,
+        "properties": {
+          "pid": { "type": "integer" },
+          "kind": { "type": "string", "enum": ["publish", "forward", "runner", "branches"] },
+          "args": { "type": "array", "items": { "type": "string" } },
+          "cwd": { "type": ["string", "null"] },
+          "started": { "type": "integer", "description": "Unix milliseconds." },
+          "watching": { "type": "array", "items": { "type": "string" }, "description": "What it works for: when one of these is gone or replaced, it exits." }
+        }
+      }
+    },
+    "otherBranches": {
+      "type": "object",
+      "description": "Only after a `mascc branch fetch` (or the background fetch) ran: what it found on the other branches of the shared remote (spec/cli.md \"mascc branch\").",
+      "required": ["fetchedAt", "remote", "target", "branches", "news"],
+      "additionalProperties": true,
+      "properties": {
+        "fetchedAt": { "type": "integer" },
+        "remote": { "type": "string" },
+        "target": { "type": "string" },
+        "here": { "type": "array", "items": { "type": "string" }, "description": "This machine's branches (not compared)." },
+        "branches": {
+          "type": "array",
+          "description": "The other branches with a summary (sources). state: active (its news is given) or dormant (its summary has not moved for branches.dormant_after: no news); movedAt: when the summary last moved (ms).",
+          "items": { "type": "object", "required": ["branch", "tip", "landed"], "additionalProperties": true, "properties": { "state": { "enum": ["active", "dormant"] }, "movedAt": { "type": ["integer", "null"] } } }
+        },
+        "notShown": { "type": "array", "items": { "type": "string" }, "description": "The remote's other branches with no summary (listen-only or private): nothing of them is shown." },
+        "intents": {
+          "type": "array",
+          "description": "This machine's branches: whether each is a source, and why.",
+          "items": {
+            "type": "object",
+            "required": ["branch", "intent", "by", "why"],
+            "additionalProperties": true,
+            "properties": {
+              "branch": { "type": "string" },
+              "intent": { "enum": ["source", "listen-only", "private"] },
+              "by": { "enum": ["pull-request", "mark", "policy", "default"] },
+              "glob": { "type": ["string", "null"] },
+              "pullRequest": { "type": ["object", "null"] },
+              "why": { "type": "string" }
+            }
+          }
+        },
+        "news": { "type": "array", "items": { "type": "object", "required": ["branch", "path", "what", "for"], "additionalProperties": true } },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "waiting": {
+      "type": "array",
+      "description": "Open work that has not landed, and why.",
+      "items": {
+        "type": "object",
+        "required": ["txn", "workspace_root", "branch", "target", "commits", "state", "why", "findings"],
+        "additionalProperties": true,
+        "properties": {
+          "txn": { "type": "integer" },
+          "workspace_root": { "type": "string" },
+          "branch": { "type": ["string", "null"] },
+          "target": { "type": "string" },
+          "commits": { "type": "integer", "minimum": 0, "description": "Commits beyond the target." },
+          "state": { "enum": ["uncommitted", "working", "rejected", "ready", "checking", "deferred", "not-checked", "host"], "description": "`host`: an attached workspace's work, which its host commits and lands." },
+          "attached": { "type": "boolean", "description": "An attached workspace's work (only then present)." },
+          "name": { "type": "string", "description": "An attached workspace's work: its agent and labels." },
+          "files": { "type": "integer", "minimum": 0, "description": "An attached workspace's work: the files that differ from its base." },
+          "task": { "type": ["string", "null"], "description": "An attached workspace's work: its task key." },
+          "why": { "type": "string" },
+          "findings": { "type": "array", "items": { "type": "string" }, "description": "Blocking findings, one line each (text, not finding objects)." }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "autoEvent": {
+      "type": "object",
+      "description": "The last background probe (`ready`) or automatic landing (`auto`) of a transaction.",
+      "required": ["kind", "ts", "tip", "targetTip", "target", "result", "reason", "held", "landed"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": { "enum": ["ready", "auto"] },
+        "ts": { "type": "integer" },
+        "tip": { "type": "string" },
+        "targetTip": { "type": "string" },
+        "target": { "type": "string" },
+        "result": { "enum": ["landed", "rejected", "would-land", "deferred", "partial"] },
+        "reason": { "type": ["string", "null"] },
+        "held": { "type": "integer" },
+        "landed": { "type": "integer" },
+        "checksSkipped": { "type": "boolean" },
+        "done": { "type": "boolean" },
+        "candidate": { "type": "string" },
+        "findings": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

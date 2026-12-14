@@ -1,0 +1,18 @@
+# The TypeScript code of proto/mascc/v1, in src/gen (npm run generate). Do not edit src/gen by hand.
+version: v2
+inputs:
+  - directory: ../../proto
+plugins:
+  - local: ./node_modules/.bin/protoc-gen-ts_proto
+    out: src/gen
+    include_imports: true
+    opt:
+      - outputServices=grpc-js
+      - env=node
+      - esModuleInterop=true
+      - importSuffix=.js
+      - forceLong=number
+      - outputJsonMethods=false
+      - outputPartialMethods=true
+      - useOptionals=none
+      - oneof=properties

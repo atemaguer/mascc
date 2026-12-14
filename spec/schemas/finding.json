@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "finding.json",
+  "title": "Finding",
+  "description": "One finding, as printed by `mascc check --json` (transactions[].findings[]) and `mascc land --json` (results[].blocking[]). See spec/findings.md.",
+  "type": "object",
+  "required": ["kind", "severity", "txnId", "path", "lines", "otherLines", "precision", "live", "other", "callIds", "message"],
+  "properties": {
+    "kind": {
+      "description": "The finding id. Every value but the notification-only ones is also a rule id (policy `rules`).",
+      "enum": ["ww", "stale_read", "write_skew", "phantom", "dirty_read", "read_version_mismatch", "isolation_violation", "opaque"]
+    },
+    "severity": { "$ref": "#/$defs/severity" },
+    "level": {
+      "description": "The level of the finding's rule after min_severity: \"error\" blocks the landing, \"warn\" is only reported. A rule at \"off\" removes the finding. Absent only when the report was made without a policy.",
+      "enum": ["error", "warn"]
+    },
+    "txnId": { "description": "The transaction (work) that was validated.", "type": "integer", "minimum": 1 },
+    "path": { "description": "Workspace-relative file path; null for a finding about the whole transaction.", "type": ["string", "null"] },
+    "lines": { "description": "This transaction's lines, 1-based and inclusive, in snapshot-base coordinates, when known.", "$ref": "#/$defs/range" },
+    "otherLines": { "description": "The other side's lines, same coordinates, when known.", "$ref": "#/$defs/range" },
+    "precision": { "description": "How precise the overlap judgement is (names: by the names rule of text files; unchecked: a check that ran out of its time budget, a warning that says what it did not look at).", "enum": ["lines", "symbol", "file", "names", "unknown", "unchecked"] },
+    "live": { "description": "True when the other side is uncommitted work in another workspace (check --live).", "type": "boolean" },
+    "other": {
+      "description": "The other party: commits of the integration branch, or another transaction, session or workspace. null when there is none (opaque).",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "commits": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" } },
+            "txnId": { "type": "integer", "minimum": 1 },
+            "sessionId": { "type": "string" },
+            "workspace": { "type": "string", "minLength": 1, "description": "Where the other work is: its workspace's locator (for a git worktree, its root)." }
+          }
+        }
+      ]
+    },
+    "callIds": { "description": "This transaction's tool calls involved (store table `call`, column `id`).", "type": "array", "items": { "type": "integer", "minimum": 1 } },
+    "message": { "description": "One line of English. Not stable: do not parse it.", "type": "string", "minLength": 1 },
+    "symbols": {
+      "description": "Symbols involved, each as `<name> (<facet>)`; facet is one of signature, body, signature+body, returns, new, peek, warning.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "diff": { "description": "read_version_mismatch, write_skew: a short diff of the changed definition (lines starting with - and +); in --json and with check --verbose.", "type": "array", "items": { "type": "string" } },
+    "defPath": { "description": "read_version_mismatch, dirty_read, write_skew outgoing: the file that defines the symbol.", "type": "string" },
+    "callers": {
+      "description": "write_skew outgoing: the calls on the integration branch that use the old form.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "line", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "text": { "type": "string" }
+        }
+      }
+    },
+    "direction": { "description": "write_skew only.", "enum": ["incoming", "outgoing"] },
+    "violation": { "description": "isolation_violation only.", "enum": ["cross_workspace", "shared_workspace"] },
+    "asOf": { "type": "integer", "minimum": 0, "description": "check --json: the store revision the finding was computed at (spec/store.md §5.1)." }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "description": "write_skew has a direction; no other kind has one.",
+      "anyOf": [
+        { "properties": { "kind": { "const": "write_skew" } }, "required": ["direction"] },
+        { "properties": { "kind": { "enum": ["ww", "stale_read", "phantom", "dirty_read", "read_version_mismatch", "isolation_violation", "opaque"] }, "direction": false } }
+      ]
+    },
+    {
+      "description": "isolation_violation has a violation; no other kind has one.",
+      "anyOf": [
+        { "properties": { "kind": { "const": "isolation_violation" } }, "required": ["violation"] },
+        { "properties": { "kind": { "enum": ["ww", "stale_read", "write_skew", "phantom", "dirty_read", "read_version_mismatch", "opaque"] }, "violation": false } }
+      ]
+    },
+    {
+      "description": "opaque is about the whole transaction, at severity info.",
+      "anyOf": [
+        { "properties": { "kind": { "enum": ["ww", "stale_read", "write_skew", "phantom", "dirty_read", "read_version_mismatch", "isolation_violation"] } } },
+        { "properties": { "kind": { "const": "opaque" }, "severity": { "const": "info" }, "path": { "type": "null" }, "other": { "type": "null" } } }
+      ]
+    }
+  ],
+  "$defs": {
+    "severity": { "enum": ["high", "medium", "low", "info"] },
+    "range": {
+      "anyOf": [
+        { "type": "null" },
+        { "type": "array", "prefixItems": [{ "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0 }], "minItems": 2, "maxItems": 2 }
+      ]
+    }
+  }
+}

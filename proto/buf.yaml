@@ -1,0 +1,19 @@
+# buf (https://buf.build) configuration of the mascc.v1 and mascc.board.v1 definitions. Not needed to build mascc (cargo generates the
+# Rust code with a vendored protoc); used to lint the files and to check changes for compatibility:
+#   cd proto && buf lint && buf breaking --against '../.git#branch=main,subdir=proto'
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  ignore:
+    # google/rpc/status.proto is googleapis', vendored as it is (the error detail's envelope, spec/grpc.md "Errors").
+    - google
+  except:
+    # The services are `Mascc` and `Board` (spec/board.md), not `MasccService`, `BoardService`.
+    - SERVICE_SUFFIX
+breaking:
+  use:
+    # FILE: the strictest category; it includes the wire and JSON rules.
+    - FILE

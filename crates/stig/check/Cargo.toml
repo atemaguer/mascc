@@ -1,0 +1,19 @@
+[package]
+name = "mascc-stig-check"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's validation: snapshot isolation, the rules, the landing check's validation, interface compatibility, contention"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-stig-core = { path = "../core" }
+mascc-stig-store = { path = "../store" }
+mascc-stig-git = { path = "../git" }
+mascc-stig-lang = { path = "../lang" }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = "2"
+regex = "1"
+tempfile = "3"
+tree-sitter = "=0.27.1"
+libc = "0.2"

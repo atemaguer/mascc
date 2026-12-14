@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workspace.json",
+  "title": "mascc worktree <new | adopt> --json, mascc workspace <list | show | remove | prune | attach> --json",
+  "description": "Each subcommand has its own shape, in $defs: `workspace.json#/$defs/new`, `#/$defs/list`, `#/$defs/show`, `#/$defs/remove`, `#/$defs/prune`, `#/$defs/adopt`, `#/$defs/attach`. The root accepts any of them. `new`, `list`, `show` and `prune` print indented JSON; `remove` and `adopt` print one line.",
+  "anyOf": [
+    { "$ref": "#/$defs/new" },
+    { "$ref": "#/$defs/list" },
+    { "$ref": "#/$defs/show" },
+    { "$ref": "#/$defs/remove" },
+    { "$ref": "#/$defs/prune" },
+    { "$ref": "#/$defs/adopt" },
+    { "$ref": "#/$defs/attach" }
+  ],
+  "$defs": {
+    "attach": {
+      "type": "object",
+      "description": "`workspace attach (<dir> | --no-dir [--root <path>]) --repo <repository> --task <key> [--start <commit>] [--base <commit>] [--max-per-delivery <n>] [--interruptions-per-hour <n>] [--content full|metadata] --json`: the task's attached workspace (spec/store.md §7.4).",
+      "required": ["id", "kind", "dir", "no_dir", "base", "task", "target", "agent", "title", "for", "base_from", "txn", "previous", "replaced", "max_per_delivery", "interruptions_per_hour", "content"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "The workspace id: the same for every attach of the task (what the hook's MASCC_WORKSPACE names). Derived from the machine and the task key, so unique only within one repository's store: the same key in two repositories gives the same id (spec/store.md §7.4)." },
+        "kind": { "const": "attached" },
+        "dir": { "type": "string", "description": "The directory, as a real path; with --no-dir, the root: --root, else a path of mascc's own that is never made." },
+        "no_dir": { "type": "boolean", "description": "Attached with --no-dir: no directory on this machine; the host reports the work's state with its events (spec/hooks.md §12 \"A work with no directory\")." },
+        "base": { "type": "string", "description": "The effective base, as a full id: the merge base of --start and the target's tip, else --base." },
+        "task": { "type": "string" },
+        "target": { "type": ["string", "null"], "description": "--target, or the one an earlier attach of the task gave." },
+        "agent": { "type": ["string", "null"] },
+        "title": { "type": ["string", "null"], "description": "--title (or an earlier attach's): what the work is, as other agents' warnings name it." },
+        "for": { "type": ["string", "null"], "description": "--for (or an earlier attach's): whom the work is for." },
+        "max_per_delivery": { "type": ["integer", "null"], "minimum": 1, "maximum": 20, "description": "--max-per-delivery (or an earlier attach's): warnings per delivery for this work, over warn.max_per_delivery; null: the policy's." },
+        "interruptions_per_hour": { "type": ["integer", "null"], "minimum": 0, "description": "--interruptions-per-hour (or an earlier attach's): this work's ceiling on interruptions, counted across its sessions, over signals.budget (0: no ceiling); null: the policy's, per session." },
+        "content": { "enum": ["full", "metadata"], "description": "The workspace's content policy (spec/distributed.md section 7): metadata once an attach gave --content metadata (or MASCC_SYNC_CONTENT=metadata), never loosened by a later attach; else full." },
+        "base_from": { "enum": ["start", "base"], "description": "Where the base came from: start (the merge base of --start and the target's tip) or base (--base)." },
+        "txn": { "type": ["integer", "null"], "description": "The task's open work, which this directory continues; null: none yet." },
+        "previous": {
+          "description": "The directory and base of the task's previous attach, or null.",
+          "anyOf": [{ "type": "null" }, { "type": "object", "required": ["dir", "base"], "additionalProperties": false, "properties": { "dir": { "type": "string" }, "base": { "type": "string" } } }]
+        },
+        "replaced": {
+          "description": "Another task's attachment of the same directory, which this attach closed (its task), or null.",
+          "anyOf": [{ "type": "null" }, { "type": "object", "required": ["task"], "additionalProperties": false, "properties": { "task": { "type": "string" } } }]
+        }
+      }
+    },
+    "new": {
+      "type": "object",
+      "description": "`worktree new [<name>] --json`: the git worktree created.",
+      "required": ["path", "branch", "base", "target", "name", "hooks"],
+      "additionalProperties": true,
+      "properties": {
+        "path": { "type": "string" },
+        "branch": { "type": "string", "description": "workspaces.branch_prefix + name (default `mascc/<name>`)." },
+        "base": { "type": "string", "description": "The integration branch's tip it was made from (commit id)." },
+        "target": { "type": "string", "description": "The integration branch." },
+        "name": { "type": "string" },
+        "hooks": { "type": "array", "items": { "type": "string" }, "description": "Agent hook files copied into the new workspace." }
+      }
+    },
+    "list": {
+      "type": "array",
+      "description": "`workspace list --json`: every workspace of the repository: the git worktrees (the main checkout first), then those of other kinds.",
+      "items": { "$ref": "#/$defs/show" }
+    },
+    "show": {
+        "type": "object",
+        "description": "`workspace show --json`: one workspace.",
+        "required": ["id", "kind", "machine", "path", "branch", "head", "main", "origin", "owner", "target", "base", "txn", "task", "foreignBase"],
+        "additionalProperties": true,
+        "properties": {
+          "id": { "type": "string", "pattern": "^ws-[0-9a-f]{16}$" },
+          "kind": { "type": "string", "description": "git-worktree in this version." },
+          "machine": { "type": "string" },
+          "owner": { "type": ["string", "null"], "description": "The agent session it was made for." },
+          "path": { "type": "string", "description": "Its locator: for a git worktree, its root." },
+          "branch": { "type": ["string", "null"], "description": "null for a detached HEAD." },
+          "head": { "type": ["string", "null"] },
+          "main": { "type": "boolean" },
+          "origin": { "enum": ["mascc", "claude-code", "steered", "adopted", "registered", null], "description": "Who created it, as mascc recorded; null: not recorded." },
+          "target": { "type": ["string", "null"], "description": "The integration branch it lands into." },
+          "base": { "type": ["string", "null"] },
+          "txn": { "type": ["integer", "null"], "description": "Its open transaction." },
+          "task": { "type": ["string", "null"] },
+          "foreignBase": {
+            "description": "It started from history the integration branch does not have.",
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["from", "commits"],
+                "additionalProperties": true,
+                "properties": { "from": { "type": ["string", "null"] }, "commits": { "type": "integer", "minimum": 0 } }
+              }
+            ]
+          }
+        }
+    },
+    "remove": {
+      "type": "object",
+      "description": "`workspace remove <id | path> --json`.",
+      "required": ["removed", "id", "kind", "branchDeleted", "branchKept"],
+      "additionalProperties": true,
+      "properties": {
+        "removed": { "type": "string", "description": "The workspace's locator (a git worktree's path)." },
+        "id": { "type": "string" },
+        "kind": { "type": "string" },
+        "branchDeleted": { "type": ["string", "null"] },
+        "branchKept": { "type": ["string", "null"], "description": "Why the branch was kept." }
+      }
+    },
+    "prune": {
+      "type": "array",
+      "description": "`workspace prune [--dry-run] --json`: one entry per git worktree mascc created. `wouldRemove` only with --dry-run.",
+      "items": {
+        "type": "object",
+        "required": ["path", "branch", "removed", "reason"],
+        "additionalProperties": true,
+        "properties": {
+          "path": { "type": "string" },
+          "branch": { "type": ["string", "null"] },
+          "removed": { "type": "boolean", "description": "Always false with --dry-run." },
+          "reason": { "type": ["string", "null"], "description": "Why it is kept." },
+          "wouldRemove": { "type": "boolean" }
+        }
+      }
+    },
+    "adopt": {
+      "description": "`worktree adopt --json`: the git worktree recorded, or null when there was nothing to do (the main checkout, or a worktree mascc already knows).",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["path", "branch", "base", "target", "hooks"],
+          "additionalProperties": true,
+          "properties": {
+            "path": { "type": "string" },
+            "branch": { "type": ["string", "null"] },
+            "base": { "type": ["string", "null"] },
+            "target": { "type": ["string", "null"] },
+            "hooks": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ]
+    }
+  }
+}

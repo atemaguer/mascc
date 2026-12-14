@@ -1,0 +1,25 @@
+usage: mascc daemon --txn <id> [--done] [--json]
+       mascc daemon --branches
+
+The background runner the hook starts at a boundary of work (a commit, green
+tests, a finished subagent or task, a turn end; see automation.boundaries), or
+when a session in the work's workspace ends. You don't normally run it yourself.
+
+With automation.landing "on-done" (the default) it lands the committed work
+when started with --done (a session ended), and otherwise checks whether it
+would land, without landing it or recording a rejection, and tells the agent.
+With "manual" it only checks. With "auto" it lands the work every time.
+
+With --branches it fetches the other branches' summaries from the shared remote
+once and tells this machine's agents what concerns them (`mascc branch fetch`);
+the hook starts it at most once per branches.fetch_interval.
+
+One runner per piece of work: a second start while one runs makes the first run
+once more when it is done.
+
+options:
+  --txn <id>    the work's id (txn #<id>)
+  --done        a session in the work's workspace ended (automation.landing on-done: land)
+  --json        print the outcome
+  --branches    fetch the other branches' news once (the outer level)
+  -h, --help    show this help

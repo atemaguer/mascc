@@ -1,0 +1,64 @@
+usage: mascc setup [--agent claude-code|codex|all] [--scope local|project|user] [--dry-run] [--verbose]
+                   [--no-workspaces] [--no-git-hooks] [--no-policy] [--no-hooks] [--print] [--force]
+                   [--pre-push] [--landing on-done|on-turn|auto|manual] [--store <dir>] [--remote-id <id>]
+
+Set up mascc for the repository that contains the current directory. Run it once; then start your
+agents as you always do. Without options it does everything:
+  - enables mascc for the repository: its data goes in ~/.mascc/repos/<repo>-<id>/ (or under
+    $MASCC_HOME), shared by all workspaces;
+  - finds the harnesses that are installed (Claude Code: ~/.claude or `claude` on the PATH; Codex:
+    ~/.codex or `codex` on the PATH) and installs their hooks in every workspace (Claude Code alone
+    if it finds neither);
+  - Claude Code: also the WorktreeCreate/WorktreeRemove hooks, so the workspaces Claude Code creates
+    (--worktree, subagents with isolation: worktree) start from the integration branch on a mascc/
+    branch, outside the repository;
+  - Codex: also lets git write its own data (merge, commit, rebase) under Codex's workspace-write
+    sandbox: each workspace's .codex/config.toml gets the repository's git directories in
+    sandbox_workspace_write.writable_roots (Codex applies it once you trust the project);
+  - installs git hooks: post-merge, post-rewrite and post-commit warn agents when work lands, and
+    post-checkout records each new workspace and copies the agent hooks into it, whoever creates it;
+  - writes .mascc/policy.json with the default settings if the repository has no policy;
+  - keeps the files it writes (.claude/settings.local.json, .codex/hooks.json, .codex/config.toml,
+    .mascc/policy.json) out of git status: one marked line each in the repository's local exclude
+    (.git/info/exclude, shared by every worktree), not for a file git tracks or the repository
+    already ignores; `mascc uninstall` removes these lines;
+  - says which landing mode is in effect (automation.landing) and what it means.
+Running it again changes nothing that is up to date, and replaces hooks of older versions.
+
+options:
+  --agent    only this harness's hooks (claude-code, codex, or all), instead of the ones found
+  --scope    where the agent hooks go:
+               local    each workspace's .claude/settings.local.json and .codex/hooks.json (default)
+               project  <workspace>/.claude/settings.json, .codex/hooks.json (tracked; commit them)
+               user     ~/.claude/settings.json ($CLAUDE_CONFIG_DIR), ~/.codex/hooks.json ($CODEX_HOME)
+                        (the hook does nothing in repositories where mascc is not enabled; the
+                        workspace hooks only with --workspaces)
+  --no-workspaces  no WorktreeCreate/WorktreeRemove hooks (Claude Code then creates its workspaces itself;
+             mascc still records them)
+  --no-git-hooks  no git hooks
+  --pre-push   also a pre-push git hook that publishes the pushed branch's summary
+               for the other branches (`mascc branch publish`; opt-in)
+  --no-policy  don't write .mascc/policy.json
+  --landing  set automation.landing in the local policy (not committed; it wins over
+             .mascc/policy.json): on-done (the default: committed work lands when its session
+             ends), on-turn (at the end of each turn), auto (as soon as it is ready), manual
+             (only `mascc land`: for a coordinator who lands)
+  --no-hooks only enable the repository: no agent hooks, git hooks or policy (with --git-hooks: the
+             git hooks too)
+  --git-hooks, --workspaces  accepted for older scripts (these are on by default; --workspaces also
+             turns the workspace hooks on for --scope user and --print)
+  --store    join the shared store <dir> (made if missing): several repositories of one remote (a
+             host's bare repository per base) share one store and sync as one host
+             (`mascc sync`); MASCC_STORE=<dir> does the same for every repository of a process.
+             With either, setup writes nothing into the repository (as --no-hooks)
+  --remote-id  the store's remote identity (else MASCC_REMOTE_ID, else the remote's URL): a
+             store is one remote's
+  --force    write the git hooks into core.hooksPath when it is set (husky, lefthook, ...); without
+             it, mascc skips the git hooks there and says so
+  --dry-run  list the files that would change; write nothing
+  --verbose  list every file
+  --print    print {"hooks": ...} JSON for `claude --settings <file>` (or Codex hooks.json); write nothing
+             (for Codex, the .codex/config.toml block goes to stderr)
+
+Codex runs new hooks only after you trust them (/hooks in Codex), or with
+--dangerously-bypass-hook-trust for automation.

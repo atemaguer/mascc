@@ -1,0 +1,20 @@
+[package]
+name = "mascc-proto"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. The mascc.v1 (stig) and mascc.board.v1 (board) Protocol Buffers definitions (proto/mascc) as Rust: the messages (prost), the services' clients and servers (tonic), the error detail and the metadata of a connection's options"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+prost = "0.14"
+prost-types = "0.14"
+tonic = { version = "0.14", default-features = false, features = ["codegen", "channel", "server", "tls-ring", "tls-webpki-roots"] }
+tonic-prost = "0.14"
+tokio = { version = "1", features = ["net"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+[build-dependencies]
+tonic-prost-build = "0.14"
+protoc-bin-vendored = "3"

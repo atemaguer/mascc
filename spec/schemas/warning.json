@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "warning.json",
+  "title": "Warning object for a host",
+  "description": "One warning as data, for a host that composes what people and agents see itself: `mascc hook`'s answer under MASCC_ANSWER=full (`mascc.warnings[]`, spec/hooks.md \"The answer for a host\") and `mascc prepare --json` (`warnings[]`, one per finding). The object is the same wherever it appears, and so is its id.",
+  "type": "object",
+  "required": ["id", "severity", "kind", "label", "rank", "tier", "path", "lines", "other", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^w-[0-9a-f]{16}$",
+      "description": "Stable per (this work, the other work, kind, path, place): `w-` and 16 hex digits of the SHA-1 of those five. A work is its task key, else `txn:<id>`; the other side without another work is `commit:<its first commit>`; the place is the symbol when known, else the lines `<start>-<end>`, else empty. The same conflict told again has the same id; it changes when the place does (the lines this work holds there move, the symbol differs), or the kind, the path or either work."
+    },
+    "severity": {
+      "enum": ["conflict", "awareness"],
+      "description": "The host's severity, separate from mascc's own (`rank`) and from the tier: `conflict` when the works must settle something (spec/hooks.md has the table), else `awareness` (adjust without a message). Biased toward awareness."
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The finding id (spec/findings.md: ww, stale_read, write_skew, phantom, dirty_read, read_version_mismatch, isolation_violation, opaque, duplicate), or a notice that is not a finding (branch, refresh, checkpoint, landing, subscription, arrival)."
+    },
+    "label": { "type": "string", "minLength": 1, "description": "The kind in plain words for people (stale_read: \"read before it changed\"). Not stable: do not parse it." },
+    "rank": { "enum": ["high", "medium", "low", "info"], "description": "mascc's severity of the warning, as the text's `[high]`." },
+    "tier": { "type": "string", "description": "The tier class (spec/policy.md \"Signals\": ww, landed_over, cannot_land, breaks, uses, stale_read, …)." },
+    "delivery": { "enum": ["interrupt", "digest", "silent"], "description": "In the hook's answer: the delivery level it came at. Absent in `prepare --json`." },
+    "path": { "type": ["string", "null"], "description": "The file, relative to the workspace; null for a warning about no one file." },
+    "lines": {
+      "description": "This work's lines the warning is about, 1-based and inclusive, when known.",
+      "anyOf": [{ "type": "null" }, { "type": "array", "prefixItems": [{ "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0 }], "minItems": 2, "maxItems": 2 }]
+    },
+    "symbol": { "type": "string", "description": "The definition it is about, when judged by symbols." },
+    "arrival": {
+      "description": "Kind `arrival` only (spec/hooks.md \"Arrival notes\"): at this work's first read or search in a directory, the other works that changed files directly in it (open ones, and those that landed since this work began). `other` is null: there may be several.",
+      "type": "object",
+      "required": ["area", "paths", "others"],
+      "additionalProperties": false,
+      "properties": {
+        "area": { "type": "string", "description": "The directory, relative to the workspace, with a trailing `/` (`./`: the top directory)." },
+        "paths": { "type": "array", "items": { "type": "string" }, "description": "Every file of the area the other works changed, sorted." },
+        "others": {
+          "type": "array",
+          "description": "The other works, open ones first, the most recent first: each as `other` (task, agent, title, for, state, paused), with its files there and when.",
+          "items": {
+            "type": "object",
+            "required": ["task", "agent", "title", "for", "state", "files", "at"],
+            "properties": {
+              "task": { "type": ["string", "null"] },
+              "agent": { "type": ["string", "null"] },
+              "title": { "type": ["string", "null"] },
+              "for": { "type": ["string", "null"] },
+              "state": { "enum": ["uncommitted", "committed", "prepared", "landed", "abandoned"] },
+              "paused": {},
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "lines"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": { "type": "string" },
+                    "lines": { "type": ["integer", "null"], "minimum": 0, "description": "How many lines its recorded writes there span; null when they have no lines." }
+                  }
+                }
+              },
+              "at": { "type": "integer", "description": "Its last write there (an open work) or its landing (a landed one), epoch ms." }
+            }
+          }
+        }
+      }
+    },
+    "other": {
+      "description": "The other work; null when there is none (the target's commits, a notice about this work itself).",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["task", "agent", "title", "for", "state"],
+          "additionalProperties": false,
+          "properties": {
+            "task": { "type": ["string", "null"], "description": "Its task key exactly as given to `workspace attach --task` or as MASCC_TASK. Data only: agent-facing text never names it." },
+            "agent": { "type": ["string", "null"], "description": "Its agent's label (MASCC_AGENT, attach --agent)." },
+            "title": { "type": ["string", "null"], "description": "attach --title." },
+            "for": { "type": ["string", "null"], "description": "attach --for." },
+            "state": { "enum": ["uncommitted", "committed", "prepared", "landed", "abandoned"] },
+            "paused": {
+              "description": "Held by its host (`mascc workspace hold`, spec/store.md §5.2 \"Held\"): it waits (for a person), keeps what it holds, and is not expired or abandoned meanwhile. null: not held.",
+              "anyOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["reason", "since", "until"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": { "type": ["string", "null"], "description": "hold --reason, as given." },
+                    "since": { "type": "integer", "description": "When it was held (epoch ms)." },
+                    "until": { "type": ["integer", "null"], "description": "When the hold ends by itself (epoch ms); null: at a resume only." }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "text": { "type": "string", "description": "The warning as the agent reads it alone (its text, envelope and code lines, without the bullet and severity), with the same commands taken out as in the answer. Not stable: do not parse it." }
+  }
+}

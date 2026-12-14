@@ -1,0 +1,38 @@
+[package]
+name = "mascc-stig-server"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's server, mascc serve: one long-running server per store on a Unix socket (spec/grpc.md): the mascc.v1 gRPC service, revisions, leases, watches, compare-and-swap, the SDK's operations and the hook's events; mascc gateway and the git remote helper, a sandbox's link out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-stig-core = { path = "../core" }
+mascc-stig-store = { path = "../store" }
+mascc-stig-git = { path = "../git" }
+mascc-stig-check = { path = "../check" }
+mascc-stig-hooks = { path = "../hooks" }
+mascc-stig-live = { path = "../live" }
+mascc-stig-lang = { path = "../lang" }
+mascc-stig-sdk = { path = "../sdk" }
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+libc = "0.2"
+mascc-proto = { path = "../../shared/proto" }
+prost = "0.14"
+tonic = { version = "0.14", default-features = false, features = ["codegen", "server", "channel"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+http-body = "1"
+bytes = "1"
+tokio-stream = { version = "0.1", default-features = false }
+hyper = { version = "1", features = ["server", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio", "service"] }
+http = "1"
+loona-hpack = "0.4"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "signal", "macros", "process", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
+
+[dev-dependencies]
+tempfile = "3"
+mascc-stig-git = { path = "../git" }

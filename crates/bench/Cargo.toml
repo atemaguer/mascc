@@ -1,0 +1,29 @@
+[package]
+name = "mascc-bench"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. The bench of stig, mascc's tool for coordination through the shared work: simulated and live sweeps, reports, golden trace recording and replay, landing speed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "mascc-bench"
+path = "src/main.rs"
+
+[dependencies]
+mascc-conformance = { path = "../conformance" }
+mascc-stig-core = { path = "../stig/core" }
+mascc-stig-git = { path = "../stig/git" }
+mascc-stig-live = { path = "../stig/live" }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+libc = "0.2"
+sha2 = "0.10"
+tempfile = "3"
+
+[dev-dependencies]
+mascc-stig-hooks = { path = "../stig/hooks" }
+mascc-stig-lang = { path = "../stig/lang" }

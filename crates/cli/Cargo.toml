@@ -1,0 +1,45 @@
+[package]
+name = "mascc-cli"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. The mascc binary, the command line of both tools (stig and the board): argument dispatch and the commands"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mascc"
+path = "src/main.rs"
+
+# The binary hosts both families (spec/board.md §1.2), each behind a feature, both on by default:
+# `--no-default-features --features board` builds a board-only mascc (no tree-sitter, no git code), and
+# `--no-default-features --features awareness` one without the board.
+[features]
+default = ["awareness", "board"]
+awareness = ["dep:mascc-stig-core", "dep:mascc-stig-store", "dep:mascc-stig-git", "dep:mascc-stig-check", "dep:mascc-stig-hooks", "dep:mascc-stig-sdk", "dep:mascc-stig-lang", "dep:mascc-stig-live", "dep:mascc-stig-server"]
+# `mascc board serve --database postgres://...` (off by default: a local build carries no Postgres client).
+postgres = ["board", "mascc-board-server/postgres"]
+board = ["dep:mascc-board-server", "dep:mascc-identity", "dep:prost", "dep:prost-types", "dep:tonic"]
+
+[dependencies]
+mascc-stig-core = { path = "../stig/core", optional = true }
+mascc-stig-store = { path = "../stig/store", optional = true }
+mascc-stig-git = { path = "../stig/git", optional = true }
+mascc-stig-check = { path = "../stig/check", optional = true }
+mascc-stig-hooks = { path = "../stig/hooks", optional = true }
+mascc-stig-sdk = { path = "../stig/sdk", optional = true }
+mascc-stig-lang = { path = "../stig/lang", optional = true }
+mascc-stig-live = { path = "../stig/live", optional = true }
+mascc-stig-server = { path = "../stig/server", optional = true }
+mascc-board-server = { path = "../board/server", optional = true }
+mascc-identity = { path = "../shared/identity", optional = true }
+prost = { version = "0.14", optional = true }
+prost-types = { version = "0.14", optional = true }
+tonic = { version = "0.14", default-features = false, optional = true }
+mascc-proto = { path = "../shared/proto" }
+indexmap = "2"
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

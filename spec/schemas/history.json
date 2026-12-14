@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "history.json",
+  "title": "mascc history --json",
+  "description": "One report; with --compare, an array of reports, one per boundary policy. Field names are camelCase. Times are Unix milliseconds.",
+  "anyOf": [
+    { "$ref": "#/$defs/report" },
+    { "type": "array", "items": { "$ref": "#/$defs/report" } }
+  ],
+  "$defs": {
+    "report": {
+      "type": "object",
+      "required": ["policy", "granularity", "transactions", "edges", "cycles", "counts", "reads", "dirtyReads", "dirty", "droppedEdges", "verdict", "truncated"],
+      "additionalProperties": true,
+      "properties": {
+        "policy": { "enum": ["branch", "session", "session-split", "prompt", "head-epoch", "checkpoint"], "description": "The transaction boundary policy (--txn-policy)." },
+        "granularity": { "enum": ["file", "range"] },
+        "transactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "status", "workspace", "branch", "calls", "firstTs", "lastTs"],
+            "additionalProperties": true,
+            "properties": {
+              "key": { "type": "string", "description": "`<policy>:<id>`, e.g. `branch:1`, `session:cc-alice`." },
+              "status": { "type": "string" },
+              "workspace": { "type": ["string", "null"] },
+              "branch": { "type": ["string", "null"] },
+              "calls": { "type": "integer", "minimum": 0 },
+              "firstTs": { "type": "integer" },
+              "lastTs": { "type": "integer" }
+            }
+          }
+        },
+        "edges": {
+          "type": "object",
+          "required": ["ww", "wr", "rw"],
+          "additionalProperties": true,
+          "properties": { "ww": { "type": "integer", "minimum": 0 }, "wr": { "type": "integer", "minimum": 0 }, "rw": { "type": "integer", "minimum": 0 } }
+        },
+        "cycles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["class", "txns", "edges"],
+            "additionalProperties": true,
+            "properties": {
+              "class": { "$ref": "#/$defs/cycleClass" },
+              "txns": { "type": "array", "items": { "type": "string" }, "description": "Transaction keys, in cycle order." },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["kind", "path", "from", "to"],
+                  "additionalProperties": true,
+                  "properties": {
+                    "kind": { "enum": ["ww", "wr", "rw"] },
+                    "path": { "type": "string" },
+                    "from": { "type": "string" },
+                    "to": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "required": ["G0", "G1c", "G-single", "G2"],
+          "additionalProperties": true,
+          "properties": {
+            "G0": { "type": "integer", "minimum": 0 },
+            "G1c": { "type": "integer", "minimum": 0 },
+            "G-single": { "type": "integer", "minimum": 0 },
+            "G2": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "reads": { "enum": ["all", "read-committed", "read-set"] },
+        "readVersion": {
+          "type": "object",
+          "description": "Only with --reads read-set: the read-version rule over committed work.",
+          "required": ["linesChecked", "uses", "violations"],
+          "additionalProperties": true,
+          "properties": {
+            "linesChecked": { "type": "integer", "minimum": 0 },
+            "uses": { "type": "integer", "minimum": 0 },
+            "violations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["txnId", "file", "line", "symbol", "defFile", "restsOn", "kind", "restIface", "targetIface", "dirty", "writtenAt"],
+                "additionalProperties": true,
+                "properties": {
+                  "txnId": { "type": "integer" },
+                  "file": { "type": "string" },
+                  "line": { "type": "string" },
+                  "symbol": { "type": "string" },
+                  "defFile": { "type": "string" },
+                  "restsOn": { "enum": ["read", "notice", "peek", "rebase", "workspace", "concurrent use"] },
+                  "kind": { "enum": ["stale", "dirty", "interface-write"] },
+                  "restIface": { "type": ["string", "null"] },
+                  "targetIface": { "type": ["string", "null"] },
+                  "dirty": { "type": "boolean" },
+                  "writtenAt": { "type": ["integer", "null"] },
+                  "sender": { "type": "integer" },
+                  "peekSource": { "enum": ["command", "warning"] }
+                }
+              }
+            }
+          }
+        },
+        "dirtyReads": { "type": "integer", "minimum": 0 },
+        "dirty": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["reader", "sender", "path", "signatures"],
+            "additionalProperties": true,
+            "properties": {
+              "reader": { "type": "string" },
+              "sender": { "type": "integer" },
+              "path": { "type": "string" },
+              "signatures": { "anyOf": [{ "type": "null" }, { "type": "array", "items": { "type": "string" } }] }
+            }
+          }
+        },
+        "droppedEdges": { "type": "integer", "minimum": 0 },
+        "verdict": { "enum": ["serializable", "snapshot-isolation", "below-snapshot-isolation"] },
+        "truncated": { "type": "boolean", "description": "Cycle enumeration stopped at --max-cycles." }
+      }
+    },
+    "cycleClass": { "enum": ["G0", "G1c", "G-single", "G2"] }
+  }
+}

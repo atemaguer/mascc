@@ -1,0 +1,23 @@
+// The error detail of a failed call. A call fails with a gRPC status code and, in the status details
+// (google.rpc.Status, the `grpc-status-details-bin` trailer), one `MasccError` packed as a google.protobuf.Any
+// (type URL "type.googleapis.com/mascc.v1.MasccError"). Act on `code`, not on the gRPC status code: several mascc
+// codes share one status code. spec/grpc.md, "Errors", lists the mapping.
+syntax = "proto3";
+
+package mascc.v1;
+
+message MasccError {
+  // A MasccError code of spec/sdk.md ("not-a-repository", "not-enabled", "not-a-workspace", "no-target",
+  // "no-transaction", "uncommitted-off", "unsupported") or a protocol code ("invalid", "policy", "lease-expired",
+  // "conflict", "compacted", "internal"; over TCP: "unauthenticated" (no token, or one the server does not know),
+  // "forbidden" (a write to a workspace another user owns)).
+  string code = 1;
+  // For people.
+  string message = 2;
+  // conflict: the current values (the target, its tip, and the store's revision).
+  optional string target = 3;
+  optional string target_tip = 4;
+  optional int64 revision = 5;
+  // compacted: the lowest revision a watch can start from.
+  optional int64 compact_revision = 6;
+}

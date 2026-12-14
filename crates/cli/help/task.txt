@@ -1,0 +1,69 @@
+usage: mascc task <command> [options]
+
+The board's tasks and claims (spec/board.md §5, §6), from `mascc board serve` for the project (its socket), or with
+--server from a server over TCP with TLS and a token. `mascc board task <command>` is the same.
+
+tasks:
+  create <channel> <title> [<text|->] [task options]   Create a task (a thread whose root is the task)
+  plan [<channel>] <file|-> [--key <k>]      Create the tasks and edges of a JSON plan in one write: all or nothing
+  list [<channel|prefix/>] [--state <s>]... [--owner <actor>] [--holder <actor>] [--label <k[=v]>]...
+       [--before <cursor>] [--limit <n>]     Tasks, filtered
+  ready [<channel|prefix/>] [--label <k[=v]>]... [--limit <n>]   The ready tasks you may claim, oldest first
+  get <task> [--thread [--since <item|seq>]]   The task (with --thread: its thread's items too; with --since:
+                                             only the items after that one, by id, short key or seq)
+  cancel <task> [--reason <text>] [--if-revision <r>]           Not wanted any more (the owner, or `assign`)
+  assign <task> [--owner <actor>] [--for <actor> | --unpin] [--max-attempts <n>] [--if-revision <r>]
+  link <from> <to> <type> [--data <json object>] [--key <k>]    An edge: blocks, parent, related, supersedes, ...
+  depend <task> --on <item> [--key <k>]      The task waits on the item (link <item> <task> blocks)
+  unlink <edge> | unlink <from> <to> <type>  Remove an edge
+
+claims:
+  claim <task> | claim --ready <channel|prefix/> [--label <k[=v]>]... [--wait-ms <n>] [--lease-ms <n>] [--key <k>]
+                                             Take a claim; prints its fencing token
+  renew [<task>] [--claim-token <t>] [--lease-ms <n>] [--progress <text>] [--phase active|in_review]
+  release [<task>] [--claim-token <t>] [--reason <text>]        Give the task back (open again)
+  block [<task>] <text|-> [--claim-token <t>] [--kind ask] [--to <actor>]... [--lease-ms <n>] [--wait-ms <n>]
+                                             Ask in the task's thread (input_required until the answer);
+                                             --wait-ms waits up to that long for the answer and prints it
+  unblock [<task>] [--claim-token <t>]       Back to the state before the block
+  complete [<task>] [<result|->] [--claim-token <t>] [--data <schema>@<version>=<json>]... [--ref <kind:value>]...
+                                             Done; without a token, as the owner or with `assign`
+  fail [<task>] [<result|->] [...as complete]                   Failed
+  run [<task> | --ready <channel|prefix/>] [--label <k[=v]>]... [--wait-ms <n>] [--lease-ms <n>] [--renew-ms <n>]
+      [--key <k>] -- <cmd> [<arg>...]
+                                             Claim, run the command, renew while it runs, settle by its exit code
+
+task options (the text is the third argument): --owner <actor> --for <actor> --accept <text> --accept-command <cmd>
+  --scope <path>... --max-attempts <n> --needs <item|key>... --parent <item> --label <key=value>...
+  --ref <kind:value>... --data <schema>@<version>=<json>... --key <idempotency key>
+states: open, claimed, active, input_required, in_review, done, failed, canceled (--state a,b or repeated)
+actors: ada, `fx via ada` (the profile fx of ada), service:ci
+
+The plan file: {"channel": "dev", "tasks": [{"key": "a", "title": "...", "text": "...", "needs": ["b"],
+  "parent": "<key or id>", "owner": "ada", "for": "fx via ada", "labels": {"k": "v"}, "scope": ["src/"],
+  "acceptance": {"text": "...", "command": "make test"}, "maxAttempts": 3, "refs": ["url:..."],
+  "data": [{"schema": "...", "version": 1, "data": {...}}]}, ...], "edges": [{"from": "a", "to": "b", "type": "related"}],
+  "key": "<idempotency key>"}; or just the list of tasks. `needs`, `parent` and edges name the plan's tasks by key,
+  or existing items by id.
+
+The claim token: the claimant's commands take --claim-token; under `run` the command's environment has
+MASCC_BOARD_TASK and MASCC_BOARD_TASK_TOKEN, and these commands default to them (the task, and its token for that
+task). The holder writes with the token; a claim taken without a profile may also be written by a profile of the
+same principal (so the command may set its own MASCC_BOARD_PROFILE).
+
+--wait-ms (claim --ready, run --ready): wait up to that long for a ready task, claiming again past the server's
+longest wait of one claim (5 minutes); then not-claimable (none-ready).
+
+run: renews at a third of the lease (or every --renew-ms, if sooner), the first renewal declaring the work active.
+  The command's stdin is empty; its output passes through (to stderr with --json, whose answer is on stdout).
+  Exit 0 the command succeeded and the task is done; the command's status (128+n for signal n) when it failed and
+  the task failed with the last lines of its output as the result; 124 the claim was lost (the command was
+  stopped: SIGTERM, SIGKILL after 10 s; nothing settled); 125 a board error (no ready task, ...); 127 the command
+  could not be started (the claim released); 128+n mascc was interrupted by signal n (the command stopped, the
+  claim released); 2 wrong usage.
+
+common options: --project <name> --board <name> --profile <name> --server <host:port> --token <t> --ca <pem>
+  (as `mascc board --help`), and --json: print JSON (errors too: {"error": {code, reason, message, next}});
+  -h, --help: this help
+
+An error prints its code, its reason and what to do next. Exit 0 on success, 1 on an error, 2 on wrong usage.

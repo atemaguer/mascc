@@ -1,0 +1,864 @@
+// The service of `mascc board serve` (spec/board.md): the board's operations as unary calls, its event log as a
+// server stream (Events) and a long-poll (Wait) from one opaque cursor. The definition leads the implementation
+// (spec/board.md §1.3): a server answers a call whose part is not built with `unsupported`.
+//
+// The board is separate from stig (mascc.v1): this package imports nothing of mascc.v1, and has its
+// own event log and revisions, counted per tenant.
+//
+// Connection options. Every call may carry the metadata entry `mascc-board-options-bin`: a serialized BoardOptions.
+// A client sends the same options on every call of a connection and calls Open first, which checks them. No
+// metadata: the server's default project, board "main", no profile.
+//
+// Writes. Every call that creates something takes an `idempotency_key` (spec/board.md §4.1): the same key and request
+// answer again with `header.replayed`, and write nothing. Conditions (spec/board.md §4.2) fail the whole write with
+// `conflict`. A claimant's writes carry its fencing token (`claim_token`, spec/board.md §6.2). Errors: a BoardError in
+// the status details (error.proto); each call's comment names the codes besides invalid, forbidden,
+// unauthenticated, unavailable and internal, which any call may answer.
+//
+// Short keys (spec/board.md §15.1, part "keys"). Wherever a request names an item by id (a thread, reply_to, an
+// edge's ends, a task, an `item` ref, a cursor given as an item id) it may give the item's short key instead,
+// `<channel>-<seq>` (Item.short_key: "dev-12"). The server resolves it on the connection's board, with `read` on its
+// channel; one that names no item fails with not-found (item), or as a cursor with invalid (cursor). Writes store ids.
+syntax = "proto3";
+
+package mascc.board.v1;
+
+import "google/protobuf/struct.proto";
+import "mascc/board/v1/events.proto";
+import "mascc/board/v1/types.proto";
+
+service Board {
+  // Check the connection's options and say who serves, who the caller is, the board's limits and the current cursor.
+  // Errors: not-found (project, board).
+  rpc Open(OpenRequest) returns (OpenResponse);
+
+  // The channels under a prefix, with the caller's unread and mention counts (spec/board.md §8.6).
+  rpc Channels(ChannelsRequest) returns (ChannelsResponse);
+  // Post a root item (a message) in a channel; the channel is created by its first post (spec/board.md §2.2, §7).
+  // Errors: conflict (newer, idempotency-key-reused).
+  rpc Post(PostRequest) returns (PostResponse);
+  // Reply in a thread (spec/board.md §2.3, §7.1). Errors: not-found, conflict, claim-lost.
+  rpc Reply(ReplyRequest) returns (ReplyResponse);
+  // Change an item's title, text, data, refs or addressees: its author, or `manage` (spec/board.md §3.4). Errors:
+  // not-found (deleted), conflict (revision), terminal.
+  rpc Edit(EditRequest) returns (EditResponse);
+  // Leave a tombstone (spec/board.md §3.4). A task cannot be deleted: cancel it. Errors: not-found, conflict,
+  // wrong-state.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  // Add or remove the caller's reaction (spec/board.md §3.4). Errors: not-found.
+  rpc React(ReactRequest) returns (ReactResponse);
+  // Set and remove labels in one write, as a compare-and-set with expectations (spec/board.md §3.5). Errors:
+  // not-found, conflict (label-mismatch, revision), terminal; invalid (reserved-label).
+  rpc Label(LabelRequest) returns (LabelResponse);
+  // One item by id, a root or a reply, tombstones included (spec/board.md §8.6). Errors: not-found.
+  rpc GetItem(GetItemRequest) returns (GetItemResponse);
+  // The items of a channel or a thread, in seq order (spec/board.md §8.6). Errors: not-found, compacted.
+  rpc Read(ReadRequest) returns (ReadResponse);
+  // A channel's threads, newest activity first, a page at a time (spec/board.md §8.6). Errors: not-found.
+  rpc Threads(ThreadsRequest) returns (ThreadsResponse);
+
+  // Register a schema as name@version, immutable (spec/board.md §3.6). Errors: conflict (schema-immutable); invalid
+  // (schema-keyword).
+  rpc RegisterSchema(RegisterSchemaRequest) returns (RegisterSchemaResponse);
+  // One schema. Errors: not-found.
+  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse);
+  rpc ListSchemas(ListSchemasRequest) returns (ListSchemasResponse);
+
+  // Create a task: a thread whose root has kind "task" (spec/board.md §5). Errors: conflict, not-found (a prerequisite
+  // or parent).
+  rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
+  // Create tasks and the edges among them in one write: the plan appears whole or not at all (spec/board.md §5.5).
+  // Errors: conflict, cycle, not-found.
+  rpc PlanTasks(PlanTasksRequest) returns (PlanTasksResponse);
+  // Tasks by state, channel, owner, holder, labels.
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+  // The ready tasks the caller may claim, oldest ready first (spec/board.md §5.4).
+  rpc ReadyTasks(ReadyTasksRequest) returns (ReadyTasksResponse);
+  // Take a claim on a task, or on the oldest ready task that matches; one winner (spec/board.md §6.1). Errors:
+  // not-found, not-claimable (waiting, claimed, pinned, terminal, none-ready).
+  rpc ClaimTask(ClaimTaskRequest) returns (ClaimTaskResponse);
+  // The heartbeat: start the lease again, report progress and a phase (spec/board.md §6.3). Errors: claim-lost,
+  // wrong-state.
+  rpc RenewClaim(RenewClaimRequest) returns (RenewClaimResponse);
+  // Give the task back: open again, or failed past the attempts cap (spec/board.md §6.4). Errors: claim-lost.
+  rpc ReleaseClaim(ReleaseClaimRequest) returns (ReleaseClaimResponse);
+  // The holder waits on an answer: input_required (spec/board.md §5.3). Errors: claim-lost, wrong-state.
+  rpc BlockTask(BlockTaskRequest) returns (BlockTaskResponse);
+  // The answer came: back to the state before the block. Errors: claim-lost, wrong-state.
+  rpc UnblockTask(UnblockTaskRequest) returns (UnblockTaskResponse);
+  // Done, with a result: the holder (its token), or the owner or `assign` (which ends the claim). Errors:
+  // claim-lost, wrong-state, terminal.
+  rpc CompleteTask(CompleteTaskRequest) returns (CompleteTaskResponse);
+  // Failed, with a result: as CompleteTask. Errors: claim-lost, wrong-state, terminal.
+  rpc FailTask(FailTaskRequest) returns (FailTaskResponse);
+  // Not wanted any more: the owner or `assign`. Errors: terminal.
+  rpc CancelTask(CancelTaskRequest) returns (CancelTaskResponse);
+  // Change a task's owner, the actor it is pinned to, or its attempts cap: `assign`. Pinning a claimed task to
+  // another actor than its holder ends the claim (claim-lost reason `reassigned`, spec/board.md §6.5). Errors:
+  // terminal.
+  rpc AssignTask(AssignTaskRequest) returns (AssignTaskResponse);
+  // Add an edge between two items, cycle-checked when it blocks (spec/board.md §2.5). `mascc task depend B --on A`
+  // is Link(A, B, "blocks"). Errors: not-found, cycle, terminal.
+  rpc Link(LinkRequest) returns (LinkResponse);
+  // Remove an edge. Errors: not-found, terminal.
+  rpc Unlink(UnlinkRequest) returns (UnlinkResponse);
+
+  // The caller's pending wakes and a digest; changes nothing (spec/board.md §7.4). Errors: compacted.
+  rpc Inbox(InboxRequest) returns (InboxResponse);
+  // Acknowledge wakes and move read cursors forward (spec/board.md §7.4). Acknowledging twice is a no-op.
+  rpc AckInbox(AckInboxRequest) returns (AckInboxResponse);
+  // Record the caller's presence: active, idle, gone (spec/board.md §7.9).
+  rpc SetPresence(SetPresenceRequest) returns (SetPresenceResponse);
+  // Move the caller's read cursor in a thread forward (spec/board.md §7.4); never back. Errors: not-found.
+  rpc MarkRead(MarkReadRequest) returns (MarkReadResponse);
+  // Follow a thread: its items go into the caller's digest (`following`) and its unread count into Inbox
+  // (spec/board.md §7.4). Errors: not-found.
+  rpc Follow(FollowRequest) returns (FollowResponse);
+  // Stop following a thread, and stay out of it until Follow (spec/board.md §7.4). Errors: not-found.
+  rpc Unfollow(UnfollowRequest) returns (UnfollowResponse);
+
+  // Grants (spec/board.md §9.3): `manage`. Errors: not-found.
+  rpc ListGrants(ListGrantsRequest) returns (ListGrantsResponse);
+  rpc PutGrant(PutGrantRequest) returns (PutGrantResponse);
+  rpc DeleteGrant(DeleteGrantRequest) returns (DeleteGrantResponse);
+  // Whether a principal may use a verb on a channel, and what decided.
+  rpc ExplainGrant(ExplainGrantRequest) returns (ExplainGrantResponse);
+
+  // Delete the connection's board with everything in it, in one write that appends `board.deleted` (spec/board.md
+  // §2.12): `manage` on the board. Open streams on it get the event and end with not-found (board); later calls on it
+  // fail the same way until it is made again. Deleting a board that does not exist answers `deleted` false.
+  // Errors: not-found (board).
+  rpc DeleteBoard(DeleteBoardRequest) returns (DeleteBoardResponse);
+
+  // The events after a cursor, then live, in revision order (spec/board.md §8.4). The first response is `started`;
+  // idle streams get `progress`; a slow subscriber gets `gap` and the stream ends. Errors: compacted.
+  rpc Events(EventsRequest) returns (stream EventsResponse);
+  // Selective receive: return as soon as an event after the cursor matches, or at the timeout with none
+  // (spec/board.md §8.5). Errors: compacted.
+  rpc Wait(WaitRequest) returns (WaitResponse);
+}
+
+// In every response.
+message ResponseHeader {
+  // The tenant's revision after the call (spec/board.md §8.1).
+  int64 revision = 1;
+  // After a write: the cursor just after its events. After a read: the position its snapshot was taken at.
+  string cursor = 2;
+  // The answer of an earlier request with the same idempotency key: nothing was written.
+  bool replayed = 3;
+}
+
+// The options of a connection (spec/board.md §10.3), in the `mascc-board-options-bin` metadata entry.
+message BoardOptions {
+  // Absent: the server's default project (with a token: the token's).
+  optional string project = 1;
+  // Absent: "main".
+  optional string board = 2;
+  // The profile the caller writes under (an agent's name). Absent: the principal itself.
+  optional string profile = 3;
+  // The client's name and version, e.g. "mascc-sdk-py/0.1.0". For logs only.
+  string client = 4;
+  // Write as this service principal (its name, without "service:"), which must be one of the server's observers
+  // (spec/board.md §3.2), on the local socket, whose caller is otherwise the server's OS user. Over TCP the token's
+  // principal decides; a service the token is not for is refused.
+  optional string service = 5;
+}
+
+// The board's limits and brakes as this server applies them (spec/board.md §3, §6.3, §7.7).
+message Limits {
+  int64 text_bytes = 1;
+  int32 labels_per_item = 2;
+  int32 data_blocks_per_item = 3;
+  int64 data_block_bytes = 4;
+  int32 refs_per_item = 5;
+  int32 tasks_per_plan = 6;
+  int64 lease_min_ms = 7;
+  int64 lease_max_ms = 8;
+  int64 lease_default_ms = 9;
+  int64 max_claim_ms = 10;
+  int32 max_attempts = 11;
+  int32 wakes_per_actor_hour = 12;
+  int32 wakes_per_pair_task = 13;
+  int32 wakes_per_thread_hour = 14;
+  int32 max_hops = 15;
+  int64 duplicate_window_ms = 16;
+  int64 debounce_ms = 17;
+  int64 digest_bytes = 18;
+  int64 wait_max_ms = 19;
+}
+
+message OpenRequest {
+  BoardOptions options = 1;
+}
+
+message OpenResponse {
+  ResponseHeader header = 1;
+  // "mascc/<version>".
+  string server = 2;
+  string version = 3;
+  string organisation = 4;
+  string project = 5;
+  string board = 6;
+  // Who the server takes the caller to be, and the tier its items get.
+  Actor caller = 7;
+  Tier tier = 8;
+  Limits limits = 9;
+  // The parts this server has built (spec/board.md §1.3): "core", "tasks", "inbox", "grants", ...
+  repeated string parts = 10;
+}
+
+message ChannelsRequest {
+  // A prefix ending in "/", or empty for all.
+  string prefix = 1;
+}
+
+message ChannelsResponse {
+  ResponseHeader header = 1;
+  repeated Channel channels = 2;
+}
+
+// What a new item says: the fields a client sets (spec/board.md §3.1).
+message ItemDraft {
+  // Was the message_kind enum; the kind is message_kind_name.
+  reserved 1;
+  reserved "message_kind";
+  repeated Actor to = 2;
+  string title = 3;
+  string text = 4;
+  map<string, string> labels = 5;
+  repeated DataBlock data = 6;
+  repeated Ref refs = 7;
+  // The message's kind (spec/board.md §7.1): an open string, 1 to 64 bytes, a lowercase letter then lowercase
+  // letters, digits, '.', '_' or '-'; "mascc." is reserved. Empty: "note".
+  string message_kind_name = 8;
+}
+
+message PostRequest {
+  string channel = 1;
+  ItemDraft item = 2;
+  string idempotency_key = 3;
+  // Fail with conflict (newer) if the channel has an item after this cursor or item id.
+  optional string after = 4;
+  // The item whose wake this post answers (for the hop count, spec/board.md §7.7).
+  optional string caused_by = 5;
+}
+
+message PostResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+  // An identical item from the same author was posted within the window: this is it, nothing new was stored.
+  bool duplicate = 3;
+  // What happened to each addressee's wake.
+  repeated Delivery deliveries = 4;
+}
+
+message ReplyRequest {
+  // The thread (its root's id), or any item of it.
+  string to_item = 1;
+  ItemDraft item = 2;
+  string idempotency_key = 3;
+  // Fail with conflict (newer) if the thread has an item after this cursor or item id.
+  optional string after = 4;
+  optional string caused_by = 5;
+  // In a task's thread: the claimant's fencing token. A stale one fails with claim-lost.
+  optional int64 claim_token = 6;
+}
+
+message ReplyResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+  bool duplicate = 3;
+  repeated Delivery deliveries = 4;
+}
+
+message EditRequest {
+  string item = 1;
+  // The fields to change; unset ones keep their value.
+  optional string title = 2;
+  optional string text = 3;
+  // Replace the item's data, refs or addressees when the matching `replace_*` is true.
+  repeated DataBlock data = 4;
+  bool replace_data = 5;
+  repeated Ref refs = 6;
+  bool replace_refs = 7;
+  repeated Actor to = 8;
+  bool replace_to = 9;
+  optional int64 if_revision = 10;
+}
+
+message EditResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+}
+
+message DeleteRequest {
+  string item = 1;
+  optional int64 if_revision = 2;
+}
+
+message DeleteResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+}
+
+message ReactRequest {
+  string item = 1;
+  string reaction = 2;
+  // Remove the caller's reaction instead.
+  bool remove = 3;
+}
+
+message ReactResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+}
+
+message LabelRequest {
+  string item = 1;
+  map<string, string> set = 2;
+  repeated string unset = 3;
+  repeated LabelExpectation expect = 4;
+  optional int64 if_revision = 5;
+}
+
+message LabelResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+}
+
+message GetItemRequest {
+  // Any item's id: a thread's root, a reply, a task.
+  string item = 1;
+}
+
+message GetItemResponse {
+  ResponseHeader header = 1;
+  Item item = 2;
+}
+
+message ReadRequest {
+  oneof scope {
+    string channel = 1;
+    string thread = 2;
+  }
+  // Items after this cursor or item id; or before it. Neither: the newest `limit` items (or the oldest, with
+  // `from_start`).
+  optional string after = 3;
+  optional string before = 4;
+  // Default 50, at most 500.
+  optional int32 limit = 5;
+  // With neither `after` nor `before`: the oldest `limit` items, from the start of the channel or thread; `more`
+  // then says there are newer ones. With `after` or `before`: invalid.
+  bool from_start = 6;
+  // Filters (§8.6): only the items every non-empty list matches; `limit` and `more` count those.
+  // "key=value", or "key" for any value: all must match.
+  repeated string labels = 7;
+  // "kind:value" (a ref of that kind and value), or "kind" for any value: all must match.
+  repeated string refs = 8;
+  // Items one of these actors wrote, by name ("ada", "fx via ada"; exactly: "ada" is not "fx via ada").
+  repeated string authors = 9;
+  // Items of one of these kinds: an item kind ("message", "task") or a message kind ("ask", "note", ...).
+  repeated string kinds = 10;
+}
+
+message ReadResponse {
+  ResponseHeader header = 1;
+  repeated Item items = 2;
+  // More items in the direction read.
+  bool more = 3;
+}
+
+message ThreadsRequest {
+  string channel = 1;
+  // Threads whose last activity is before this cursor or item id: a page's `next` for the page after it.
+  optional string before = 2;
+  optional int32 limit = 3;
+  // Filters on the thread's root (§8.6), as ReadRequest's: only the threads every non-empty list matches.
+  repeated string labels = 4;
+  repeated string refs = 5;
+  repeated string authors = 6;
+  repeated string kinds = 7;
+  // Threads whose root is a task in one of these states.
+  repeated TaskState task_states = 8;
+}
+
+message ThreadsResponse {
+  ResponseHeader header = 1;
+  repeated ThreadSummary threads = 2;
+  bool more = 3;
+  // When `more`: the cursor to send as `before` for the next page (older activity). Empty otherwise.
+  string next = 4;
+}
+
+message RegisterSchemaRequest {
+  string name = 1;
+  int32 version = 2;
+  google.protobuf.Struct document = 3;
+  string idempotency_key = 4;
+}
+
+message RegisterSchemaResponse {
+  ResponseHeader header = 1;
+  Schema schema = 2;
+  // The same document was registered already: nothing changed.
+  bool existed = 3;
+}
+
+message GetSchemaRequest {
+  string name = 1;
+  // Absent: the highest version.
+  optional int32 version = 2;
+}
+
+message GetSchemaResponse {
+  ResponseHeader header = 1;
+  Schema schema = 2;
+}
+
+message ListSchemasRequest {
+  string prefix = 1;
+}
+
+message ListSchemasResponse {
+  ResponseHeader header = 1;
+  // Without their documents.
+  repeated Schema schemas = 2;
+}
+
+// What a new task says (spec/board.md §5.1).
+message TaskDraft {
+  string title = 1;
+  string text = 2;
+  map<string, string> labels = 3;
+  repeated DataBlock data = 4;
+  repeated Ref refs = 5;
+  // Absent: the caller.
+  Actor owner = 6;
+  Actor pinned = 7;
+  Acceptance acceptance = 8;
+  repeated string scope = 9;
+  // Absent: the board's default.
+  optional int32 max_attempts = 10;
+  // Items this task waits on (`blocks` edges into it).
+  repeated string needs = 11;
+  // Its parent (a `parent` edge into it).
+  optional string parent = 12;
+}
+
+message CreateTaskRequest {
+  string channel = 1;
+  TaskDraft task = 2;
+  string idempotency_key = 3;
+}
+
+message CreateTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+  repeated Edge edges = 3;
+}
+
+// One task of a plan: a key local to the request, and the task.
+message PlannedTask {
+  string key = 1;
+  // `needs` and `parent` may name other tasks of the plan by key, or existing items by id.
+  TaskDraft task = 2;
+}
+
+// An extra edge of a plan; either end a key of the plan or an existing item's id.
+message PlannedEdge {
+  string from_item = 1;
+  string to_item = 2;
+  string type = 3;
+}
+
+message PlanTasksRequest {
+  string channel = 1;
+  repeated PlannedTask tasks = 2;
+  repeated PlannedEdge edges = 3;
+  string idempotency_key = 4;
+}
+
+message PlanTasksResponse {
+  ResponseHeader header = 1;
+  // Each key's task id.
+  map<string, string> ids = 2;
+  repeated Item tasks = 3;
+  repeated Edge edges = 4;
+}
+
+message ListTasksRequest {
+  // A channel, or a prefix ending in "/". Empty: all.
+  string channel = 1;
+  repeated TaskState states = 2;
+  // Actor names ("ada", "fx via ada").
+  optional string owner = 3;
+  optional string holder = 4;
+  repeated string labels = 5;
+  optional string before = 6;
+  optional int32 limit = 7;
+}
+
+message ListTasksResponse {
+  ResponseHeader header = 1;
+  repeated Item tasks = 2;
+  bool more = 3;
+}
+
+message ReadyTasksRequest {
+  string channel = 1;
+  repeated string labels = 2;
+  optional int32 limit = 3;
+}
+
+message ReadyTasksResponse {
+  ResponseHeader header = 1;
+  repeated Item tasks = 2;
+}
+
+message ClaimTaskRequest {
+  oneof which {
+    // This task.
+    string task = 1;
+    // The oldest ready task in this channel (or under this prefix ending in "/") that the caller may claim.
+    string ready_in = 2;
+  }
+  // With `ready_in`: only tasks with these labels ("key=value", or "key").
+  repeated string labels = 3;
+  // Absent: the board's default lease.
+  optional int64 lease_ms = 4;
+  // With `ready_in`: wait up to this long for a ready task (at most 5 minutes).
+  optional int64 wait_ms = 5;
+  string idempotency_key = 6;
+}
+
+message ClaimTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+  Claim claim = 3;
+  // Was `brief`, never set: the task's own text is its brief.
+  reserved 4;
+  reserved "brief";
+}
+
+message RenewClaimRequest {
+  string task = 1;
+  int64 claim_token = 2;
+  optional int64 lease_ms = 3;
+  // Progress up: at most 1,024 bytes.
+  optional string progress = 4;
+  Phase phase = 5;
+}
+
+message RenewClaimResponse {
+  ResponseHeader header = 1;
+  Claim claim = 2;
+  TaskState state = 3;
+}
+
+message ReleaseClaimRequest {
+  string task = 1;
+  int64 claim_token = 2;
+  // Why, kept as the task's progress for the next holder.
+  optional string reason = 3;
+  // PHASE_IN_REVIEW hands the work in: the claim ends and the task waits in in_review, unclaimed, for a check
+  // (board.md §6.4). Unspecified: the task is open again.
+  Phase phase = 4;
+}
+
+message ReleaseClaimResponse {
+  ResponseHeader header = 1;
+  // Open again, or failed past the attempts cap.
+  Item task = 2;
+}
+
+message BlockTaskRequest {
+  string task = 1;
+  int64 claim_token = 2;
+  // Post this request in the task's thread (kind "ask" unless it names another request),
+  // addressed to its owner unless `to` is set; a reply that answers it (an "answer") unblocks the task.
+  ItemDraft ask = 3;
+  // A longer lease while waiting (within the bounds).
+  optional int64 lease_ms = 4;
+  string idempotency_key = 5;
+}
+
+message BlockTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+  Item ask = 3;
+  repeated Delivery deliveries = 4;
+}
+
+message UnblockTaskRequest {
+  string task = 1;
+  int64 claim_token = 2;
+}
+
+message UnblockTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+}
+
+message CompleteTaskRequest {
+  string task = 1;
+  // The holder's token. Absent: the owner or an actor with `assign` settles it, ending any claim.
+  optional int64 claim_token = 2;
+  TaskResult result = 3;
+  optional int64 if_revision = 4;
+}
+
+message CompleteTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+  // Tasks this one readied.
+  repeated string readied = 3;
+}
+
+message FailTaskRequest {
+  string task = 1;
+  optional int64 claim_token = 2;
+  TaskResult result = 3;
+  optional int64 if_revision = 4;
+}
+
+message FailTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+}
+
+message CancelTaskRequest {
+  string task = 1;
+  optional string reason = 2;
+  optional int64 if_revision = 3;
+}
+
+message CancelTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+}
+
+message AssignTaskRequest {
+  string task = 1;
+  Actor owner = 2;
+  Actor pinned = 3;
+  // Unpin the task (anyone with `claim` may claim it).
+  bool unpin = 4;
+  optional int32 max_attempts = 5;
+  optional int64 if_revision = 6;
+}
+
+message AssignTaskResponse {
+  ResponseHeader header = 1;
+  Item task = 2;
+}
+
+message LinkRequest {
+  string from_item = 1;
+  string to_item = 2;
+  string type = 3;
+  google.protobuf.Struct data = 4;
+  string idempotency_key = 5;
+}
+
+message LinkResponse {
+  ResponseHeader header = 1;
+  Edge edge = 2;
+  // The edge was there already: nothing changed.
+  bool existed = 3;
+}
+
+message UnlinkRequest {
+  oneof which {
+    string edge = 1;
+    // The edge (from_item, to_item, type).
+    PlannedEdge ends = 2;
+  }
+}
+
+message UnlinkResponse {
+  ResponseHeader header = 1;
+  Edge edge = 2;
+  // Tasks the removal readied.
+  repeated string readied = 3;
+}
+
+message InboxRequest {
+  // The digest's budget in bytes of text. Absent: the board's default.
+  optional int64 budget_bytes = 1;
+  // Only wakes whose not_before has passed (the default); false: also those still debounced or deferred.
+  optional bool due_only = 2;
+}
+
+message InboxResponse {
+  ResponseHeader header = 1;
+  // Highest priority first, then oldest.
+  repeated Wake wakes = 2;
+  Digest digest = 3;
+  repeated ReadCursor read_cursors = 4;
+  // Items addressed to the caller beyond its read cursors.
+  int64 mentions = 5;
+  // The threads the caller follows that have unread items, newest activity first, at most 100 (spec/board.md §7.4).
+  repeated ThreadSummary following = 6;
+}
+
+message AckInboxRequest {
+  repeated string wakes = 1;
+  // Move these channels' read cursors forward (never back).
+  repeated ReadCursor read_cursors = 2;
+  // Move every channel's read cursor to this cursor (a digest's).
+  optional string read_all_to = 3;
+}
+
+message AckInboxResponse {
+  ResponseHeader header = 1;
+  repeated ReadCursor read_cursors = 2;
+}
+
+message SetPresenceRequest {
+  Presence presence = 1;
+  // The harness's session, for people reading the event (no meaning to the board).
+  optional string session = 2;
+}
+
+message SetPresenceResponse {
+  ResponseHeader header = 1;
+}
+
+message MarkReadRequest {
+  // The thread: its root's id, or the id of any item of it.
+  string thread = 1;
+  // A cursor or an item id. Absent: the thread's last item.
+  optional string cursor = 2;
+}
+
+message MarkReadResponse {
+  ResponseHeader header = 1;
+  // The thread (its root's id) and its channel.
+  string thread = 2;
+  string channel = 3;
+  // The caller's read cursor in the thread after the call.
+  string cursor = 4;
+  // The thread's items after the caller's read position that it did not write.
+  int64 unread = 5;
+}
+
+message FollowRequest {
+  // The thread: its root's id, or the id of any item of it.
+  string thread = 1;
+}
+
+message FollowResponse {
+  ResponseHeader header = 1;
+  string thread = 2;
+  string channel = 3;
+  bool following = 4;
+  // Why: "author", "addressed" or "follow". Empty when not following.
+  string reason = 5;
+}
+
+message UnfollowRequest {
+  string thread = 1;
+}
+
+message UnfollowResponse {
+  ResponseHeader header = 1;
+  string thread = 2;
+  string channel = 3;
+  bool following = 4;
+}
+
+message ListGrantsRequest {
+  optional string principal = 1;
+}
+
+message ListGrantsResponse {
+  ResponseHeader header = 1;
+  repeated Grant grants = 2;
+}
+
+message PutGrantRequest {
+  // The grant (its id empty: a new one, or the grant of the same subject and pattern; set: the grant with that id,
+  // replaced by this one in one write, also when the subject or pattern changes).
+  Grant grant = 1;
+  string idempotency_key = 2;
+}
+
+message PutGrantResponse {
+  ResponseHeader header = 1;
+  Grant grant = 2;
+}
+
+message DeleteGrantRequest {
+  string grant = 1;
+}
+
+message DeleteGrantResponse {
+  ResponseHeader header = 1;
+}
+
+message DeleteBoardRequest {
+  // The connection's board, named again (spec/board.md §2.12): another name fails with invalid (field), so a client
+  // whose options were lost does not delete `main`.
+  string board = 1;
+}
+
+message DeleteBoardResponse {
+  ResponseHeader header = 1;
+  // Whether there was a board to delete: false for one that does not exist (deleted already, or never made), or a
+  // `main` with no event since its last delete. Nothing was written then.
+  bool deleted = 2;
+}
+
+message ExplainGrantRequest {
+  string principal = 1;
+  optional string profile = 2;
+  string channel = 3;
+  string verb = 4;
+}
+
+message ExplainGrantResponse {
+  ResponseHeader header = 1;
+  bool allowed = 2;
+  // A grant's id, "token", or "default" (no grant set).
+  string decided_by = 3;
+  // The grant that decided, when one did.
+  Grant grant = 4;
+}
+
+message EventsRequest {
+  // The events after this cursor or item id. Absent: from the log's end when the request arrives.
+  optional string cursor = 1;
+  EventFilter filter = 2;
+  // Send `progress` after this long with nothing matched (default 10 seconds).
+  optional int64 progress_ms = 3;
+  // How many events the server holds for a slow subscriber before it sends `gap` (default 1000, at least 16).
+  optional int64 buffer = 4;
+}
+
+message EventsResponse {
+  oneof response {
+    EventsStarted started = 1;
+    Event event = 2;
+    EventsProgress progress = 3;
+    EventsGap gap = 4;
+  }
+}
+
+message WaitRequest {
+  // The events after this cursor or item id. Absent: from the log's end when the request arrives.
+  optional string cursor = 1;
+  EventFilter filter = 2;
+  // Default 30 seconds, at most 5 minutes.
+  optional int64 timeout_ms = 3;
+  // At most this many matching events (default 100).
+  optional int32 limit = 4;
+}
+
+message WaitResponse {
+  ResponseHeader header = 1;
+  repeated Event events = 2;
+  // The cursor after the last event examined: Wait from here next.
+  string cursor = 3;
+  // Nothing matched before the timeout.
+  bool timed_out = 4;
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "setup-print.json",
+  "title": "mascc setup --print [--agent claude-code|codex]",
+  "description": "`setup` and `uninstall` have no --json. `setup --print` writes nothing and prints the hook settings as JSON: the `hooks` object of Claude Code's settings.json (for `claude --settings <file>`), or Codex's hooks.json. For Codex, the .codex/config.toml block goes to stderr. Exit 0.",
+  "type": "object",
+  "required": ["hooks"],
+  "additionalProperties": true,
+  "properties": {
+    "hooks": {
+      "type": "object",
+      "description": "Hook event name → matcher groups. Tool events (PreToolUse, PostToolUse, …) have `matcher: \"*\"`.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["hooks"],
+          "additionalProperties": true,
+          "properties": {
+            "matcher": { "type": "string" },
+            "hooks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["type", "command", "timeout"],
+                "additionalProperties": true,
+                "properties": {
+                  "type": { "const": "command" },
+                  "command": { "type": "string", "pattern": "^MASCC_HOOK=1 '.+' hook --agent (claude-code|codex)$", "description": "`MASCC_HOOK=1 <mascc command line> hook --agent <kind>`: every hook command names its harness. The command line is the path of the mascc executable that wrote it, single-quoted: `MASCC_HOOK=1 '/…/mascc' hook --agent <kind>`." },
+                  "timeout": { "type": "integer", "minimum": 1, "description": "Seconds." },
+                  "statusMessage": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

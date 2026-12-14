@@ -1,0 +1,24 @@
+usage: mascc state [options]
+
+Where a work stands against its target: behind (the target's commits it
+lacks, by whom, their landing sentences), ahead (its commits, and its
+uncommitted files when observed), fits (would merging the target in be clean,
+or the files, lines and symbols that would not fit; nothing changes), its
+landing (not started, in progress, landed, rejected), who lands it under the
+policy, and as of when.
+
+The inner level reads the store and the workspaces. The outer level (the
+git-only mode; another machine's branches) reads refs and branch summaries
+only, and says what it cannot know (`unknown`).
+
+options:
+  --work <w>           the work: its transaction (12 or #12), its workspace
+                       (id or name), its branch or its task (default: the
+                       work of this workspace, else this branch)
+  --all                every open work (outer level: every branch with a
+                       summary, and this one)
+  --level <l>          inner or outer (default: inner when the store has
+                       the work, else outer)
+  --as <user>          see as this user (signals.events; default: you)
+  --json               JSON: one object, or an array with --all
+  -h, --help           show this help

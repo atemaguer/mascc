@@ -1,0 +1,23 @@
+[package]
+name = "mascc-stig-lang"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's language layer: tree-sitter parsing, symbols, interfaces, call shapes, name references, shell read/write parsing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mascc-stig-core = { path = "../core" }
+mascc-stig-git = { path = "../git" }
+tree-sitter = "=0.27.1"
+tree-sitter-python = "=0.25.0"
+tree-sitter-typescript = "=0.23.2"
+tree-sitter-javascript = "=0.25.0"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+flate2 = "1"
+tempfile = "3"

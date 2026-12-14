@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "log.json",
+  "title": "mascc log --json",
+  "description": "An array of tool calls, newest first (oldest first with --reverse). Only calls: boundaries are not listed. --accesses does not change the JSON (every call has its accesses). With --follow the output is NDJSON: one `call` object per line, oldest first. Times are Unix milliseconds.",
+  "type": "array",
+  "items": { "$ref": "#/$defs/call" },
+  "$defs": {
+    "call": {
+      "type": "object",
+      "description": "One tool call, from its PreToolUse and PostToolUse events (a row of the store's `call` table).",
+      "required": ["id", "call_key", "tool_use_id", "session_id", "txn_id", "tool_name", "status", "workspace_root", "branch", "head_commit", "cwd", "ts", "ts_pre", "ts_post", "duration_ms", "input", "error", "accesses"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "integer" },
+        "call_key": { "type": "string", "description": "The harness's tool-use id, or a key mascc derived when there is none." },
+        "tool_use_id": { "type": ["string", "null"] },
+        "session_id": { "type": ["string", "null"] },
+        "txn_id": { "type": ["integer", "null"] },
+        "tool_name": { "type": ["string", "null"], "description": "As the harness names it: Read, Edit, Bash, apply_patch, …" },
+        "status": { "enum": ["pending", "ok", "failed", "denied", "abandoned"] },
+        "workspace_root": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "head_commit": { "type": ["string", "null"] },
+        "cwd": { "type": ["string", "null"] },
+        "ts": { "type": ["integer", "null"], "description": "ts_pre, else ts_post." },
+        "ts_pre": { "type": ["integer", "null"] },
+        "ts_post": { "type": ["integer", "null"] },
+        "duration_ms": { "type": ["integer", "null"] },
+        "input": { "description": "The tool input as the harness sent it (parsed JSON; a string when it was truncated and is not valid JSON; null when absent)." },
+        "error": { "type": ["string", "null"] },
+        "accesses": { "type": "array", "items": { "$ref": "#/$defs/access" } }
+      }
+    },
+    "access": {
+      "type": "object",
+      "description": "One read, write, search or command of a call (a row of the store's `access` table).",
+      "required": ["id", "call_id", "mode", "resource", "workspace_root", "line_start", "line_end", "old_start", "old_end", "version_before", "version_after", "detail"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "integer" },
+        "call_id": { "type": "integer" },
+        "mode": { "enum": ["read", "write", "predicate", "exec", "peek"], "description": "`peek`: another work's unlanded version was shown (by `mascc diff --uncommitted` or in a warning)." },
+        "resource": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/resource" }] },
+        "workspace_root": { "type": ["string", "null"] },
+        "line_start": { "type": ["integer", "null"] },
+        "line_end": { "type": ["integer", "null"] },
+        "old_start": { "type": ["integer", "null"] },
+        "old_end": { "type": ["integer", "null"] },
+        "version_before": { "type": ["string", "null"], "description": "Content hash of the file before the call." },
+        "version_after": { "type": ["string", "null"] },
+        "detail": { "description": "Mode-specific detail (parsed JSON), or null. Not a stable contract." }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": ["id", "kind", "scope", "path", "symbol", "facet", "predicate"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "integer" },
+        "kind": { "enum": ["file", "symbol", "predicate"] },
+        "scope": { "enum": ["repo", "external"], "description": "repo: path relative to the workspace; external: absolute path." },
+        "path": { "type": "string" },
+        "symbol": { "type": "string" },
+        "facet": { "type": "string" },
+        "predicate": { "type": "string", "description": "For a search: its parameters as a JSON string." }
+      }
+    }
+  }
+}

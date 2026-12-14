@@ -1,0 +1,45 @@
+usage: mascc serve [--history <n>] [--tick <ms>] [--exit-with <pid>] [--grpc <address>]
+                   [--listen <host:port> [--tls-cert <file>] [--tls-key <file>] [--tokens <file>]]
+       mascc serve --tls-init [--tls-names <name,...>]
+       mascc serve --token-add <user> [--gateway] [--tokens <file>]
+
+Serve this repository's store, the mascc.v1 gRPC service, on the Unix socket
+grpc.sock in its state directory (`mascc store path --dir`), until stopped
+(SIGINT, SIGTERM) or until the socket file is removed. Agents' hooks and SDK
+clients talk to it when it runs; without it they work on the store directly
+(spec/grpc.md).
+
+With --listen it also serves clients on other machines, over TCP with TLS:
+every call there needs a bearer token of the tokens file, and the caller's
+user is the token's (docs/several-machines.md).
+
+One server per store: a second one exits with status 3. Exit 4: mascc is not
+enabled for this repository.
+
+options:
+  --history <n>     events kept for watches (default 10000)
+  --tick <ms>       how often new events and lease expiries are looked for (default 50)
+  --exit-with <pid> exit when that process is gone
+  --grpc <address>  where it listens: unix:<path> (default: grpc.sock in the
+                    state directory)
+  --listen <host:port>
+                    also listen on TCP, with TLS (port 0: any free port; the
+                    one taken is in the line it writes to stderr)
+  --tls-cert <file> the server's certificate, PEM (default tls/cert.pem in
+                    the state directory)
+  --tls-key <file>  its key, PEM (default tls/key.pem in the state directory)
+  --tokens <file>   the tokens file: {"<token>": "<user>", ...}, private to
+                    its owner (default tokens.json in the state directory)
+  --tls-init        make a self-signed certificate and key in the state
+                    directory (kept if they exist), print the certificate's
+                    path, and exit; clients trust it with MASCC_CA
+  --tls-names <n,...>
+                    with --tls-init: more names for the certificate (it always
+                    has localhost, 127.0.0.1, ::1 and this host's name)
+  --token-add <user>
+                    add a new random token for <user> to the tokens file
+                    (created private), print it, and exit
+  --gateway         with --token-add: a gateway's token (mascc gateway): its
+                    calls act as the sandbox the gateway names
+                    (docs/sandboxes.md)
+  -h, --help        show this help

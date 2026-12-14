@@ -1,0 +1,65 @@
+usage: mascc sync --once [--transport git|command] [--command <program>] [--remote <name|url>]
+                         [--remote-id <id>] [--content full|metadata] [--repo <dir>] [--json]
+       mascc sync --once [--refs-in <bundle|dir>] [--refs-out <dir>] [--remote-id <id>] [--content full|metadata]
+                         [--repo <dir>] [--json]
+       mascc sync --once --ack <dir> [--repo <dir>] [--json]
+       mascc sync [--transport git|command] [--command <program>] [--remote <name|url>] [--content full|metadata]
+                  [--repo <dir>] [--json]
+       mascc sync rehost --to <host> [--force] [--repo <dir>] [--json]
+       mascc sync export [--host <host>] [--since <seq>] [--out <file>] [--content full|metadata] [--repo <dir>] [--json]
+       mascc sync apply <batch>... [--repo <dir>] [--json]
+
+Distributed coordination (spec/distributed.md): every host owns a log of the
+events its store records, and every store is the merge of all logs. The logs
+travel through refs under refs/mascc/ of the shared remote.
+
+  --once  one exchange: fetch the remote's refs/mascc/hosts/* and wip/* into
+          the store's own object database, apply the other hosts' new log
+          batches (their warnings for this host's sessions are queued), then
+          one push of this host's new batch and its open works' work in
+          progress. Without --once: the daemon, an exchange every
+          sync.interval (2s), every sync.idle_interval (10s) when nothing is
+          new, until stopped.
+  rehost  give the store another host id (MASCC_MACHINE must be the store's)
+  export  write this host's log (or, with --host, the entries of that host this
+          store has) after --since as a batch: events.jsonl, a header line
+          then one entry per line. To --out, else to stdout.
+  apply   apply other hosts' batches to this store, each entry once and in
+          order: an entry applied before is skipped; one after a gap stops.
+          A batch of this store's own host is refused.
+
+options:
+  --transport <t>    git (the remote's URL, git's credentials) or command
+                     (default: sync.transport of the policy; else git)
+  --command <prog>   the host's program for the command transport, run once
+                     per fetch and once per push as
+                     <prog> fetch|push <objects dir> <refspec>...
+                     (default: sync.command)
+  --remote <r>       the remote: a remote's name or a URL (default:
+                     sync.remote, origin)
+  --remote-id <id>   the store's remote identity (else MASCC_REMOTE_ID, else
+                     derived from the remote's URL)
+  --refs-in <path>   the host fetched: the remote's refs, a git bundle or a
+                     directory with one and refs.json ([{ref, value}])
+  --refs-out <dir>   the host pushes: write push.bundle and refs.json
+                     ([{ref, old, new}]) there; nothing counts as pushed
+                     until --ack (or a later --refs-in shows it)
+  --ack <dir>        the host pushed the --refs-out export in <dir>
+  --content <c>      what may leave this host (else MASCC_SYNC_CONTENT):
+                     full, or metadata: no file content (paths, line
+                     ranges, blob ids and symbol lists; no work-in-progress
+                     commits). It only tightens: a work attached with
+                     --content metadata, or a repository whose policy says
+                     sync.content: metadata, stays metadata
+  --to <host>        rehost: the store's new host id
+  --force            rehost: also when its log is on the remote already
+  --host <host>      export: the host whose entries to write (default: this
+                     store's host, $MASCC_MACHINE when the store was made)
+  --since <seq>      export: only the entries after this sequence number (0)
+  --out <file>       export: write the batch to this file
+  --repo <dir>       the repository (default: MASCC_REPO, else the current
+                     directory's)
+  --json             print what was done as JSON
+  -h, --help         show this help
+
+Exit: 0; 1 an error; 75 another sync of this store is running (busy).

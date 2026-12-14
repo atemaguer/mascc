@@ -1,0 +1,43 @@
+usage: mascc diff --uncommitted <path | symbol | path:symbol> [--from <work>]
+                  [--context <n>] [--against integration | workspace]
+                  [--stat | --name-only] [--verbose] [--json]
+       mascc diff --from <work> [--json]
+
+examples:
+  mascc diff --uncommitted src/geo.py:area     their change inside area() only
+  mascc diff --uncommitted src/geo.py --from wt-b   one other work's change to a file
+  mascc diff --from wt-b                       the files wt-b changed, with lines
+
+Show other agents' unlanded changes to a file or a symbol (a function, class or
+variable name), as a unified diff in git's format. One section for each other
+work that changes it and hasn't landed (uncommitted, or committed and not
+landed), headed by the work's plain name (its workspace, task or agent, and
+branch), its state, when it last changed, and whether its tests last passed
+(if mascc saw them).
+
+For a file, the diff is of the whole file. For a symbol, it is of the changed
+lines inside that symbol, with --context lines around each change (3), or the
+hunks that add or remove it. `path:symbol` names the symbol of one file (a bare
+name may be another file's symbol, or a branch's). A work that wrote the file
+but whose copy is the integration branch's again (it undid its change, or the
+branch has it too) is listed as "their copy of <path> equals <branch>: nothing
+to account for".
+
+--from <work> keeps one other work: its workspace's name, its branch, its task
+or its agent. Without a path, it lists the files that work changed and has not
+landed, each as `path:lines (+added -removed)`.
+
+It reads their workspace and changes nothing there. Looking is not depending:
+mascc records the look as an event, which makes no dependency on their work and
+does not change the order of landings.
+
+Turned off by warn.uncommitted: false in the policy.
+
+  --from <work>   only this other work (workspace, branch, task or agent)
+  --context <n>   lines of context around each change (default 3)
+  --against <a>   what their version is compared with: integration (default),
+                  the integration branch; or workspace, your own workspace's copy
+  --stat          only a summary of each section: lines added and removed
+  --name-only     only the names of the files that differ
+  --verbose       also each work's store id and session (txn #, agent)
+  --json          the result as JSON (with each peer's diff)

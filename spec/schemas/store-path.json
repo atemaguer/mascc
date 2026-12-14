@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "store-path.json",
+  "title": "mascc store path --json",
+  "type": "object",
+  "required": ["store", "dir", "enabled", "socket", "grpcSocket"],
+  "properties": {
+    "store": { "type": "string", "description": "The store's path (state.db), as `mascc store path` prints it." },
+    "dir": { "type": "string", "description": "The state directory, as `mascc store path --dir` prints it." },
+    "enabled": { "type": "boolean", "description": "mascc is enabled for this repository (the state directory exists)." },
+    "socket": { "type": "string", "description": "Where `mascc serve` listens (the mascc.v1 gRPC service): <dir>/grpc.sock." },
+    "grpcSocket": { "type": "string", "description": "The same path as `socket` (a second name): <dir>/grpc.sock." }
+  },
+  "additionalProperties": false
+}

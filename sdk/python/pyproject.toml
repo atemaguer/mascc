@@ -1,0 +1,49 @@
+[project]
+name = "mascc"
+version = "0.1.0"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. This package holds the clients of its two tools: stig (coordination through the shared work; the mascc.v1 service of `mascc serve`) and, as `mascc.board`, the board (coordination through communication; mascc.board.v1)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "See LICENSE in the mascc repository" }
+dependencies = [
+    "grpcio>=1.80.1",
+    "googleapis-common-protos>=1.63",
+    "protobuf>=6.31.1",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX",
+    "Typing :: Typed",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7",
+    "mypy>=1.8",
+    "grpcio-tools==1.80.1",
+    "types-protobuf",
+    "types-grpcio",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mascc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.mypy]
+# mypy no longer type-checks for 3.9; the tests run on 3.9 itself (uv run --python 3.9).
+python_version = "3.10"
+strict = true
+files = ["src/mascc"]
+
+# The generated code (scripts/gen_proto.py) is not strict (protoc's .pyi files leave out type arguments; the stub
+# module has no types): its errors are not ours, its types are still used.
+[[tool.mypy.overrides]]
+module = ["mascc.v1", "mascc.v1.*", "mascc.board.v1", "mascc.board.v1.*"]
+ignore_errors = true

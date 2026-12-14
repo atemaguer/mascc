@@ -1,0 +1,4536 @@
+{
+ "cases": [
+  {
+   "a": "b\ndef f():\n😀\n\nc\n😀\nx\n\n\ndef f():\na\nb\nb\ndef f():\ndef f():",
+   "b": "  return 1\ndef f():\n😀\n\nc\nchanged\nx\nx\n\n\ndef f():\na\nb\nb\ndef f():\ndef f():",
+   "context": 3,
+   "diff": "diff --git a/p0/f.txt b/p0/f.txt\n--- a/p0/f.txt\n+++ b/p0/f.txt\n@@ -1,9 +1,10 @@\n-b\n+  return 1\n def f():\n 😀\n \n c\n-😀\n+changed\n+x\n x\n \n \n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      6,
+      6
+     ],
+     "new": [
+      6,
+      7
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 10,
+     "lines": [
+      "-b",
+      "+  return 1",
+      " def f():",
+      " 😀",
+      " ",
+      " c",
+      "-😀",
+      "+changed",
+      "+x",
+      " x",
+      " ",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\n\n\nc\nü\nb\n😀\na\nx\nb\ndef f():\n😀\nx",
+   "b": "ü\n\n\nc\nb\n😀\na\nx\nb\ndef f():\n😀\nx",
+   "context": 3,
+   "diff": "diff --git a/p1/f.txt b/p1/f.txt\n--- a/p1/f.txt\n+++ b/p1/f.txt\n@@ -2,7 +2,6 @@\n \n \n c\n-ü\n b\n 😀\n a\n",
+   "ranges": [
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 2,
+     "oldLines": 7,
+     "newStart": 2,
+     "newLines": 6,
+     "lines": [
+      " ",
+      " ",
+      " c",
+      "-ü",
+      " b",
+      " 😀",
+      " a"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\nü\n  return 1\n\nx\nb\nc\n😀\nb\n\nü\n\n😀\n  return 1\n😀",
+   "b": "ü\ndef f():\nü\n  return 1\n\nx\nb\nc\n😀\nb\n\nü\n\n😀\n  return 1\n😀",
+   "context": 3,
+   "diff": "diff --git a/p2/f.txt b/p2/f.txt\n--- a/p2/f.txt\n+++ b/p2/f.txt\n@@ -1,3 +1,4 @@\n+ü\n def f():\n ü\n   return 1\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "+ü",
+      " def f():",
+      " ü",
+      "   return 1"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nc\nx\nü",
+   "b": "c\n😀\nx\nü",
+   "context": 3,
+   "diff": "diff --git a/p3/f.txt b/p3/f.txt\n--- a/p3/f.txt\n+++ b/p3/f.txt\n@@ -1,4 +1,4 @@\n-x\n c\n+😀\n x\n ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      3,
+      2
+     ],
+     "new": [
+      2,
+      2
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-x",
+      " c",
+      "+😀",
+      " x",
+      " ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "x",
+   "context": 3,
+   "diff": "diff --git a/p4/f.txt b/p4/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p4/f.txt\n@@ -0,0 +1 @@\n+x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "+x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\nü\n  return 1\n  return 1\nü\n  return 1",
+   "b": "a\nü\nchanged\n  return 1\nü\n  return 1",
+   "context": 3,
+   "diff": "diff --git a/p5/f.txt b/p5/f.txt\n--- a/p5/f.txt\n+++ b/p5/f.txt\n@@ -1,6 +1,6 @@\n a\n ü\n-  return 1\n+changed\n   return 1\n ü\n   return 1\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": [
+      3,
+      3
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 6,
+     "lines": [
+      " a",
+      " ü",
+      "-  return 1",
+      "+changed",
+      "   return 1",
+      " ü",
+      "   return 1",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\na\n  return 1\n😀\na\n\nx\nc\n  return 1\ndef f():\nc\n😀\ndef f():\n\nb\nc\n\nb\nc",
+   "b": "c\na\n  return 1\n😀\na\n\nx\nchanged\n  return 1\ndef f():\nc\n😀\ndef f():\n\nb\nc\nb\nc",
+   "context": 0,
+   "diff": "diff --git a/p6/f.txt b/p6/f.txt\n--- a/p6/f.txt\n+++ b/p6/f.txt\n@@ -8 +8 @@\n-c\n+changed\n@@ -17 +16,0 @@\n-\n",
+   "ranges": [
+    {
+     "old": [
+      8,
+      8
+     ],
+     "new": [
+      8,
+      8
+     ]
+    },
+    {
+     "old": [
+      17,
+      17
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 8,
+     "oldLines": 1,
+     "newStart": 8,
+     "newLines": 1,
+     "lines": [
+      "-c",
+      "+changed"
+     ]
+    },
+    {
+     "oldStart": 17,
+     "oldLines": 1,
+     "newStart": 16,
+     "newLines": 0,
+     "lines": [
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "  return 1\n  return 1\nü\ndef f():\n😀\n\na\na\na\nü\n\n\na\n\nü\na\n  return 1\n  return 1\nü",
+   "context": 3,
+   "diff": "diff --git a/p7/f.txt b/p7/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p7/f.txt\n@@ -0,0 +1,19 @@\n+  return 1\n+  return 1\n+ü\n+def f():\n+😀\n+\n+a\n+a\n+a\n+ü\n+\n+\n+a\n+\n+ü\n+a\n+  return 1\n+  return 1\n+ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      19
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 19,
+     "lines": [
+      "+  return 1",
+      "+  return 1",
+      "+ü",
+      "+def f():",
+      "+😀",
+      "+",
+      "+a",
+      "+a",
+      "+a",
+      "+ü",
+      "+",
+      "+",
+      "+a",
+      "+",
+      "+ü",
+      "+a",
+      "+  return 1",
+      "+  return 1",
+      "+ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "b\nü\ndef f():\ndef f():\na\na\nb\n\nc\ndef f():\nc\nx\n😀\nx\n😀\n\ndef f():\nc\n",
+   "b": "b\nü\ndef f():\ndef f():\na\na\nb\n\nchanged\ndef f():\nchanged\nx\n😀\n😀\nx\n😀\n\ndef f():\nc\n",
+   "context": 3,
+   "diff": "diff --git a/p8/f.txt b/p8/f.txt\n--- a/p8/f.txt\n+++ b/p8/f.txt\n@@ -6,10 +6,11 @@\n a\n b\n \n-c\n+changed\n def f():\n-c\n+changed\n x\n+😀\n 😀\n x\n 😀\n",
+   "ranges": [
+    {
+     "old": [
+      9,
+      9
+     ],
+     "new": [
+      9,
+      9
+     ]
+    },
+    {
+     "old": [
+      11,
+      11
+     ],
+     "new": [
+      11,
+      11
+     ]
+    },
+    {
+     "old": [
+      13,
+      12
+     ],
+     "new": [
+      13,
+      13
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 6,
+     "oldLines": 10,
+     "newStart": 6,
+     "newLines": 11,
+     "lines": [
+      " a",
+      " b",
+      " ",
+      "-c",
+      "+changed",
+      " def f():",
+      "-c",
+      "+changed",
+      " x",
+      "+😀",
+      " 😀",
+      " x",
+      " 😀"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "",
+   "b": "",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "def f():\nü",
+   "b": "  return 1\ndef f():\nü",
+   "context": 3,
+   "diff": "diff --git a/p10/f.txt b/p10/f.txt\n--- a/p10/f.txt\n+++ b/p10/f.txt\n@@ -1,2 +1,3 @@\n+  return 1\n def f():\n ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "+  return 1",
+      " def f():",
+      " ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "c",
+   "context": 3,
+   "diff": "diff --git a/p11/f.txt b/p11/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p11/f.txt\n@@ -0,0 +1 @@\n+c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "+c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\nü\n\nc\na\na\nc\n\nc\n  return 1\na\nx\nb",
+   "b": "\nü\n\nc\na\na\nc\n\nc\n  return 1\na\nx\nb",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "c\nü\nü\n\nx\nü\ndef f():\n😀\n",
+   "b": "c\nü\n\nx\nü\nchanged\n😀\n",
+   "context": 3,
+   "diff": "diff --git a/p13/f.txt b/p13/f.txt\n--- a/p13/f.txt\n+++ b/p13/f.txt\n@@ -1,8 +1,7 @@\n c\n ü\n-ü\n \n x\n ü\n-def f():\n+changed\n 😀\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      7,
+      7
+     ],
+     "new": [
+      6,
+      6
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      " c",
+      " ü",
+      "-ü",
+      " ",
+      " x",
+      " ü",
+      "-def f():",
+      "+changed",
+      " 😀"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\n\n  return 1\nc\n😀\n  return 1\n  return 1\n  return 1\n\n  return 1\n\nü\na\nx\n  return 1\na\n  return 1\nx\nü",
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p14/f.txt b/p14/f.txt\ndeleted file mode 100644\n--- a/p14/f.txt\n+++ /dev/null\n@@ -1,19 +0,0 @@\n-\n-\n-  return 1\n-c\n-😀\n-  return 1\n-  return 1\n-  return 1\n-\n-  return 1\n-\n-ü\n-a\n-x\n-  return 1\n-a\n-  return 1\n-x\n-ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      19
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 19,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-",
+      "-",
+      "-  return 1",
+      "-c",
+      "-😀",
+      "-  return 1",
+      "-  return 1",
+      "-  return 1",
+      "-",
+      "-  return 1",
+      "-",
+      "-ü",
+      "-a",
+      "-x",
+      "-  return 1",
+      "-a",
+      "-  return 1",
+      "-x",
+      "-ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\n😀\nx\n  return 1\nü\na\n  return 1\ndef f():\nü\n  return 1\n  return 1\n\na\nx\nb\n😀\n😀\n",
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p15/f.txt b/p15/f.txt\ndeleted file mode 100644\n--- a/p15/f.txt\n+++ /dev/null\n@@ -1,17 +0,0 @@\n-😀\n-😀\n-x\n-  return 1\n-ü\n-a\n-  return 1\n-def f():\n-ü\n-  return 1\n-  return 1\n-\n-a\n-x\n-b\n-😀\n-😀\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      17
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 17,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-😀",
+      "-😀",
+      "-x",
+      "-  return 1",
+      "-ü",
+      "-a",
+      "-  return 1",
+      "-def f():",
+      "-ü",
+      "-  return 1",
+      "-  return 1",
+      "-",
+      "-a",
+      "-x",
+      "-b",
+      "-😀",
+      "-😀"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\n😀\nx\ndef f():\ndef f():\nx\nb\nc\na\nü\nb\nb\n😀\nb\ndef f():\nc\nü\nb\nc\n  return 1\n\n\n  return 1\n😀",
+   "b": "\n😀\nx\ndef f():\ndef f():\nx\nb\nc\na\nü\nb\nb\n😀\nb\ndef f():\nc\nü\nb\nc\n  return 1\n\n\n  return 1\n😀",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "a\nb\na\nb\n",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p17/f.txt b/p17/f.txt\ndeleted file mode 100644\n--- a/p17/f.txt\n+++ /dev/null\n@@ -1,4 +0,0 @@\n-a\n-b\n-a\n-b\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      4
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-a",
+      "-b",
+      "-a",
+      "-b"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\nb\nb\nx\ndef f():\ndef f():\nx\na\n  return 1\nü\nü\n😀\nc\n  return 1\na\na\n\nx\na\nü",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p18/f.txt b/p18/f.txt\ndeleted file mode 100644\n--- a/p18/f.txt\n+++ /dev/null\n@@ -1,20 +0,0 @@\n-c\n-b\n-b\n-x\n-def f():\n-def f():\n-x\n-a\n-  return 1\n-ü\n-ü\n-😀\n-c\n-  return 1\n-a\n-a\n-\n-x\n-a\n-ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      20
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 20,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-c",
+      "-b",
+      "-b",
+      "-x",
+      "-def f():",
+      "-def f():",
+      "-x",
+      "-a",
+      "-  return 1",
+      "-ü",
+      "-ü",
+      "-😀",
+      "-c",
+      "-  return 1",
+      "-a",
+      "-a",
+      "-",
+      "-x",
+      "-a",
+      "-ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\n\na\ndef f():\n😀\nb\n  return 1\ndef f():\nü\na\nc\nü\nü\nb\ndef f():\ndef f():\nc\n😀",
+   "b": "ü\n\na\ndef f():\n😀\nb\n  return 1\ndef f():\nx\nü\na\nc\nü\nü\nb\ndef f():\ndef f():\nc\n😀",
+   "context": 3,
+   "diff": "diff --git a/p19/f.txt b/p19/f.txt\n--- a/p19/f.txt\n+++ b/p19/f.txt\n@@ -6,6 +6,7 @@\n b\n   return 1\n def f():\n+x\n ü\n a\n c\n",
+   "ranges": [
+    {
+     "old": [
+      9,
+      8
+     ],
+     "new": [
+      9,
+      9
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 6,
+     "oldLines": 6,
+     "newStart": 6,
+     "newLines": 7,
+     "lines": [
+      " b",
+      "   return 1",
+      " def f():",
+      "+x",
+      " ü",
+      " a",
+      " c"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\nü\na\nc\n  return 1\n  return 1\nb\n\na\ndef f():\na\nü\nc\n  return 1\n  return 1\n  return 1\nb\nc\n😀\n\na\ndef f():\nü\n😀",
+   "b": "\nü\na\nc\n  return 1\n  return 1\nb\n\na\ndef f():\na\nü\nchanged\n  return 1\nchanged\n  return 1\nb\nc\nchanged\n\na\ndef f():\nü\n😀",
+   "context": 3,
+   "diff": "diff --git a/p20/f.txt b/p20/f.txt\n--- a/p20/f.txt\n+++ b/p20/f.txt\n@@ -10,13 +10,13 @@\n def f():\n a\n ü\n-c\n+changed\n   return 1\n+changed\n   return 1\n-  return 1\n b\n c\n-😀\n+changed\n \n a\n def f():\n",
+   "ranges": [
+    {
+     "old": [
+      13,
+      13
+     ],
+     "new": [
+      13,
+      13
+     ]
+    },
+    {
+     "old": [
+      15,
+      14
+     ],
+     "new": [
+      15,
+      15
+     ]
+    },
+    {
+     "old": [
+      16,
+      16
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      19,
+      19
+     ],
+     "new": [
+      19,
+      19
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 10,
+     "oldLines": 13,
+     "newStart": 10,
+     "newLines": 13,
+     "lines": [
+      " def f():",
+      " a",
+      " ü",
+      "-c",
+      "+changed",
+      "   return 1",
+      "+changed",
+      "   return 1",
+      "-  return 1",
+      " b",
+      " c",
+      "-😀",
+      "+changed",
+      " ",
+      " a",
+      " def f():"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "  return 1\n😀\nx\ndef f():\ndef f():\nb\n  return 1\nc\nx\ndef f():\n  return 1",
+   "context": 3,
+   "diff": "diff --git a/p21/f.txt b/p21/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p21/f.txt\n@@ -0,0 +1,11 @@\n+  return 1\n+😀\n+x\n+def f():\n+def f():\n+b\n+  return 1\n+c\n+x\n+def f():\n+  return 1\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      11
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 11,
+     "lines": [
+      "+  return 1",
+      "+😀",
+      "+x",
+      "+def f():",
+      "+def f():",
+      "+b",
+      "+  return 1",
+      "+c",
+      "+x",
+      "+def f():",
+      "+  return 1",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nc\n  return 1\ndef f():\n😀\n  return 1\na\nc\nx\n\n😀\nü\na\n  return 1",
+   "b": "x\nc\n  return 1\ndef f():\n😀\n  return 1\na\nc\nx\n\n😀\nü\na\n  return 1",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": null,
+   "b": "def f():\n😀\na\n  return 1\n  return 1\na\ndef f():\nx",
+   "context": 0,
+   "diff": "diff --git a/p23/f.txt b/p23/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p23/f.txt\n@@ -0,0 +1,8 @@\n+def f():\n+😀\n+a\n+  return 1\n+  return 1\n+a\n+def f():\n+x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      8
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      "+def f():",
+      "+😀",
+      "+a",
+      "+  return 1",
+      "+  return 1",
+      "+a",
+      "+def f():",
+      "+x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\nc\nc\n\nü\n  return 1\n  return 1\nx\nü\nx\ndef f():\na\n😀\n😀\nx\n😀",
+   "b": "def f():\ndef f():\nc\nc\nb\n\nü\n  return 1\n  return 1\nchanged\nü\nx\ndef f():\na\n😀\n😀\nx\n😀",
+   "context": 3,
+   "diff": "diff --git a/p24/f.txt b/p24/f.txt\n--- a/p24/f.txt\n+++ b/p24/f.txt\n@@ -1,11 +1,13 @@\n def f():\n+def f():\n c\n c\n+b\n \n ü\n   return 1\n   return 1\n-x\n+changed\n ü\n x\n def f():\n",
+   "ranges": [
+    {
+     "old": [
+      2,
+      1
+     ],
+     "new": [
+      2,
+      2
+     ]
+    },
+    {
+     "old": [
+      4,
+      3
+     ],
+     "new": [
+      5,
+      5
+     ]
+    },
+    {
+     "old": [
+      8,
+      8
+     ],
+     "new": [
+      10,
+      10
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 13,
+     "lines": [
+      " def f():",
+      "+def f():",
+      " c",
+      " c",
+      "+b",
+      " ",
+      " ü",
+      "   return 1",
+      "   return 1",
+      "-x",
+      "+changed",
+      " ü",
+      " x",
+      " def f():"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "  return 1\nx\na\na\nü\ndef f():\nb\nü\n  return 1\nx",
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p25/f.txt b/p25/f.txt\ndeleted file mode 100644\n--- a/p25/f.txt\n+++ /dev/null\n@@ -1,10 +0,0 @@\n-  return 1\n-x\n-a\n-a\n-ü\n-def f():\n-b\n-ü\n-  return 1\n-x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      10
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 10,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-  return 1",
+      "-x",
+      "-a",
+      "-a",
+      "-ü",
+      "-def f():",
+      "-b",
+      "-ü",
+      "-  return 1",
+      "-x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\nb\nc\ndef f():\na\nü\n😀\nb\nb\n😀\nb\nü\nü\na\nx\n\n😀",
+   "b": "def f():\nb\ndef f():\na\nü\n😀\nb\nchanged\n😀\nb\nü\nü\na\nx\n\nchanged",
+   "context": 0,
+   "diff": "diff --git a/p26/f.txt b/p26/f.txt\n--- a/p26/f.txt\n+++ b/p26/f.txt\n@@ -3 +2,0 @@\n-c\n@@ -9 +8 @@\n-b\n+changed\n@@ -17 +16 @@\n-😀\n\\ No newline at end of file\n+changed\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      9,
+      9
+     ],
+     "new": [
+      8,
+      8
+     ]
+    },
+    {
+     "old": [
+      17,
+      17
+     ],
+     "new": [
+      16,
+      16
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 3,
+     "oldLines": 1,
+     "newStart": 2,
+     "newLines": 0,
+     "lines": [
+      "-c"
+     ]
+    },
+    {
+     "oldStart": 9,
+     "oldLines": 1,
+     "newStart": 8,
+     "newLines": 1,
+     "lines": [
+      "-b",
+      "+changed"
+     ]
+    },
+    {
+     "oldStart": 17,
+     "oldLines": 1,
+     "newStart": 16,
+     "newLines": 1,
+     "lines": [
+      "-😀",
+      "\\ No newline at end of file",
+      "+changed",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\nx\n😀\nc\na\na\nü\n\na",
+   "b": "changed\nx\n\n😀\n😀\nc\na\na\nü\n",
+   "context": 3,
+   "diff": "diff --git a/p27/f.txt b/p27/f.txt\n--- a/p27/f.txt\n+++ b/p27/f.txt\n@@ -1,9 +1,9 @@\n-ü\n+changed\n x\n+\n 😀\n+😀\n c\n a\n a\n ü\n-\n-a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      3,
+      2
+     ],
+     "new": [
+      3,
+      3
+     ]
+    },
+    {
+     "old": [
+      4,
+      3
+     ],
+     "new": [
+      5,
+      5
+     ]
+    },
+    {
+     "old": [
+      8,
+      9
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      "-ü",
+      "+changed",
+      " x",
+      "+",
+      " 😀",
+      "+😀",
+      " c",
+      " a",
+      " a",
+      " ü",
+      "-",
+      "-a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nc\nx\nx\nc\na\n\na",
+   "b": "x\nc\nx\nx\nc\na\n\na",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "\nc\n  return 1\nb\nü\ndef f():\ndef f():\na\n\n  return 1\na\ndef f():\n\nb\nc\na\nb\nx",
+   "b": "\nc\n  return 1\nb\n😀\nü\ndef f():\ndef f():\na\n\n  return 1\na\ndef f():\n\nb\nc\na\nchanged\nx\nx",
+   "context": 3,
+   "diff": "diff --git a/p29/f.txt b/p29/f.txt\n--- a/p29/f.txt\n+++ b/p29/f.txt\n@@ -2,6 +2,7 @@\n c\n   return 1\n b\n+😀\n ü\n def f():\n def f():\n@@ -14,5 +15,6 @@\n b\n c\n a\n-b\n+changed\n+x\n x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      5,
+      4
+     ],
+     "new": [
+      5,
+      5
+     ]
+    },
+    {
+     "old": [
+      17,
+      17
+     ],
+     "new": [
+      18,
+      19
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 2,
+     "oldLines": 6,
+     "newStart": 2,
+     "newLines": 7,
+     "lines": [
+      " c",
+      "   return 1",
+      " b",
+      "+😀",
+      " ü",
+      " def f():",
+      " def f():"
+     ]
+    },
+    {
+     "oldStart": 14,
+     "oldLines": 5,
+     "newStart": 15,
+     "newLines": 6,
+     "lines": [
+      " b",
+      " c",
+      " a",
+      "-b",
+      "+changed",
+      "+x",
+      " x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\n\ndef f():\na\nb\na\na\nx\nü\nü\n\nc\nc\n😀\nb\n  return 1",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p30/f.txt b/p30/f.txt\ndeleted file mode 100644\n--- a/p30/f.txt\n+++ /dev/null\n@@ -1,16 +0,0 @@\n-😀\n-\n-def f():\n-a\n-b\n-a\n-a\n-x\n-ü\n-ü\n-\n-c\n-c\n-😀\n-b\n-  return 1\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      16
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 16,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-😀",
+      "-",
+      "-def f():",
+      "-a",
+      "-b",
+      "-a",
+      "-a",
+      "-x",
+      "-ü",
+      "-ü",
+      "-",
+      "-c",
+      "-c",
+      "-😀",
+      "-b",
+      "-  return 1",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nü\na\nx\nc\nb\nx\n  return 1\ndef f():\na\ndef f():\ndef f():\n  return 1\nü\nc\n😀\n\nx",
+   "b": "x\nü\nchanged\nx\nchanged\nb\nx\n  return 1\ndef f():\na\ndef f():\ndef f():\n  return 1\nü\nc\n😀\n\nx",
+   "context": 3,
+   "diff": "diff --git a/p31/f.txt b/p31/f.txt\n--- a/p31/f.txt\n+++ b/p31/f.txt\n@@ -1,8 +1,8 @@\n x\n ü\n-a\n+changed\n x\n-c\n+changed\n b\n x\n   return 1\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": [
+      3,
+      3
+     ]
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": [
+      5,
+      5
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      " x",
+      " ü",
+      "-a",
+      "+changed",
+      " x",
+      "-c",
+      "+changed",
+      " b",
+      " x",
+      "   return 1"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "a\nc\nx\na",
+   "context": 0,
+   "diff": "diff --git a/p32/f.txt b/p32/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p32/f.txt\n@@ -0,0 +1,4 @@\n+a\n+c\n+x\n+a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      4
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "+a",
+      "+c",
+      "+x",
+      "+a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\na\na\nü",
+   "b": "def f():\na\na\nchanged",
+   "context": 3,
+   "diff": "diff --git a/p33/f.txt b/p33/f.txt\n--- a/p33/f.txt\n+++ b/p33/f.txt\n@@ -1,4 +1,4 @@\n def f():\n a\n a\n-ü\n\\ No newline at end of file\n+changed\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      4,
+      4
+     ],
+     "new": [
+      4,
+      4
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      " def f():",
+      " a",
+      " a",
+      "-ü",
+      "\\ No newline at end of file",
+      "+changed",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "b\nb\nb\n\n  return 1\n\nb\na\n😀\n😀",
+   "b": "b\nb\n\n  return 1\n\nb\na\n😀\n😀",
+   "context": 3,
+   "diff": "diff --git a/p34/f.txt b/p34/f.txt\n--- a/p34/f.txt\n+++ b/p34/f.txt\n@@ -1,6 +1,5 @@\n b\n b\n-b\n \n   return 1\n \n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 5,
+     "lines": [
+      " b",
+      " b",
+      "-b",
+      " ",
+      "   return 1",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "x\n  return 1\nb\n  return 1\n😀\nü\n  return 1\n  return 1\nc\n\n😀\nb\nx\nb\n  return 1\n  return 1\nc\n😀\na\n  return 1\n  return 1\nb\nc\n😀",
+   "context": 3,
+   "diff": "diff --git a/p35/f.txt b/p35/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p35/f.txt\n@@ -0,0 +1,24 @@\n+x\n+  return 1\n+b\n+  return 1\n+😀\n+ü\n+  return 1\n+  return 1\n+c\n+\n+😀\n+b\n+x\n+b\n+  return 1\n+  return 1\n+c\n+😀\n+a\n+  return 1\n+  return 1\n+b\n+c\n+😀\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      24
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 24,
+     "lines": [
+      "+x",
+      "+  return 1",
+      "+b",
+      "+  return 1",
+      "+😀",
+      "+ü",
+      "+  return 1",
+      "+  return 1",
+      "+c",
+      "+",
+      "+😀",
+      "+b",
+      "+x",
+      "+b",
+      "+  return 1",
+      "+  return 1",
+      "+c",
+      "+😀",
+      "+a",
+      "+  return 1",
+      "+  return 1",
+      "+b",
+      "+c",
+      "+😀",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "",
+   "b": "",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "b\n  return 1\nx\n😀\nb",
+   "b": "b\n  return 1\nx\n😀\nb",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "def f():\nü\ndef f():\nx\nb",
+   "b": "a\nü\na\ndef f():\n  return 1\nx\nb",
+   "context": 3,
+   "diff": "diff --git a/p38/f.txt b/p38/f.txt\n--- a/p38/f.txt\n+++ b/p38/f.txt\n@@ -1,5 +1,7 @@\n-def f():\n+a\n ü\n+a\n def f():\n+  return 1\n x\n b\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      3,
+      2
+     ],
+     "new": [
+      3,
+      3
+     ]
+    },
+    {
+     "old": [
+      4,
+      3
+     ],
+     "new": [
+      5,
+      5
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 5,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      "-def f():",
+      "+a",
+      " ü",
+      "+a",
+      " def f():",
+      "+  return 1",
+      " x",
+      " b",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\n  return 1\nb\na\nb\n😀\nü\ndef f():\n😀\n\ndef f():\n😀\n\nx\n  return 1\nx\n\ndef f():",
+   "b": "c\n  return 1\nb\na\nb\n😀\nü\ndef f():\n😀\n\n  return 1\ndef f():\nchanged\n\nx\n  return 1\nx\n\ndef f():",
+   "context": 0,
+   "diff": "diff --git a/p39/f.txt b/p39/f.txt\n--- a/p39/f.txt\n+++ b/p39/f.txt\n@@ -10,0 +11 @@\n+  return 1\n@@ -12 +13 @@\n-😀\n+changed\n",
+   "ranges": [
+    {
+     "old": [
+      11,
+      10
+     ],
+     "new": [
+      11,
+      11
+     ]
+    },
+    {
+     "old": [
+      12,
+      12
+     ],
+     "new": [
+      13,
+      13
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 10,
+     "oldLines": 0,
+     "newStart": 11,
+     "newLines": 1,
+     "lines": [
+      "+  return 1"
+     ]
+    },
+    {
+     "oldStart": 12,
+     "oldLines": 1,
+     "newStart": 13,
+     "newLines": 1,
+     "lines": [
+      "-😀",
+      "+changed"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "b\nb\na\ndef f():\nc\nx\ndef f():\na\na\na\nü\nb",
+   "context": 3,
+   "diff": "diff --git a/p40/f.txt b/p40/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p40/f.txt\n@@ -0,0 +1,12 @@\n+b\n+b\n+a\n+def f():\n+c\n+x\n+def f():\n+a\n+a\n+a\n+ü\n+b\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      12
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 12,
+     "lines": [
+      "+b",
+      "+b",
+      "+a",
+      "+def f():",
+      "+c",
+      "+x",
+      "+def f():",
+      "+a",
+      "+a",
+      "+a",
+      "+ü",
+      "+b",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\n  return 1\n  return 1\nb\nb\n😀\ndef f():\nb\n  return 1\na\n\nx\nx\nb\na",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p41/f.txt b/p41/f.txt\ndeleted file mode 100644\n--- a/p41/f.txt\n+++ /dev/null\n@@ -1,15 +0,0 @@\n-\n-  return 1\n-  return 1\n-b\n-b\n-😀\n-def f():\n-b\n-  return 1\n-a\n-\n-x\n-x\n-b\n-a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      15
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 15,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-",
+      "-  return 1",
+      "-  return 1",
+      "-b",
+      "-b",
+      "-😀",
+      "-def f():",
+      "-b",
+      "-  return 1",
+      "-a",
+      "-",
+      "-x",
+      "-x",
+      "-b",
+      "-a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\ndef f():\nx\n  return 1\ndef f():\nb\nc\nc\nü\nb\n😀\nx\ndef f():\ndef f():\na\n😀\nx\na",
+   "b": "ü\n\ndef f():\nx\n  return 1\ndef f():\nb\nc\nc\nü\nb\n😀\nx\n😀\ndef f():\ndef f():\na\n😀\nx\na",
+   "context": 3,
+   "diff": "diff --git a/p42/f.txt b/p42/f.txt\n--- a/p42/f.txt\n+++ b/p42/f.txt\n@@ -1,3 +1,4 @@\n+ü\n \n def f():\n x\n@@ -10,6 +11,7 @@\n b\n 😀\n x\n+😀\n def f():\n def f():\n a\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      13,
+      12
+     ],
+     "new": [
+      14,
+      14
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "+ü",
+      " ",
+      " def f():",
+      " x"
+     ]
+    },
+    {
+     "oldStart": 10,
+     "oldLines": 6,
+     "newStart": 11,
+     "newLines": 7,
+     "lines": [
+      " b",
+      " 😀",
+      " x",
+      "+😀",
+      " def f():",
+      " def f():",
+      " a"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\n\ndef f():",
+   "b": "a\nchanged\n\ndef f():",
+   "context": 0,
+   "diff": "diff --git a/p43/f.txt b/p43/f.txt\n--- a/p43/f.txt\n+++ b/p43/f.txt\n@@ -1 +1,2 @@\n-def f():\n+a\n+changed\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      2
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "-def f():",
+      "+a",
+      "+changed"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "",
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p44/f.txt b/p44/f.txt\ndeleted file mode 100644\n--- a/p44/f.txt\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "def f():\n  return 1\n😀\ndef f():\n😀\n\n\na\n😀",
+   "b": "def f():\n  return 1\ndef f():\nchanged\n\n\na\n😀",
+   "context": 0,
+   "diff": "diff --git a/p45/f.txt b/p45/f.txt\n--- a/p45/f.txt\n+++ b/p45/f.txt\n@@ -3 +2,0 @@\n-😀\n@@ -5 +4 @@\n-😀\n+changed\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": [
+      4,
+      4
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 3,
+     "oldLines": 1,
+     "newStart": 2,
+     "newLines": 0,
+     "lines": [
+      "-😀"
+     ]
+    },
+    {
+     "oldStart": 5,
+     "oldLines": 1,
+     "newStart": 4,
+     "newLines": 1,
+     "lines": [
+      "-😀",
+      "+changed"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nb\nc\ndef f():\n  return 1\nb\nx\na\nb\nü\nx\ndef f():\nü\n",
+   "b": "x\nb\nchanged\ndef f():\nb\nx\na\nb\nü\nx\ndef f():\nü\n",
+   "context": 3,
+   "diff": "diff --git a/p46/f.txt b/p46/f.txt\n--- a/p46/f.txt\n+++ b/p46/f.txt\n@@ -1,8 +1,7 @@\n x\n b\n-c\n+changed\n def f():\n-  return 1\n b\n x\n a\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": [
+      3,
+      3
+     ]
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      " x",
+      " b",
+      "-c",
+      "+changed",
+      " def f():",
+      "-  return 1",
+      " b",
+      " x",
+      " a"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\nc\nc\ndef f():\nb\n\nx\nc\na\nc\n  return 1\nb\nb\nx\n😀\nü\na\nü\n  return 1\ndef f():\nc\n😀\nc",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p47/f.txt b/p47/f.txt\ndeleted file mode 100644\n--- a/p47/f.txt\n+++ /dev/null\n@@ -1,23 +0,0 @@\n-😀\n-c\n-c\n-def f():\n-b\n-\n-x\n-c\n-a\n-c\n-  return 1\n-b\n-b\n-x\n-😀\n-ü\n-a\n-ü\n-  return 1\n-def f():\n-c\n-😀\n-c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      23
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 23,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-😀",
+      "-c",
+      "-c",
+      "-def f():",
+      "-b",
+      "-",
+      "-x",
+      "-c",
+      "-a",
+      "-c",
+      "-  return 1",
+      "-b",
+      "-b",
+      "-x",
+      "-😀",
+      "-ü",
+      "-a",
+      "-ü",
+      "-  return 1",
+      "-def f():",
+      "-c",
+      "-😀",
+      "-c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p48/f.txt b/p48/f.txt\nnew file mode 100644\ndeleted file mode 100644\n--- /dev/null\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "\n\n😀\nb\nc\n  return 1\na\nc\n😀\nü\nb\na\nc",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p49/f.txt b/p49/f.txt\ndeleted file mode 100644\n--- a/p49/f.txt\n+++ /dev/null\n@@ -1,13 +0,0 @@\n-\n-\n-😀\n-b\n-c\n-  return 1\n-a\n-c\n-😀\n-ü\n-b\n-a\n-c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      13
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 13,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-",
+      "-",
+      "-😀",
+      "-b",
+      "-c",
+      "-  return 1",
+      "-a",
+      "-c",
+      "-😀",
+      "-ü",
+      "-b",
+      "-a",
+      "-c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\n😀\ndef f():\nb\nc\nc\ndef f():\n😀\n\n  return 1\n😀\nc\n😀\nx\ndef f():\na\na\nc\ndef f():\nx",
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p50/f.txt b/p50/f.txt\ndeleted file mode 100644\n--- a/p50/f.txt\n+++ /dev/null\n@@ -1,20 +0,0 @@\n-\n-😀\n-def f():\n-b\n-c\n-c\n-def f():\n-😀\n-\n-  return 1\n-😀\n-c\n-😀\n-x\n-def f():\n-a\n-a\n-c\n-def f():\n-x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      20
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 20,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-",
+      "-😀",
+      "-def f():",
+      "-b",
+      "-c",
+      "-c",
+      "-def f():",
+      "-😀",
+      "-",
+      "-  return 1",
+      "-😀",
+      "-c",
+      "-😀",
+      "-x",
+      "-def f():",
+      "-a",
+      "-a",
+      "-c",
+      "-def f():",
+      "-x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\ndef f():\nü\nx\nb\n  return 1\nx\ndef f():\n  return 1\nx\ndef f():\n\na\ndef f():\nü\n  return 1\nx\nb",
+   "b": "x\ndef f():\nü\nx\nb\n  return 1\nx\ndef f():\n  return 1\nx\ndef f():\n\na\ndef f():\nü\n  return 1\nx\nb",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "  return 1\na\na\n😀\nx\na\ndef f():\na\n  return 1\n😀\nx\n  return 1\n😀\nü\nx\nx\n\nx",
+   "b": "  return 1\na\na\n😀\nx\na\na\n  return 1\n😀\nx\n  return 1\n😀\nü\nx\nx\n\nx",
+   "context": 3,
+   "diff": "diff --git a/p52/f.txt b/p52/f.txt\n--- a/p52/f.txt\n+++ b/p52/f.txt\n@@ -4,7 +4,6 @@\n 😀\n x\n a\n-def f():\n a\n   return 1\n 😀\n",
+   "ranges": [
+    {
+     "old": [
+      7,
+      7
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 4,
+     "oldLines": 7,
+     "newStart": 4,
+     "newLines": 6,
+     "lines": [
+      " 😀",
+      " x",
+      " a",
+      "-def f():",
+      " a",
+      "   return 1",
+      " 😀"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "  return 1\ndef f():\nü\ndef f():\nc\nc\nx\nc\n  return 1\n  return 1\n",
+   "b": "  return 1\n  return 1\ndef f():\nü\nchanged\nc\nx\nc\n  return 1\n",
+   "context": 3,
+   "diff": "diff --git a/p53/f.txt b/p53/f.txt\n--- a/p53/f.txt\n+++ b/p53/f.txt\n@@ -1,10 +1,9 @@\n   return 1\n+  return 1\n def f():\n ü\n-def f():\n+changed\n c\n-c\n x\n c\n-  return 1\n   return 1\n",
+   "ranges": [
+    {
+     "old": [
+      2,
+      1
+     ],
+     "new": [
+      2,
+      2
+     ]
+    },
+    {
+     "old": [
+      4,
+      4
+     ],
+     "new": [
+      5,
+      5
+     ]
+    },
+    {
+     "old": [
+      6,
+      6
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      9,
+      9
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 10,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      "   return 1",
+      "+  return 1",
+      " def f():",
+      " ü",
+      "-def f():",
+      "+changed",
+      " c",
+      "-c",
+      " x",
+      " c",
+      "-  return 1",
+      "   return 1"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\na\nx\nü\ndef f():\nü\nc\n\n  return 1\n\n😀\nb\na\ndef f():\n😀\na\n😀",
+   "b": "ü\na\nx\nü\ndef f():\nü\n\n  return 1\n\n😀\nb\na\ndef f():\n😀\na\n😀",
+   "context": 3,
+   "diff": "diff --git a/p54/f.txt b/p54/f.txt\n--- a/p54/f.txt\n+++ b/p54/f.txt\n@@ -4,7 +4,6 @@\n ü\n def f():\n ü\n-c\n \n   return 1\n \n",
+   "ranges": [
+    {
+     "old": [
+      7,
+      7
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 4,
+     "oldLines": 7,
+     "newStart": 4,
+     "newLines": 6,
+     "lines": [
+      " ü",
+      " def f():",
+      " ü",
+      "-c",
+      " ",
+      "   return 1",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\n  return 1\n  return 1\ndef f():\nc\nc",
+   "b": "  return 1\n  return 1\n  return 1\ndef f():\nc",
+   "context": 3,
+   "diff": "diff --git a/p55/f.txt b/p55/f.txt\n--- a/p55/f.txt\n+++ b/p55/f.txt\n@@ -1,6 +1,5 @@\n-😀\n+  return 1\n   return 1\n   return 1\n def f():\n-c\n c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 5,
+     "lines": [
+      "-😀",
+      "+  return 1",
+      "   return 1",
+      "   return 1",
+      " def f():",
+      "-c",
+      " c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\nb\n😀\nü\nb\nü\n  return 1\nb\nc\nb\n😀\n😀\nc\nü\nc",
+   "b": "changed\nb\n😀\nü\nb\nü\n  return 1\nb\nc\nchanged\n😀\n😀\nc\nü\nc",
+   "context": 3,
+   "diff": "diff --git a/p56/f.txt b/p56/f.txt\n--- a/p56/f.txt\n+++ b/p56/f.txt\n@@ -1,4 +1,4 @@\n-ü\n+changed\n b\n 😀\n ü\n@@ -7,7 +7,7 @@\n   return 1\n b\n c\n-b\n+changed\n 😀\n 😀\n c\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      10,
+      10
+     ],
+     "new": [
+      10,
+      10
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-ü",
+      "+changed",
+      " b",
+      " 😀",
+      " ü"
+     ]
+    },
+    {
+     "oldStart": 7,
+     "oldLines": 7,
+     "newStart": 7,
+     "newLines": 7,
+     "lines": [
+      "   return 1",
+      " b",
+      " c",
+      "-b",
+      "+changed",
+      " 😀",
+      " 😀",
+      " c"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\nb\n  return 1\nb\nc\n  return 1\na\nc\nü\n😀\nü\na",
+   "b": "ü\nb\n  return 1\nb\n  return 1\na\nc\nü\n😀\nü\na",
+   "context": 3,
+   "diff": "diff --git a/p57/f.txt b/p57/f.txt\n--- a/p57/f.txt\n+++ b/p57/f.txt\n@@ -2,7 +2,6 @@\n b\n   return 1\n b\n-c\n   return 1\n a\n c\n",
+   "ranges": [
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 2,
+     "oldLines": 7,
+     "newStart": 2,
+     "newLines": 6,
+     "lines": [
+      " b",
+      "   return 1",
+      " b",
+      "-c",
+      "   return 1",
+      " a",
+      " c"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\nc\n  return 1\n\nb\nü\ndef f():\n  return 1\nb\n  return 1\nü\nü\n",
+   "b": "changed\nc\n  return 1\n\nb\nü\ndef f():\n  return 1\nb\n  return 1\nü\nü\n",
+   "context": 3,
+   "diff": "diff --git a/p58/f.txt b/p58/f.txt\n--- a/p58/f.txt\n+++ b/p58/f.txt\n@@ -1,4 +1,4 @@\n-😀\n+changed\n c\n   return 1\n \n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-😀",
+      "+changed",
+      " c",
+      "   return 1",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p59/f.txt b/p59/f.txt\nnew file mode 100644\ndeleted file mode 100644\n--- /dev/null\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p60/f.txt b/p60/f.txt\ndeleted file mode 100644\n--- a/p60/f.txt\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "c\n\ndef f():\nc\nü\nc\n  return 1\nb",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p61/f.txt b/p61/f.txt\ndeleted file mode 100644\n--- a/p61/f.txt\n+++ /dev/null\n@@ -1,8 +0,0 @@\n-c\n-\n-def f():\n-c\n-ü\n-c\n-  return 1\n-b\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      8
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-c",
+      "-",
+      "-def f():",
+      "-c",
+      "-ü",
+      "-c",
+      "-  return 1",
+      "-b",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\nx\n\n\nü\na\nx\nx\nc",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p62/f.txt b/p62/f.txt\ndeleted file mode 100644\n--- a/p62/f.txt\n+++ /dev/null\n@@ -1,9 +0,0 @@\n-def f():\n-x\n-\n-\n-ü\n-a\n-x\n-x\n-c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      9
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-def f():",
+      "-x",
+      "-",
+      "-",
+      "-ü",
+      "-a",
+      "-x",
+      "-x",
+      "-c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\ndef f():\n  return 1\n😀\ndef f():\nü",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p63/f.txt b/p63/f.txt\ndeleted file mode 100644\n--- a/p63/f.txt\n+++ /dev/null\n@@ -1,6 +0,0 @@\n-a\n-def f():\n-  return 1\n-😀\n-def f():\n-ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      6
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-a",
+      "-def f():",
+      "-  return 1",
+      "-😀",
+      "-def f():",
+      "-ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "  return 1\n😀\nx",
+   "b": "😀\nx",
+   "context": 3,
+   "diff": "diff --git a/p64/f.txt b/p64/f.txt\n--- a/p64/f.txt\n+++ b/p64/f.txt\n@@ -1,3 +1,2 @@\n-  return 1\n 😀\n x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "-  return 1",
+      " 😀",
+      " x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "",
+   "context": 3,
+   "diff": "diff --git a/p65/f.txt b/p65/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p65/f.txt\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "b\n  return 1\nc\nb\n😀\na",
+   "b": "b\n  return 1\nc\n😀\nb\na",
+   "context": 3,
+   "diff": "diff --git a/p66/f.txt b/p66/f.txt\n--- a/p66/f.txt\n+++ b/p66/f.txt\n@@ -1,6 +1,6 @@\n b\n   return 1\n c\n+😀\n b\n-😀\n a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      4,
+      3
+     ],
+     "new": [
+      4,
+      4
+     ]
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 6,
+     "lines": [
+      " b",
+      "   return 1",
+      " c",
+      "+😀",
+      " b",
+      "-😀",
+      " a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\nb\nx\nü\nü\nü\ndef f():",
+   "b": "x\nü\nchanged\nü\ndef f():",
+   "context": 0,
+   "diff": "diff --git a/p67/f.txt b/p67/f.txt\n--- a/p67/f.txt\n+++ b/p67/f.txt\n@@ -1,2 +0,0 @@\n-def f():\n-b\n@@ -5 +3 @@\n-ü\n+changed\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      2
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": [
+      3,
+      3
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-def f():",
+      "-b"
+     ]
+    },
+    {
+     "oldStart": 5,
+     "oldLines": 1,
+     "newStart": 3,
+     "newLines": 1,
+     "lines": [
+      "-ü",
+      "+changed"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "  return 1\nb\na\nb\n😀\na\nü\nc\nü\n😀\n\n  return 1\nb\n\nc\na\ndef f():\na\n  return 1\n  return 1\n\na",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p68/f.txt b/p68/f.txt\ndeleted file mode 100644\n--- a/p68/f.txt\n+++ /dev/null\n@@ -1,22 +0,0 @@\n-  return 1\n-b\n-a\n-b\n-😀\n-a\n-ü\n-c\n-ü\n-😀\n-\n-  return 1\n-b\n-\n-c\n-a\n-def f():\n-a\n-  return 1\n-  return 1\n-\n-a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      22
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 22,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-  return 1",
+      "-b",
+      "-a",
+      "-b",
+      "-😀",
+      "-a",
+      "-ü",
+      "-c",
+      "-ü",
+      "-😀",
+      "-",
+      "-  return 1",
+      "-b",
+      "-",
+      "-c",
+      "-a",
+      "-def f():",
+      "-a",
+      "-  return 1",
+      "-  return 1",
+      "-",
+      "-a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\n\nc\na\n😀\na\nb\nx\nb\n😀\ndef f():\n\n😀\n  return 1\ndef f():\nü\ndef f():\ndef f():",
+   "b": "a\n\nc\na\n😀\na\nb\nx\nb\n😀\ndef f():\n\n😀\ndef f():\nü\ndef f():\ndef f():",
+   "context": 0,
+   "diff": "diff --git a/p69/f.txt b/p69/f.txt\n--- a/p69/f.txt\n+++ b/p69/f.txt\n@@ -14 +13,0 @@\n-  return 1\n",
+   "ranges": [
+    {
+     "old": [
+      14,
+      14
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 14,
+     "oldLines": 1,
+     "newStart": 13,
+     "newLines": 0,
+     "lines": [
+      "-  return 1"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\n",
+   "b": "changed\nb\na\n",
+   "context": 0,
+   "diff": "diff --git a/p70/f.txt b/p70/f.txt\n--- a/p70/f.txt\n+++ b/p70/f.txt\n@@ -0,0 +1,2 @@\n+changed\n+b\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      2
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "+changed",
+      "+b"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():",
+   "b": "changed",
+   "context": 3,
+   "diff": "diff --git a/p71/f.txt b/p71/f.txt\n--- a/p71/f.txt\n+++ b/p71/f.txt\n@@ -1 +1 @@\n-def f():\n\\ No newline at end of file\n+changed\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-def f():",
+      "\\ No newline at end of file",
+      "+changed",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "b\n😀\n😀\nx\n  return 1\nc\nü\nü\n\n  return 1",
+   "b": "b\n😀\n😀\nx\n  return 1\nc\nü\nü\n  return 1",
+   "context": 3,
+   "diff": "diff --git a/p72/f.txt b/p72/f.txt\n--- a/p72/f.txt\n+++ b/p72/f.txt\n@@ -6,5 +6,4 @@\n c\n ü\n ü\n-\n   return 1\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      9,
+      9
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 6,
+     "oldLines": 5,
+     "newStart": 6,
+     "newLines": 4,
+     "lines": [
+      " c",
+      " ü",
+      " ü",
+      "-",
+      "   return 1",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\n",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p73/f.txt b/p73/f.txt\ndeleted file mode 100644\n--- a/p73/f.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-a"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\nü\nx",
+   "b": "c\nü\nx",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "",
+   "b": "",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "😀",
+   "b": "😀",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": null,
+   "b": "def f():\ndef f():",
+   "context": 3,
+   "diff": "diff --git a/p77/f.txt b/p77/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p77/f.txt\n@@ -0,0 +1,2 @@\n+def f():\n+def f():\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      2
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "+def f():",
+      "+def f():",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "ü\n\nb\nc\nb\ndef f():\na\na\nc\n😀\n😀\n\nb\nü\n  return 1\n\n  return 1\n😀\ndef f():\n",
+   "context": 3,
+   "diff": "diff --git a/p78/f.txt b/p78/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p78/f.txt\n@@ -0,0 +1,19 @@\n+ü\n+\n+b\n+c\n+b\n+def f():\n+a\n+a\n+c\n+😀\n+😀\n+\n+b\n+ü\n+  return 1\n+\n+  return 1\n+😀\n+def f():\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      19
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 19,
+     "lines": [
+      "+ü",
+      "+",
+      "+b",
+      "+c",
+      "+b",
+      "+def f():",
+      "+a",
+      "+a",
+      "+c",
+      "+😀",
+      "+😀",
+      "+",
+      "+b",
+      "+ü",
+      "+  return 1",
+      "+",
+      "+  return 1",
+      "+😀",
+      "+def f():"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p79/f.txt b/p79/f.txt\nnew file mode 100644\ndeleted file mode 100644\n--- /dev/null\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "ü\n😀\ndef f():\nc\nü\nb\nc\nc\nü\nü\nü\nb\n  return 1\n😀\nü\ndef f():",
+   "b": "ü\n😀\ndef f():\nc\nü\nchanged\nc\nc\nü\nü\nü\nb\n  return 1\n😀\nü\ndef f():",
+   "context": 3,
+   "diff": "diff --git a/p80/f.txt b/p80/f.txt\n--- a/p80/f.txt\n+++ b/p80/f.txt\n@@ -3,7 +3,7 @@\n def f():\n c\n ü\n-b\n+changed\n c\n c\n ü\n",
+   "ranges": [
+    {
+     "old": [
+      6,
+      6
+     ],
+     "new": [
+      6,
+      6
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 3,
+     "oldLines": 7,
+     "newStart": 3,
+     "newLines": 7,
+     "lines": [
+      " def f():",
+      " c",
+      " ü",
+      "-b",
+      "+changed",
+      " c",
+      " c",
+      " ü"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "c\na\n  return 1",
+   "context": 0,
+   "diff": "diff --git a/p81/f.txt b/p81/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p81/f.txt\n@@ -0,0 +1,3 @@\n+c\n+a\n+  return 1\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      3
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "+c",
+      "+a",
+      "+  return 1",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\ndef f():\n  return 1\nc\n😀\nx\nx\nb\nx\nx\n  return 1\nx\n😀\n\na\nb\n\ndef f():\n😀\n😀\n\ndef f():\n😀",
+   "b": "😀\ndef f():\n  return 1\nc\n😀\nx\nx\nb\nx\nx\n  return 1\nx\n😀\n\na\nb\n\ndef f():\n😀\n😀\n\ndef f():\n😀",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": null,
+   "b": "x\n\nü\nc\n😀",
+   "context": 3,
+   "diff": "diff --git a/p83/f.txt b/p83/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p83/f.txt\n@@ -0,0 +1,5 @@\n+x\n+\n+ü\n+c\n+😀\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      5
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 5,
+     "lines": [
+      "+x",
+      "+",
+      "+ü",
+      "+c",
+      "+😀",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\ndef f():\nb\nx\ndef f():\ndef f():\nb\n😀\n😀\nb\n  return 1\nc\n😀\nx\n  return 1\n  return 1\n\nü\na\ndef f():\nc\nc\nü\nü",
+   "b": "changed\nb\nx\ndef f():\ndef f():\nb\n😀\n😀\nb\n  return 1\nc\n😀\nx\n  return 1\n  return 1\n\nü\na\ndef f():\nc\na\nc\nü",
+   "context": 0,
+   "diff": "diff --git a/p84/f.txt b/p84/f.txt\n--- a/p84/f.txt\n+++ b/p84/f.txt\n@@ -1,2 +1 @@\n-😀\n-def f():\n+changed\n@@ -21,0 +21 @@\n+a\n@@ -23 +22,0 @@\n-ü\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      2
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      22,
+      21
+     ],
+     "new": [
+      21,
+      21
+     ]
+    },
+    {
+     "old": [
+      23,
+      23
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-😀",
+      "-def f():",
+      "+changed"
+     ]
+    },
+    {
+     "oldStart": 21,
+     "oldLines": 0,
+     "newStart": 21,
+     "newLines": 1,
+     "lines": [
+      "+a"
+     ]
+    },
+    {
+     "oldStart": 23,
+     "oldLines": 1,
+     "newStart": 22,
+     "newLines": 0,
+     "lines": [
+      "-ü"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "\nb\nc\nü\na\n😀\nc\nc\n\nü\nc\nx\nx\n\n😀\nx\nü\n  return 1\nb\n\n\nü\n😀\nc",
+   "b": "\nb\nc\nü\na\n😀\nc\nc\nc\nx\nx\n\n😀\nx\nü\n  return 1\nb\n\n\nü\nchanged\nc",
+   "context": 3,
+   "diff": "diff --git a/p85/f.txt b/p85/f.txt\n--- a/p85/f.txt\n+++ b/p85/f.txt\n@@ -6,8 +6,6 @@\n 😀\n c\n c\n-\n-ü\n c\n x\n x\n@@ -20,5 +18,5 @@\n \n \n ü\n-😀\n+changed\n c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      9,
+      10
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      23,
+      23
+     ],
+     "new": [
+      21,
+      21
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 6,
+     "oldLines": 8,
+     "newStart": 6,
+     "newLines": 6,
+     "lines": [
+      " 😀",
+      " c",
+      " c",
+      "-",
+      "-ü",
+      " c",
+      " x",
+      " x"
+     ]
+    },
+    {
+     "oldStart": 20,
+     "oldLines": 5,
+     "newStart": 18,
+     "newLines": 5,
+     "lines": [
+      " ",
+      " ",
+      " ü",
+      "-😀",
+      "+changed",
+      " c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\n😀\nx\n😀\n",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p86/f.txt b/p86/f.txt\ndeleted file mode 100644\n--- a/p86/f.txt\n+++ /dev/null\n@@ -1,4 +0,0 @@\n-😀\n-😀\n-x\n-😀\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      4
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-😀",
+      "-😀",
+      "-x",
+      "-😀"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "a\nx\nü\na\ndef f():\n😀\n  return 1\nx\nü\nü\n  return 1\nc\nü\nb\nc\nü\nc",
+   "context": 3,
+   "diff": "diff --git a/p87/f.txt b/p87/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p87/f.txt\n@@ -0,0 +1,17 @@\n+a\n+x\n+ü\n+a\n+def f():\n+😀\n+  return 1\n+x\n+ü\n+ü\n+  return 1\n+c\n+ü\n+b\n+c\n+ü\n+c\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      17
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 17,
+     "lines": [
+      "+a",
+      "+x",
+      "+ü",
+      "+a",
+      "+def f():",
+      "+😀",
+      "+  return 1",
+      "+x",
+      "+ü",
+      "+ü",
+      "+  return 1",
+      "+c",
+      "+ü",
+      "+b",
+      "+c",
+      "+ü",
+      "+c",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "  return 1\nb\n  return 1\ndef f():\ndef f():\n  return 1\n😀\n  return 1\nc\ndef f():\nü\ndef f():\ndef f():\nü",
+   "b": "  return 1\nb\n  return 1\ndef f():\ndef f():\n  return 1\n😀\n  return 1\nc\nchanged\nü\ndef f():\ndef f():\nü",
+   "context": 0,
+   "diff": "diff --git a/p88/f.txt b/p88/f.txt\n--- a/p88/f.txt\n+++ b/p88/f.txt\n@@ -10 +10 @@\n-def f():\n+changed\n",
+   "ranges": [
+    {
+     "old": [
+      10,
+      10
+     ],
+     "new": [
+      10,
+      10
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 10,
+     "oldLines": 1,
+     "newStart": 10,
+     "newLines": 1,
+     "lines": [
+      "-def f():",
+      "+changed"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\nc\n😀\nb\nb\nb\nü\n😀\ndef f():\n😀\n😀\nü\nb",
+   "b": "a\nc\n😀\nb\nb\nb\nü\n😀\ndef f():\n😀\n😀\nü\nb",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "c\nx\nx",
+   "b": "  return 1\nc\nx\nchanged",
+   "context": 3,
+   "diff": "diff --git a/p90/f.txt b/p90/f.txt\n--- a/p90/f.txt\n+++ b/p90/f.txt\n@@ -1,3 +1,4 @@\n+  return 1\n c\n x\n-x\n\\ No newline at end of file\n+changed\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": [
+      4,
+      4
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "+  return 1",
+      " c",
+      " x",
+      "-x",
+      "\\ No newline at end of file",
+      "+changed",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\na\nü\nc\ndef f():\nü\na\nx\nb\ndef f():\na\n😀\nü\nc\nx\nc\n  return 1\na\nü\n😀\n\n\n  return 1\nb",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p91/f.txt b/p91/f.txt\ndeleted file mode 100644\n--- a/p91/f.txt\n+++ /dev/null\n@@ -1,24 +0,0 @@\n-ü\n-a\n-ü\n-c\n-def f():\n-ü\n-a\n-x\n-b\n-def f():\n-a\n-😀\n-ü\n-c\n-x\n-c\n-  return 1\n-a\n-ü\n-😀\n-\n-\n-  return 1\n-b\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      24
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 24,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-ü",
+      "-a",
+      "-ü",
+      "-c",
+      "-def f():",
+      "-ü",
+      "-a",
+      "-x",
+      "-b",
+      "-def f():",
+      "-a",
+      "-😀",
+      "-ü",
+      "-c",
+      "-x",
+      "-c",
+      "-  return 1",
+      "-a",
+      "-ü",
+      "-😀",
+      "-",
+      "-",
+      "-  return 1",
+      "-b",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\n😀\nx\nc\nc\ndef f():\n  return 1\nc\nb\ndef f():\n  return 1\nc\n\na\n\ndef f():\nx\nü\n😀\nx\nb\nü\nx\nx",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p92/f.txt b/p92/f.txt\ndeleted file mode 100644\n--- a/p92/f.txt\n+++ /dev/null\n@@ -1,24 +0,0 @@\n-def f():\n-😀\n-x\n-c\n-c\n-def f():\n-  return 1\n-c\n-b\n-def f():\n-  return 1\n-c\n-\n-a\n-\n-def f():\n-x\n-ü\n-😀\n-x\n-b\n-ü\n-x\n-x\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      24
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 24,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-def f():",
+      "-😀",
+      "-x",
+      "-c",
+      "-c",
+      "-def f():",
+      "-  return 1",
+      "-c",
+      "-b",
+      "-def f():",
+      "-  return 1",
+      "-c",
+      "-",
+      "-a",
+      "-",
+      "-def f():",
+      "-x",
+      "-ü",
+      "-😀",
+      "-x",
+      "-b",
+      "-ü",
+      "-x",
+      "-x",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "b\ndef f():\na\ndef f():\nc\ndef f():\na\n  return 1\n😀\nü\nc\nc\ndef f():\n😀\n  return 1\na\ndef f():\nx\nx\nx\nb\n😀\nb\n😀",
+   "b": "b\ndef f():\na\ndef f():\nc\ndef f():\na\n  return 1\n😀\nü\nc\nc\ndef f():\n😀\ndef f():\n  return 1\na\ndef f():\nx\nx\nx\nb\n😀\nb\n😀",
+   "context": 0,
+   "diff": "diff --git a/p93/f.txt b/p93/f.txt\n--- a/p93/f.txt\n+++ b/p93/f.txt\n@@ -14,0 +15 @@\n+def f():\n",
+   "ranges": [
+    {
+     "old": [
+      15,
+      14
+     ],
+     "new": [
+      15,
+      15
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 14,
+     "oldLines": 0,
+     "newStart": 15,
+     "newLines": 1,
+     "lines": [
+      "+def f():"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "x\nb\n  return 1\na\nc\nc\n😀\nx\n😀",
+   "context": 3,
+   "diff": "diff --git a/p94/f.txt b/p94/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p94/f.txt\n@@ -0,0 +1,9 @@\n+x\n+b\n+  return 1\n+a\n+c\n+c\n+😀\n+x\n+😀\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      9
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      "+x",
+      "+b",
+      "+  return 1",
+      "+a",
+      "+c",
+      "+c",
+      "+😀",
+      "+x",
+      "+😀",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "b\nx\n😀\ndef f():\na\nü\ndef f():\n\nb\ndef f():\na\n  return 1\ndef f():\n\ndef f():",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p95/f.txt b/p95/f.txt\ndeleted file mode 100644\n--- a/p95/f.txt\n+++ /dev/null\n@@ -1,15 +0,0 @@\n-b\n-x\n-😀\n-def f():\n-a\n-ü\n-def f():\n-\n-b\n-def f():\n-a\n-  return 1\n-def f():\n-\n-def f():\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      15
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 15,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-b",
+      "-x",
+      "-😀",
+      "-def f():",
+      "-a",
+      "-ü",
+      "-def f():",
+      "-",
+      "-b",
+      "-def f():",
+      "-a",
+      "-  return 1",
+      "-def f():",
+      "-",
+      "-def f():",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\nx\na\nü\nü\nb\nc\nc\nü\nc\n  return 1\nü\nb\nb\nü",
+   "b": "x\n😀\nx\na\nü\nü\nb\ndef f():\nc\nc\nü\nc\n  return 1\nü\nb\nb\nü",
+   "context": 0,
+   "diff": "diff --git a/p96/f.txt b/p96/f.txt\n--- a/p96/f.txt\n+++ b/p96/f.txt\n@@ -0,0 +1 @@\n+x\n@@ -6,0 +8 @@\n+def f():\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    },
+    {
+     "old": [
+      7,
+      6
+     ],
+     "new": [
+      8,
+      8
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "+x"
+     ]
+    },
+    {
+     "oldStart": 6,
+     "oldLines": 0,
+     "newStart": 8,
+     "newLines": 1,
+     "lines": [
+      "+def f():"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": "def f():\nb\nb\na\nü\ndef f():\n\nb\n  return 1\n\nx\nb\n😀",
+   "context": 3,
+   "diff": "diff --git a/p97/f.txt b/p97/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p97/f.txt\n@@ -0,0 +1,13 @@\n+def f():\n+b\n+b\n+a\n+ü\n+def f():\n+\n+b\n+  return 1\n+\n+x\n+b\n+😀\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      13
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 13,
+     "lines": [
+      "+def f():",
+      "+b",
+      "+b",
+      "+a",
+      "+ü",
+      "+def f():",
+      "+",
+      "+b",
+      "+  return 1",
+      "+",
+      "+x",
+      "+b",
+      "+😀",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\n😀\nx\nü",
+   "b": "a\n😀\nx\nü",
+   "context": 0,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": null,
+   "b": null,
+   "context": 0,
+   "diff": "diff --git a/p99/f.txt b/p99/f.txt\nnew file mode 100644\ndeleted file mode 100644\n--- /dev/null\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "  return 1\ndef f():\n  return 1\na\ndef f():\nü\n😀\n\ndef f():\nc\nc\nü\n😀\nü\n\ndef f():\ndef f():",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p100/f.txt b/p100/f.txt\ndeleted file mode 100644\n--- a/p100/f.txt\n+++ /dev/null\n@@ -1,17 +0,0 @@\n-  return 1\n-def f():\n-  return 1\n-a\n-def f():\n-ü\n-😀\n-\n-def f():\n-c\n-c\n-ü\n-😀\n-ü\n-\n-def f():\n-def f():\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      17
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 17,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-  return 1",
+      "-def f():",
+      "-  return 1",
+      "-a",
+      "-def f():",
+      "-ü",
+      "-😀",
+      "-",
+      "-def f():",
+      "-c",
+      "-c",
+      "-ü",
+      "-😀",
+      "-ü",
+      "-",
+      "-def f():",
+      "-def f():",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\n\nü\nü\nx\n  return 1\n  return 1\n  return 1\nü\nü\nü",
+   "b": "ü\n\nü\nü\nx\n  return 1\n  return 1\n  return 1\nchanged\nü\nü",
+   "context": 3,
+   "diff": "diff --git a/p101/f.txt b/p101/f.txt\n--- a/p101/f.txt\n+++ b/p101/f.txt\n@@ -6,6 +6,6 @@\n   return 1\n   return 1\n   return 1\n-ü\n+changed\n ü\n ü\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      9,
+      9
+     ],
+     "new": [
+      9,
+      9
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 6,
+     "oldLines": 6,
+     "newStart": 6,
+     "newLines": 6,
+     "lines": [
+      "   return 1",
+      "   return 1",
+      "   return 1",
+      "-ü",
+      "+changed",
+      " ü",
+      " ü",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀",
+   "b": "😀",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "c\nü\nx\n\nü\ndef f():\nc\nü\n😀\n  return 1",
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p103/f.txt b/p103/f.txt\ndeleted file mode 100644\n--- a/p103/f.txt\n+++ /dev/null\n@@ -1,10 +0,0 @@\n-c\n-ü\n-x\n-\n-ü\n-def f():\n-c\n-ü\n-😀\n-  return 1\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      10
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 10,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-c",
+      "-ü",
+      "-x",
+      "-",
+      "-ü",
+      "-def f():",
+      "-c",
+      "-ü",
+      "-😀",
+      "-  return 1",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\n\n😀\ndef f():\nc\ndef f():\n😀\na\nc\nx\ndef f():\na\na\n😀\n  return 1\n😀\nc\nb",
+   "b": "x\n\n😀\ndef f():\nc\ndef f():\n😀\na\nc\nx\ndef f():\na\na\n😀\n  return 1\nc\nb",
+   "context": 3,
+   "diff": "diff --git a/p104/f.txt b/p104/f.txt\n--- a/p104/f.txt\n+++ b/p104/f.txt\n@@ -13,6 +13,5 @@\n a\n 😀\n   return 1\n-😀\n c\n b\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      16,
+      16
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 13,
+     "oldLines": 6,
+     "newStart": 13,
+     "newLines": 5,
+     "lines": [
+      " a",
+      " 😀",
+      "   return 1",
+      "-😀",
+      " c",
+      " b",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": null,
+   "b": null,
+   "context": 3,
+   "diff": "diff --git a/p105/f.txt b/p105/f.txt\nnew file mode 100644\ndeleted file mode 100644\n--- /dev/null\n+++ /dev/null\n",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": null,
+   "b": "😀\nc\nb\n  return 1\nü\nx\nb\na",
+   "context": 0,
+   "diff": "diff --git a/p106/f.txt b/p106/f.txt\nnew file mode 100644\n--- /dev/null\n+++ b/p106/f.txt\n@@ -0,0 +1,8 @@\n+😀\n+c\n+b\n+  return 1\n+ü\n+x\n+b\n+a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      8
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      "+😀",
+      "+c",
+      "+b",
+      "+  return 1",
+      "+ü",
+      "+x",
+      "+b",
+      "+a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "  return 1\ndef f():\n\na\nc\nx\nc\n\ndef f():\nb\nb\ndef f():\nc\nb",
+   "b": "changed\ndef f():\ndef f():\n\na\nc\nx\nc\n\ndef f():\nb\nb\ndef f():\nc\nb",
+   "context": 0,
+   "diff": "diff --git a/p107/f.txt b/p107/f.txt\n--- a/p107/f.txt\n+++ b/p107/f.txt\n@@ -1 +1,2 @@\n-  return 1\n+changed\n+def f():\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": [
+      1,
+      2
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "-  return 1",
+      "+changed",
+      "+def f():"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nc\ndef f():",
+   "b": "\nx\nc\ndef f():",
+   "context": 0,
+   "diff": "diff --git a/p108/f.txt b/p108/f.txt\n--- a/p108/f.txt\n+++ b/p108/f.txt\n@@ -0,0 +1 @@\n+\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "+"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\nü\nb\nx\na\nc\n  return 1\nc\n  return 1\nc\nü\nx\n😀",
+   "b": "c\nü\nb\nx\nchanged\nc\nc\n  return 1\nc\nchanged\nx\nchanged",
+   "context": 0,
+   "diff": "diff --git a/p109/f.txt b/p109/f.txt\n--- a/p109/f.txt\n+++ b/p109/f.txt\n@@ -5 +5 @@\n-a\n+changed\n@@ -7 +6,0 @@\n-  return 1\n@@ -11 +10 @@\n-ü\n+changed\n@@ -13 +12 @@\n-😀\n\\ No newline at end of file\n+changed\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": [
+      5,
+      5
+     ]
+    },
+    {
+     "old": [
+      7,
+      7
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      11,
+      11
+     ],
+     "new": [
+      10,
+      10
+     ]
+    },
+    {
+     "old": [
+      13,
+      13
+     ],
+     "new": [
+      12,
+      12
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 5,
+     "oldLines": 1,
+     "newStart": 5,
+     "newLines": 1,
+     "lines": [
+      "-a",
+      "+changed"
+     ]
+    },
+    {
+     "oldStart": 7,
+     "oldLines": 1,
+     "newStart": 6,
+     "newLines": 0,
+     "lines": [
+      "-  return 1"
+     ]
+    },
+    {
+     "oldStart": 11,
+     "oldLines": 1,
+     "newStart": 10,
+     "newLines": 1,
+     "lines": [
+      "-ü",
+      "+changed"
+     ]
+    },
+    {
+     "oldStart": 13,
+     "oldLines": 1,
+     "newStart": 12,
+     "newLines": 1,
+     "lines": [
+      "-😀",
+      "\\ No newline at end of file",
+      "+changed",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "a\n😀\nc\nü\nx\na\nü\na\n\n  return 1\nx\n  return 1\n😀\n\nb\n  return 1\n  return 1\ndef f():\nx\nb\nü\ndef f():\n😀\n",
+   "b": "😀\nc\nü\nx\na\nü\na\n\n  return 1\nx\n  return 1\n😀\n\nb\n  return 1\n  return 1\n  return 1\ndef f():\nx\nb\nü\ndef f():\n😀\n",
+   "context": 0,
+   "diff": "diff --git a/p110/f.txt b/p110/f.txt\n--- a/p110/f.txt\n+++ b/p110/f.txt\n@@ -1 +0,0 @@\n-a\n@@ -15,0 +15 @@\n+  return 1\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      1
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      16,
+      15
+     ],
+     "new": [
+      15,
+      15
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 0,
+     "newLines": 0,
+     "lines": [
+      "-a"
+     ]
+    },
+    {
+     "oldStart": 15,
+     "oldLines": 0,
+     "newStart": 15,
+     "newLines": 1,
+     "lines": [
+      "+  return 1"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\n  return 1\n  return 1\nb\nü\ndef f():\na\nc\n  return 1\nx\n\n😀\nx",
+   "b": "c\nchanged\n  return 1\nb\ndef f():\na\nc\ndef f():\n  return 1\nx\n\n😀\nx",
+   "context": 3,
+   "diff": "diff --git a/p111/f.txt b/p111/f.txt\n--- a/p111/f.txt\n+++ b/p111/f.txt\n@@ -1,11 +1,11 @@\n c\n+changed\n   return 1\n-  return 1\n b\n-ü\n def f():\n a\n c\n+def f():\n   return 1\n x\n \n",
+   "ranges": [
+    {
+     "old": [
+      2,
+      1
+     ],
+     "new": [
+      2,
+      2
+     ]
+    },
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      5,
+      5
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      9,
+      8
+     ],
+     "new": [
+      8,
+      8
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 11,
+     "lines": [
+      " c",
+      "+changed",
+      "   return 1",
+      "-  return 1",
+      " b",
+      "-ü",
+      " def f():",
+      " a",
+      " c",
+      "+def f():",
+      "   return 1",
+      " x",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "a": "def f():\ndef f():\nc\nb\n😀\n😀\nü\nc\nx\nc\nx\nü\nü\ndef f():\nc\nx\nx\nc\nü\na",
+   "b": "def f():\ndef f():\nc\nb\n😀\n😀\nü\nc\nx\nc\nx\nü\nü\ndef f():\nc\nx\nc\nü\na",
+   "context": 0,
+   "diff": "diff --git a/p112/f.txt b/p112/f.txt\n--- a/p112/f.txt\n+++ b/p112/f.txt\n@@ -17 +16,0 @@\n-x\n",
+   "ranges": [
+    {
+     "old": [
+      17,
+      17
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 17,
+     "oldLines": 1,
+     "newStart": 16,
+     "newLines": 0,
+     "lines": [
+      "-x"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\nb\nb\na\ndef f():\nb\nc\nc\nx\nx\nx\n",
+   "b": "ü\nb\na\nc\nc\nx\nx\n",
+   "context": 3,
+   "diff": "diff --git a/p113/f.txt b/p113/f.txt\n--- a/p113/f.txt\n+++ b/p113/f.txt\n@@ -1,11 +1,7 @@\n ü\n b\n-b\n a\n-def f():\n-b\n c\n c\n-x\n x\n x\n",
+   "ranges": [
+    {
+     "old": [
+      3,
+      3
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      5,
+      6
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      9,
+      9
+     ],
+     "new": null
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      " ü",
+      " b",
+      "-b",
+      " a",
+      "-def f():",
+      "-b",
+      " c",
+      " c",
+      "-x",
+      " x",
+      " x"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "c\nü\nx\nc\nc\nb\nx\nc\na\n😀\n😀\nc\nx\nc\ndef f():\ndef f():\n😀\na\nc\nü\nü",
+   "b": "c\nü\nx\nc\nc\nb\nx\nc\na\n😀\n😀\nchanged\nx\nchanged\n  return 1\ndef f():\ndef f():\n😀\na\nc\nü\nü",
+   "context": 0,
+   "diff": "diff --git a/p114/f.txt b/p114/f.txt\n--- a/p114/f.txt\n+++ b/p114/f.txt\n@@ -12 +12 @@\n-c\n+changed\n@@ -14 +14,2 @@\n-c\n+changed\n+  return 1\n",
+   "ranges": [
+    {
+     "old": [
+      12,
+      12
+     ],
+     "new": [
+      12,
+      12
+     ]
+    },
+    {
+     "old": [
+      14,
+      14
+     ],
+     "new": [
+      14,
+      15
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 12,
+     "oldLines": 1,
+     "newStart": 12,
+     "newLines": 1,
+     "lines": [
+      "-c",
+      "+changed"
+     ]
+    },
+    {
+     "oldStart": 14,
+     "oldLines": 1,
+     "newStart": 14,
+     "newLines": 2,
+     "lines": [
+      "-c",
+      "+changed",
+      "+  return 1"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "ü\na\nb\na\n\nx\nc\n  return 1\n\n\nx\n  return 1\n\nx",
+   "b": "ü\na\nb\n\nx\nc\nx\n  return 1\n\n\nx\n  return 1\n\nx",
+   "context": 3,
+   "diff": "diff --git a/p115/f.txt b/p115/f.txt\n--- a/p115/f.txt\n+++ b/p115/f.txt\n@@ -1,10 +1,10 @@\n ü\n a\n b\n-a\n \n x\n c\n+x\n   return 1\n \n \n",
+   "ranges": [
+    {
+     "old": [
+      4,
+      4
+     ],
+     "new": null
+    },
+    {
+     "old": [
+      8,
+      7
+     ],
+     "new": [
+      7,
+      7
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 10,
+     "newStart": 1,
+     "newLines": 10,
+     "lines": [
+      " ü",
+      " a",
+      " b",
+      "-a",
+      " ",
+      " x",
+      " c",
+      "+x",
+      "   return 1",
+      " ",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "a": "x\nü\n\nc\n😀",
+   "b": "x\nü\n\nc\n😀",
+   "context": 3,
+   "diff": "",
+   "ranges": [],
+   "hunks": []
+  },
+  {
+   "a": "😀\nc\nü\nc\n  return 1\ndef f():\n😀\n\nx\nb\na\n\n😀\nx\nc\nü\nü\n😀\nü\nc\n\n  return 1\nx",
+   "b": "😀\n😀\nc\nü\nc\n  return 1\ndef f():\n😀\n\nx\nb\na\n\n😀\nx\nc\nü\nü\n😀\nü\nc\n\n  return 1\nx",
+   "context": 0,
+   "diff": "diff --git a/p117/f.txt b/p117/f.txt\n--- a/p117/f.txt\n+++ b/p117/f.txt\n@@ -1,0 +2 @@\n+😀\n",
+   "ranges": [
+    {
+     "old": [
+      2,
+      1
+     ],
+     "new": [
+      2,
+      2
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 0,
+     "newStart": 2,
+     "newLines": 1,
+     "lines": [
+      "+😀"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "",
+   "b": "a",
+   "context": 0,
+   "diff": "diff --git a/p118/f.txt b/p118/f.txt\n--- a/p118/f.txt\n+++ b/p118/f.txt\n@@ -0,0 +1 @@\n+a\n\\ No newline at end of file\n",
+   "ranges": [
+    {
+     "old": [
+      1,
+      0
+     ],
+     "new": [
+      1,
+      1
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 0,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "+a",
+      "\\ No newline at end of file"
+     ]
+    }
+   ]
+  },
+  {
+   "a": "😀\nc\ndef f():\nc\nx\nc\nx\n  return 1\n😀\n😀\nx\ndef f():\nc\ndef f():\ndef f():\n\na\n  return 1\n  return 1\n  return 1\nb\n😀",
+   "b": "😀\nc\ndef f():\nc\nx\nc\nx\n  return 1\n😀\n😀\nx\ndef f():\nc\ndef f():\ndef f():\n\na\nü\n  return 1\n  return 1\n  return 1\nb\n😀",
+   "context": 3,
+   "diff": "diff --git a/p119/f.txt b/p119/f.txt\n--- a/p119/f.txt\n+++ b/p119/f.txt\n@@ -15,6 +15,7 @@\n def f():\n \n a\n+ü\n   return 1\n   return 1\n   return 1\n",
+   "ranges": [
+    {
+     "old": [
+      18,
+      17
+     ],
+     "new": [
+      18,
+      18
+     ]
+    }
+   ],
+   "hunks": [
+    {
+     "oldStart": 15,
+     "oldLines": 6,
+     "newStart": 15,
+     "newLines": 7,
+     "lines": [
+      " def f():",
+      " ",
+      " a",
+      "+ü",
+      "   return 1",
+      "   return 1",
+      "   return 1"
+     ]
+    }
+   ]
+  }
+ ],
+ "stats": [
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "\na\na\n😀\nx\n\n  return 1\n😀\n  return 1\n😀\nx\n😀\nb\n  return 1\nc\nü\na\n  return 1\nc\nb\n  return 1\n\na",
+     "b": "\na\na\n😀\nx\n\n  return 1\n😀\n  return 1\n😀\nx\n😀\nb\n  return 1\nc\nü\na\n  return 1\nc\n  return 1\n"
+    }
+   ],
+   "width": 30,
+   "stat": " f0 | 3 ---\n 1 file changed, 3 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "x\nc\n\nü\n😀\ndef f():\na\nc\nc\nb\n  return 1\n😀\n😀\nü",
+     "b": "def f():\nc\n\nü\nchanged\ndef f():\na\nc\nc\nb\nx\na\n  return 1\nchanged\n😀\n😀\nü"
+    },
+    {
+     "path": "f1",
+     "a": "x\n😀\na\nü\nc\nx\n  return 1\n  return 1\n  return 1\nx\ndef f():\n  return 1\nc\na\na\nc\n\ndef f():\ndef f():\n😀\n😀",
+     "b": "😀\na\nü\nc\nx\n  return 1\n  return 1\n  return 1\nx\nchanged\nc\na\na\nc\n\ndef f():\ndef f():\n😀"
+    }
+   ],
+   "width": 15,
+   "stat": " dir/dir/f0 | 7 +-\n f1         | 5 +-\n 2 files changed, 6 insertions(+), 6 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "def f():\n\nc\ndef f():\nü\n\n😀\ndef f():\ndef f():\ndef f():\ndef f():\n😀\nc\nc\nc\nb\na\ndef f():\nb",
+     "b": "changed\n\nc\ndef f():\nü\n\nc\n😀\ndef f():\nchanged\ndef f():\ndef f():\n😀\nc\nc\nc\nb\n😀\na\ndef f():\nb"
+    },
+    {
+     "path": "dir/f1",
+     "a": "\nü\nx\na\nü\nx\n\n  return 1\nc\nb\n  return 1\n  return 1\nü\n😀\nü\nx\n😀\ndef f():\ndef f():",
+     "b": "\nü\na\na\nü\nx\n\n  return 1\nc\nb\n  return 1\n  return 1\nü\n😀\nü\nx\n\n😀\ndef f():\ndef f():"
+    },
+    {
+     "path": "dir/f2",
+     "a": "x",
+     "b": "x"
+    }
+   ],
+   "width": 30,
+   "stat": " f0     | 6 ++++--\n dir/f1 | 3 ++-\n dir/f2 | 0\n 3 files changed, 6 insertions(+), 3 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "def f():\na\n  return 1",
+     "b": "a\nü\n  return 1"
+    },
+    {
+     "path": "f1",
+     "a": "",
+     "b": ""
+    },
+    {
+     "path": "dir/f2",
+     "a": "😀\nc\n😀\n😀\n😀\nx\nü\nb\n\nü\nü",
+     "b": "😀\nc\n😀\n😀\n😀\nx\nchanged\nb\nchanged\n\nü\nü"
+    }
+   ],
+   "width": 15,
+   "stat": " dir/dir/f0 | 2 +-\n f1         | 0\n dir/f2     | 3 +-\n 3 files changed, 3 insertions(+), 2 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "  return 1\nb\n\nx\nb\nc\n  return 1\n😀\nü\n  return 1\n\nx\nc\ndef f():\ndef f():\ndef f():\n😀\ndef f():\nx\n\ndef f():\nc\nc\nü",
+     "b": "  return 1\nb\n\nx\nb\nc\n  return 1\n😀\nchanged\n  return 1\n\nx\nc\ndef f():\ndef f():\ndef f():\nx\n\ndef f():\nc\nc\nü"
+    },
+    {
+     "path": "dir/f1",
+     "a": "b\n\nü\ndef f():\nc\nx\n  return 1\na\ndef f():\n😀",
+     "b": "b\nü\nchanged\nü\nchanged\nc\nx\n  return 1\n😀"
+    },
+    {
+     "path": "dir/f2",
+     "a": "x\nx\ndef f():\nü\nü\na\n😀\nü\nb\nx\ndef f():\n😀\n  return 1\nx\n😀",
+     "b": "x\nü\nü\na\nc\n😀\nü\nb\nx\n😀\ndef f():\nchanged\n  return 1\nx\n😀"
+    }
+   ],
+   "width": 30,
+   "stat": " dir/dir/f0 | 4 +---\n dir/f1     | 7 +++----\n dir/f2     | 6 +++---\n 3 files changed, 7 insertions(+), 10 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "\n\n\ndef f():\ndef f():\nc\nb\n  return 1\na\ndef f():\ndef f():\nü\nc\n😀\n  return 1\nc\ndef f():",
+     "b": "\nb\n\n\ndef f():\nx\n😀\ndef f():\nc\nb\n  return 1\na\ndef f():\ndef f():\nü\nc\n😀\nchanged\nc\nx\ndef f():"
+    }
+   ],
+   "width": 60,
+   "stat": " f0 | 6 +++++-\n 1 file changed, 5 insertions(+), 1 deletion(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "def f():\na\nx\nx\ndef f():\nc\na\nc\n😀\na\nb\n\nx",
+     "b": "def f():\na\nchanged\nx\ndef f():\nc\na\nc\n😀\na\nb\n\nx"
+    }
+   ],
+   "width": 30,
+   "stat": " dir/dir/f0 | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "x\nü\ndef f():\n😀\nc\n😀\n😀\nc\n  return 1\n😀\na\nc\n😀\nc\n\nx\n\nc\nb\na\ndef f():\nü\nb\nb",
+     "b": "x\nü\ndef f():\n😀\nc\n😀\n😀\ndef f():\nc\n  return 1\n😀\na\nc\n😀\nc\n\nü\nx\nc\nb\na\ndef f():\nü\nb\nb"
+    },
+    {
+     "path": "dir/dir/f1",
+     "a": "def f():\na\n  return 1\nb\n\nb\n\na\nb\ndef f():\nc",
+     "b": "a\n  return 1\nb\n\nb\n\na\nb\ndef f():"
+    }
+   ],
+   "width": 30,
+   "stat": " dir/dir/f0 | 3 ++-\n dir/dir/f1 | 2 --\n 2 files changed, 2 insertions(+), 3 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "def f():\n\ndef f():\nü\nc\na\n  return 1\n  return 1\ndef f():\nx\nb\n  return 1\n  return 1\n😀\na\nü\na\ndef f():",
+     "b": "def f():\n\ndef f():\nü\nc\na\n  return 1\n  return 1\nx\nb\n  return 1\n  return 1\n😀\na\nü\na"
+    },
+    {
+     "path": "dir/dir/f1",
+     "a": "a\na\nc\nü\n\nc\ndef f():\nc\ndef f():\nc\n\nc\n  return 1\n\na\nb\nü\ndef f():\nc",
+     "b": "a\na\nchanged\nü\n\nc\ndef f():\nc\nc\n\nc\n  return 1\n\na\nb\nü\nchanged\nc"
+    }
+   ],
+   "width": 15,
+   "stat": " dir/dir/f0 | 2 -\n dir/dir/f1 | 5 +-\n 2 files changed, 2 insertions(+), 5 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "\na\nb\ndef f():\nx\n😀\ndef f():\ndef f():\n😀\nc\na\nx\nc\n\n  return 1\nx\ndef f():\n😀",
+     "b": "\na\nb\nchanged\n😀\ndef f():\ndef f():\nchanged\nc\nx\na\nx\nb\nchanged\n\n  return 1\nx\ndef f():\n😀\nx"
+    },
+    {
+     "path": "f1",
+     "a": "\nü\n😀\nc\ndef f():\n  return 1\n  return 1\n  return 1\ndef f():\na\ndef f():\n  return 1\nc\nc\ndef f():\nb\n\na\n\nb\n😀",
+     "b": "\nü\n😀\ndef f():\n  return 1\n  return 1\n  return 1\na\nchanged\n  return 1\nc\nc\ndef f():\nb\n\na\nb\n😀"
+    },
+    {
+     "path": "f2",
+     "a": "  return 1\nb\n  return 1\ndef f():\ndef f():\na\nc\n  return 1\nü\ndef f():\nx\na\n\nü\na\nx\na\na\ndef f():\nb\ndef f():\nx\nb",
+     "b": "  return 1\nb\n  return 1\ndef f():\ndef f():\nchanged\nc\n  return 1\nü\ndef f():\nx\na\n\nü\na\nx\n  return 1\nx\na\na\nchanged\nb\ndef f():\nx\nb"
+    }
+   ],
+   "width": 30,
+   "stat": " f0 | 10 ++++++----\n f1 |  5 +----\n f2 |  6 ++++--\n 3 files changed, 11 insertions(+), 10 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "😀\nb\n  return 1",
+     "b": "changed\nü\n  return 1\n  return 1"
+    },
+    {
+     "path": "dir/dir/f1",
+     "a": "a\n😀\nb\n😀\nü\n  return 1\nü\na\n😀\nb\n\nü\n\ndef f():\n\n\n",
+     "b": "x\na\n😀\nü\n  return 1\nü\na\n😀\nb\n\nü\nchanged\n\n\n"
+    },
+    {
+     "path": "dir/dir/f2",
+     "a": "😀\na\nü\n  return 1\n\na\nü\nb\nc\nb\nb\na\nc\nc\n  return 1",
+     "b": "a\nü\n  return 1\n\na\nü\nb\nc\nb\nb\na\nc\nc\n  return 1"
+    }
+   ],
+   "width": 30,
+   "stat": " f0         | 5 +++--\n dir/dir/f1 | 6 ++----\n dir/dir/f2 | 1 -\n 3 files changed, 5 insertions(+), 7 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "def f():\nü\nx\n  return 1\n\n\nx\na\n",
+     "b": "def f():\nü\n  return 1\nchanged\nx\n\nx\na\n\nchanged"
+    },
+    {
+     "path": "dir/f1",
+     "a": "",
+     "b": "def f():\n"
+    }
+   ],
+   "width": 15,
+   "stat": " f0     | 6 +++-\n dir/f1 | 1 +\n 2 files changed, 5 insertions(+), 2 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "x\nc\nü\nx",
+     "b": "x\nü"
+    },
+    {
+     "path": "dir/f1",
+     "a": "😀\ndef f():\ndef f():\n\n😀\nc\n  return 1",
+     "b": "x\n😀\nchanged\ndef f():\n\n😀\nc\nü\nc\nchanged"
+    },
+    {
+     "path": "dir/f2",
+     "a": "  return 1\nc\n\n😀\nx\na\n  return 1\na",
+     "b": "  return 1\nc\n\n😀\nx\na\na"
+    }
+   ],
+   "width": 30,
+   "stat": " dir/dir/f0 | 2 --\n dir/f1     | 7 +++++--\n dir/f2     | 1 -\n 3 files changed, 5 insertions(+), 5 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "\ndef f():\n😀\n\n😀\nx\ndef f():\ndef f():\n😀\ndef f():\nx\n\nü\n😀\nx\ndef f():\nx",
+     "b": "\ndef f():\n😀\n\nx\ndef f():\ndef f():\n😀\nc\ndef f():\nchanged\n\nü\n😀\ndef f():\nchanged"
+    }
+   ],
+   "width": 30,
+   "stat": " dir/dir/f0 | 7 +++----\n 1 file changed, 3 insertions(+), 4 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/f0",
+     "a": "😀\nü\n  return 1\nb\nü\n  return 1\nü\ndef f():\nx\na\n😀\nü\nx\n\na\nü\n😀\nx\n  return 1\nc\n😀",
+     "b": "😀\nü\n  return 1\nb\ndef f():\n😀\nü\n  return 1\nü\ndef f():\nx\na\n😀\nü\nx\n\nchanged\nü\n😀\nx\n  return 1\nc\n😀"
+    }
+   ],
+   "width": 15,
+   "stat": " dir/f0 | 4 +++-\n 1 file changed, 3 insertions(+), 1 deletion(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "b\n\nü\ndef f():\n\na\n\n😀\nc\nx",
+     "b": "b\n\nü\ndef f():\n\na\n\n😀\nc\nx"
+    }
+   ],
+   "width": 30,
+   "stat": " dir/dir/f0 | 0\n 1 file changed\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "",
+     "b": "changed\n  return 1\n  return 1"
+    }
+   ],
+   "width": 60,
+   "stat": " f0 | 3 +++\n 1 file changed, 3 insertions(+)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/dir/f0",
+     "a": "  return 1\na\nc\na\n  return 1\nx\n😀\n\nx",
+     "b": "  return 1\na\nc\na\n  return 1\n\nchanged"
+    },
+    {
+     "path": "dir/f1",
+     "a": "",
+     "b": "changed\nü\n"
+    }
+   ],
+   "width": 60,
+   "stat": " dir/dir/f0 | 4 +---\n dir/f1     | 2 ++\n 2 files changed, 3 insertions(+), 3 deletions(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "dir/f0",
+     "a": "a",
+     "b": "\nchanged"
+    }
+   ],
+   "width": 15,
+   "stat": " dir/f0 | 3 ++-\n 1 file changed, 2 insertions(+), 1 deletion(-)\n"
+  },
+  {
+   "files": [
+    {
+     "path": "f0",
+     "a": "x\nü\ndef f():\n  return 1\n  return 1\n  return 1\n  return 1\nx\n😀\n  return 1\n  return 1\nx\n  return 1\nx\n  return 1\nc\n  return 1\n😀",
+     "b": "x\nü\ndef f():\n  return 1\n  return 1\n  return 1\n  return 1\nx\n😀\n  return 1\n  return 1\nx\n  return 1\nx\n  return 1\nc\n😀"
+    }
+   ],
+   "width": 30,
+   "stat": " f0 | 1 -\n 1 file changed, 1 deletion(-)\n"
+  }
+ ]
+}

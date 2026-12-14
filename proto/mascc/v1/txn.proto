@@ -1,0 +1,528 @@
+// The primitives of mascc's SDK (spec/sdk.md): the transaction handle, observations, warnings, the lease of a
+// transaction, uncommitted reads, sync results, findings and the results of prepare, commit and abort.
+//
+// JSON names: the proto3 JSON name of every field is the camelCase name of the SDK types' JSON (spec/sdk.md) and
+// spec/schemas/*.json use. Where the shapes differ (line ranges, the observation and sync-result unions, enums), the
+// comment says so; spec/grpc.md lists them all.
+syntax = "proto3";
+
+package mascc.v1;
+
+import "google/protobuf/struct.proto";
+
+// A 1-based, inclusive range of lines. `start = end + 1` is the empty range before line `start`.
+// JSON: {"start": 3, "end": 7}; the SDK types write it as the array [3, 7].
+message LineRange {
+  int64 start = 1;
+  int64 end = 2;
+}
+
+// A workspace: an isolated copy of the repository where one piece of work happens (spec/store.md §7). Its kind is the
+// only part of mascc that knows where it is and how to reach it.
+message Workspace {
+  // Stable, unique across machines; never a path.
+  string id = 1;
+  // The repository it is a copy of (the key of the repository's state directory).
+  string repository = 2;
+  // "git-worktree" | "clone" | "sandbox"; an open set.
+  string kind = 3;
+  // The machine (or sandbox) it is on.
+  string machine = 4;
+  // Its meaning depends on the kind: for git-worktree, the worktree's root (absolute); opaque otherwise.
+  string locator = 5;
+  // The branch its work lands on, when the store knows it.
+  optional string target = 6;
+  // The user who owns it (spec/grpc.md "Identity"): the user of the token that registered it, or the coordinator's own
+  // user for a workspace of its machine.
+  optional string user = 7;
+}
+
+// One transaction as `Begin` resolved it. A handle names the transaction by its fields: it is valid on any
+// connection to the same store and after a server restart (there is no connection-local key).
+message TxnHandle {
+  reserved 2, 6;
+  reserved "worktree", "machine";
+  // The workspace's open transaction; absent until its first observation.
+  optional int64 id = 1;
+  // The transaction's workspace. A server serves only the workspaces of its own machine for now: a handle whose
+  // workspace is on another machine, or one the store doesn't know, is refused (`not-a-workspace`).
+  string workspace_id = 7;
+  string session = 3;
+  optional string agent = 4;
+  optional string task = 5;
+}
+
+// The agent read a file, or part of it.
+message ReadObservation {
+  // Relative to the transaction's workspace, or absolute.
+  string path = 1;
+  // The lines it saw, in the coordinates of the version it read. Absent: the whole file.
+  LineRange lines = 2;
+  // The text it read. Absent: the file as it is on disk now.
+  optional string content = 3;
+  // The git blob id of the version it read. Absent: computed from `content`.
+  optional string version_before = 4;
+}
+
+// The tool call that made a change: its name and input, e.g. "Edit" and {file_path, old_string, new_string}.
+message ToolCall {
+  string name = 1;
+  // The tool's input, as the harness gave it: its shape is the harness's.
+  google.protobuf.Value input = 2;
+}
+
+// The agent changed a file. Give `before` when you can: it tells mascc which lines and symbols changed.
+message WriteObservation {
+  string path = 1;
+  // The text before the write.
+  optional string before = 2;
+  // The write created the file (the SDK types' `before: null`).
+  bool created = 3;
+  // The text after the write. Absent: the file as it is on disk now.
+  optional string after = 4;
+  // The write deleted the file (the SDK types' `after: null`).
+  bool deleted = 5;
+  // The new lines (after the write). Absent: computed from `before` and `after`.
+  LineRange lines = 6;
+  // The lines the write replaced (before it). Absent: computed from `before` and `after`.
+  LineRange old_lines = 7;
+  optional string version_before = 8;
+  optional string version_after = 9;
+  ToolCall tool = 10;
+}
+
+// The agent searched (grep, glob): at landing, mascc checks the search would still find the same files.
+message SearchObservation {
+  // A regular expression (grep), or a glob pattern when `glob` is true.
+  string pattern = 1;
+  // The files it found, relative to the workspace or absolute.
+  repeated string matches = 2;
+  // Where it searched. Absent: the whole workspace.
+  optional string path = 3;
+  bool glob = 4;
+}
+
+// One thing an agent did. JSON: {"read": {...}}, {"write": {...}} or {"search": {...}}; the SDK types write
+// {"kind": "read", ...} with the fields beside `kind`.
+message Observation {
+  oneof kind {
+    ReadObservation read = 1;
+    WriteObservation write = 2;
+    SearchObservation search = 3;
+  }
+}
+
+// Who made a change.
+message Source {
+  reserved 2;
+  reserved "worktree";
+  optional string agent = 1;
+  // Where the other work is: its workspace's locator.
+  optional string workspace = 3;
+}
+
+// What an invalidation invalidates: one read or call of the transaction, with the two versions.
+message InvalidatedRead {
+  string path = 1;
+  optional string symbol = 2;
+  // "read" (it read the file) or "call" (its code calls the changed symbol, in `use_path`).
+  string via = 3;
+  LineRange lines = 4;
+  optional string use_path = 5;
+  // The git blob id of the version this transaction read.
+  optional string version_read = 6;
+  // The git blob id of the new version, or the target commit that has it.
+  optional string version_now = 7;
+}
+
+// An invalidation: another transaction changed code this one read or calls.
+message Warning {
+  // Usually "stale_read" or "ww"; also "checkpoint", "landing", "refresh".
+  string kind = 1;
+  // "high", "medium", "low" or "info".
+  string severity = 2;
+  // The workspace-relative path of the file concerned.
+  optional string path = 3;
+  // The changed symbol that matters most, e.g. "parse" or "Cart.total".
+  optional string symbol = 4;
+  // What changed about it: "signature", "returns", "body" or "exports".
+  optional string facet = 5;
+  // Who changed it. (Named `source` here: `from` is a keyword in Python.)
+  Source source = 6 [json_name = "from"];
+  // The sentence the agent reads.
+  string text = 7;
+  // False for warnings recorded but judged unable to affect the work.
+  bool relevant = 8;
+  // Milliseconds since the epoch.
+  int64 created_at = 9;
+  InvalidatedRead read = 10;
+  // The store revision it was delivered at: it holds as of that revision.
+  optional int64 as_of = 11;
+  // What a diff cannot tell. Unset for a warning about the transaction's own work (a sync, a
+  // checkpoint, a landing's result).
+  Envelope envelope = 12;
+  // The hunks of the change that concern this transaction (a warning judged by names), with a few lines around them.
+  repeated Hunk hunks = 13;
+  // How many more hunks the change has (`mascc diff --uncommitted <path>` shows them all).
+  int64 more_hunks = 14;
+  // How it was delivered (the policy's `signals.delivery`): "interrupt", "digest" or "silent".
+  string delivery = 15;
+}
+
+// One hunk of another work's change, as a warning shows it.
+message Hunk {
+  // The workspace-relative path of the changed file.
+  string path = 1;
+  // "@@ -5,1 +5,1 @@".
+  string header = 2;
+  // Its lines: " " unchanged, "-" removed, "+" added.
+  repeated string lines = 3;
+}
+
+// Who did a change.
+message EnvelopeWho {
+  optional string agent = 1;
+  // Set when it is another user than the recipient's.
+  optional string user = 2;
+  // Its workspace (the directory's name) and branch.
+  optional string workspace = 3;
+  optional string branch = 4;
+}
+
+// Why: the other work's task and newest commit message.
+message EnvelopeWhy {
+  optional string task = 1;
+  optional string commit_message = 2;
+}
+
+// One of the recipient's reads or written lines that the change touches.
+message Touch {
+  string path = 1;
+  LineRange lines = 2;
+  // "read", "wrote", "calls" (its code calls a changed function); matched by name only: "uses" (a line it wrote
+  // refers to a name of the change), "read-uses" (a line it read and then built on refers to one), "removes" (its own
+  // change removes a name the change adds a reference to).
+  string how = 3;
+  // The word or symbol.
+  optional string word = 4;
+}
+
+// Before or after the recipient's read and write, by store revision.
+message Order {
+  optional int64 change = 1;
+  optional int64 read = 2;
+  optional int64 write = 3;
+  // "after-write" (what it built is stale), "before-write", "after-read" (what it looked at changed),
+  // "before-read", "none".
+  string relation = 4;
+}
+
+// What a warning carries besides its text and its diff.
+message Envelope {
+  EnvelopeWho who = 1;
+  EnvelopeWhy why = 2;
+  // "uncommitted", "committed", "landed" or "dropped".
+  optional string state = 3;
+  // The other agent is still working on it.
+  optional bool active = 4;
+  repeated Touch why_you = 5;
+  Order order = 6;
+  // Already merged into the recipient's workspace.
+  optional bool merged = 7;
+  // A landing of the recipient's work now would be rejected for it.
+  optional bool blocks_landing = 8;
+  // How to see more, or clear it.
+  optional string todo = 9;
+  // News of another branch: the target the work is not on yet ("committed on feature/x, not on main"); unset once it
+  // has landed there, and for work of this repository's own agents.
+  optional string not_on = 10;
+}
+
+// The state of a transaction's store lease (spec/store.md §5.2).
+enum LeaseState {
+  LEASE_STATE_UNSPECIFIED = 0;
+  // Renewed by its session's activity.
+  LEASE_STATE_ACTIVE = 1;
+  // Locks and reservation released; still open and landable.
+  LEASE_STATE_EXPIRED = 2;
+  // No lease yet.
+  LEASE_STATE_NONE = 3;
+}
+
+// A transaction's store lease (not a server lease: see LeaseGrant).
+message TxnLease {
+  LeaseState state = 1;
+  // When it expires, or expired (ms since the epoch).
+  optional int64 expires_at = 2;
+  // The store revision of its last renewal.
+  optional int64 renewed_at = 3;
+}
+
+// Another transaction, as `Read` shows it.
+message PeerWork {
+  reserved 2;
+  reserved "worktree";
+  optional int64 txn_id = 1;
+  // Its workspace's locator.
+  string workspace = 5;
+  optional string branch = 3;
+  // "alice (workspace wt-a, branch a)".
+  string who = 4;
+}
+
+// A peer's last passing test run, and whether it came after its last change.
+message Green {
+  int64 at = 1;
+  optional string command = 2;
+  bool after_last_change = 3;
+}
+
+// One other transaction's version of the file or symbol.
+message PeerVersion {
+  PeerWork work = 1;
+  Green green = 2;
+  string path = 3;
+  optional string symbol = 4;
+  optional string renamed_from = 5;
+  // "uncommitted", "committed, not landed", or absent.
+  optional string state = 6;
+  optional double changed_at = 7;
+  // The text shown: the file's, or the symbol's. Absent: they deleted the file (or removed the symbol).
+  optional string text = 8;
+  LineRange lines = 9;
+  optional string file_text = 10;
+  // The git blob id.
+  optional string version = 11;
+}
+
+// A work that landed on the target, with who and the changed files it wrote.
+message LandedWork {
+  int64 txn_id = 1;
+  string agent = 2;
+  repeated string files = 3;
+}
+
+// The new form of a changed symbol.
+message AdaptNow {
+  string sig = 1;
+  optional string returns = 2;
+}
+
+// One of the work's own lines that uses a changed symbol: `at` is "path:line".
+message AdaptSite {
+  string at = 1;
+  // It still uses the old version. Absent: can't tell.
+  optional bool old = 2;
+}
+
+// A call the target added of code the work changed.
+message AdaptCaller {
+  string path = 1;
+  int64 line = 2;
+  string text = 3;
+}
+
+// A changed symbol the work must adapt to.
+message AdaptItem {
+  string symbol = 1;
+  string path = 2;
+  string change = 3;
+  AdaptNow now = 4;
+  repeated AdaptSite sites = 5;
+  repeated AdaptCaller callers = 6;
+}
+
+// The sync merged the target into the work.
+message SyncMerged {
+  string target = 1;
+  string from = 2;
+  string head = 3;
+  string tip = 4;
+  bool fast_forward = 5;
+  repeated string files = 6;
+  repeated LandedWork landed = 7;
+  repeated AdaptItem adapt = 8;
+  string text = 9;
+  int64 ms = 10;
+}
+
+// Why a sync did not merge.
+enum SyncSkipReason {
+  SYNC_SKIP_REASON_UNSPECIFIED = 0;
+  SYNC_SKIP_REASON_NOT_CLEAN = 1;
+  SYNC_SKIP_REASON_IN_PROGRESS_OP = 2;
+  SYNC_SKIP_REASON_BUDGET = 3;
+  SYNC_SKIP_REASON_POLICY = 4;
+  SYNC_SKIP_REASON_NO_CHANGE = 5;
+  SYNC_SKIP_REASON_NOT_RELEVANT = 6;
+  SYNC_SKIP_REASON_FAILED = 7;
+}
+
+// The sync did not merge.
+message SyncSkipped {
+  SyncSkipReason reason = 1;
+  optional string target = 2;
+  repeated string files = 3;
+  string detail = 4;
+  optional string text = 5;
+  int64 ms = 6;
+}
+
+// What a sync did. JSON: {"merged": {...}} or {"skipped": {...}}; the SDK types write {"result": "merged", ...}.
+message SyncResult {
+  oneof result {
+    SyncMerged merged = 1;
+    SyncSkipped skipped = 2;
+  }
+}
+
+// The other party of a finding.
+message FindingOther {
+  repeated string commits = 1;
+  optional int64 txn_id = 2;
+  optional string session_id = 3;
+  reserved 4;
+  reserved "worktree_root";
+  // Where the other work is: its workspace's locator.
+  optional string workspace = 5;
+}
+
+// A line that calls a changed definition.
+message Caller {
+  string path = 1;
+  int64 line = 2;
+  string text = 3;
+}
+
+// A finding (spec/findings.md, spec/schemas/finding.json), without `callIds` (store ids).
+message Finding {
+  // The rule, e.g. "stale_read", "ww", "breaks_callers".
+  string kind = 1;
+  string severity = 2;
+  int64 txn_id = 3;
+  optional string path = 4;
+  LineRange lines = 5;
+  LineRange other_lines = 6;
+  // "lines", "symbol", "file" or "unknown".
+  string precision = 7;
+  bool live = 8;
+  FindingOther other = 9;
+  string message = 10;
+  repeated string symbols = 11;
+  optional string def_path = 12;
+  repeated Caller callers = 13;
+  optional string direction = 14;
+  optional string violation = 15;
+  // "error" or "warn", when a policy was applied.
+  optional string level = 16;
+  repeated string diff = 17;
+}
+
+// One landing check's run.
+message CheckRun {
+  string command = 1;
+  // "setup", "policy", "accumulated" or "accept".
+  string source = 2;
+  bool ok = 3;
+  optional int32 code = 4;
+  int64 ms = 5;
+  bool timed_out = 6;
+  string output = 7;
+}
+
+// A checkpoint held back from a partial landing, and why.
+message Held {
+  string commit = 1;
+  string subject = 2;
+  string why = 3;
+}
+
+// landing.reads: read-set: what the candidate's check looked at.
+message ReadVersion {
+  int64 lines_checked = 1;
+  int64 uses = 2;
+}
+
+// The work had landed already when this landing was asked for: who landed it, when, and as which commit.
+message AlreadyLanded {
+  // `mascc land`, `commit()`, or `mascc's automatic landing (automation.landing: on-turn)`.
+  string by = 1;
+  // When it landed (epoch ms).
+  optional int64 at = 2;
+  // The commit it landed as (the candidate the target moved to).
+  optional string commit = 3;
+}
+
+// The work was prepared: against which tip, and whether the target moved since.
+message PreparedInfo {
+  optional string base = 1;
+  bool moved = 2;
+}
+
+// A commit of the history the target doesn't have.
+message ForeignCommit {
+  string sha = 1;
+  string subject = 2;
+}
+
+// The workspace started from history the target doesn't have (spec/cli.md, `mascc land`).
+message ForeignBase {
+  string base = 1;
+  repeated ForeignCommit commits = 2;
+  optional string from = 3;
+}
+
+// What a landing decided. JSON: the enum's name ("LAND_OUTCOME_WOULD_LAND"); the SDK types write "would-land".
+enum LandOutcome {
+  LAND_OUTCOME_UNSPECIFIED = 0;
+  LAND_OUTCOME_LANDED = 1;
+  LAND_OUTCOME_REJECTED = 2;
+  LAND_OUTCOME_WOULD_LAND = 3;
+  LAND_OUTCOME_DEFERRED = 4;
+  LAND_OUTCOME_PARTIAL = 5;
+}
+
+// What a commit did (`mascc land`'s result, spec/schemas/land.json). A rejection is a result, not an error.
+message LandResult {
+  int64 txn_id = 1;
+  optional string branch = 2;
+  string target = 3;
+  LandOutcome result = 4;
+  optional string reason = 5;
+  // Findings that blocked landing.
+  repeated Finding blocking = 6;
+  int64 below_threshold = 7;
+  repeated CheckRun checks = 8;
+  int64 attempts = 9;
+  // The target tip the (last) candidate was built on, and the candidate commit.
+  optional string target_tip = 10;
+  optional string candidate = 11;
+  int64 notified = 12;
+  // Files whose merge conflicts were only concurrent additions of new definitions, resolved by keeping both.
+  repeated string resolved = 13;
+  // Deferred: the open transactions this one waits for.
+  repeated int64 waits_for = 14;
+  // Rejected: files reserved for this transaction's task (starvation guard).
+  repeated string reserved = 15;
+  // Partial: the branch commits that landed, and those held back with why.
+  repeated string landed_checkpoints = 16;
+  repeated Held held = 17;
+  // The target tips the work was validated against, one per attempt.
+  repeated string validated_at = 18;
+  ReadVersion read_version = 19;
+  // A detached-HEAD workspace was put on this branch to land.
+  optional string adopted = 20;
+  ForeignBase foreign_base = 21;
+  PreparedInfo prepared = 22;
+  // False: no hook and no observation saw this work, so it was judged from its diff alone and stale reads were not
+  // checked. Unset: its reads were recorded.
+  optional bool reads_recorded = 23;
+  // One sentence a harness can show a person as it is: what happened, and for work that did not land, the main
+  // reason (the most severe blocking finding, else the first failed check, else `reason`), with how many more.
+  // "The changes were not landed in main: pkg/geo.py: main has a call of area that your change breaks (…)."
+  string summary = 24;
+  // Set when the work had landed already (another caller's landing, or mascc's own automatic one, or the same call
+  // sent again after its connection was lost): `result` is landed, and nothing was done now (spec/sdk.md "Landing
+  // work twice").
+  AlreadyLanded already_landed = 25;
+}

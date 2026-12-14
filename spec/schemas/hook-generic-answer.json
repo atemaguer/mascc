@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hook-generic-answer.json",
+  "title": "mascc hook --agent generic: the answer on stdout",
+  "description": "The answer to one valid generic event (spec/hooks.md §12): always one JSON object, also when there is nothing to say or mascc is not set up where the event happened. The host decides what reaches the agent: `context` is the text a Claude Code agent would get as additionalContext; `warnings` are the same warnings as data.",
+  "type": "object",
+  "required": ["warnings", "context"],
+  "additionalProperties": false,
+  "properties": {
+    "warnings": {
+      "type": "array",
+      "items": { "$ref": "warning.json" },
+      "description": "The warnings this answer delivered (and marked delivered), in delivery order: the objects of `MASCC_ANSWER=full` (spec/hooks.md \"The answer for a host\"). [] when none."
+    },
+    "context": { "type": "string", "description": "The text for the agent, as a Claude Code answer carries it (warnings, sync results, notes); \"\" when none. A call with several paths: the parts' texts, each once, separated by a blank line." },
+    "decision": {
+      "enum": ["allow", "deny", "ask"],
+      "description": "pre only (always there for pre, never for other events): deny or ask when a write lease another work holds covers a file the call would write under a deny or ask path rule; else allow. A call with several paths: the strongest of its parts (deny, then ask)."
+    },
+    "reason": { "type": "string", "description": "With deny or ask: why, for the agent or the person asked." }
+  }
+}
