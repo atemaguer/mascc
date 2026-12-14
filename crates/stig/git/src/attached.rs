@@ -188,6 +188,10 @@ pub fn labels_at(locator: &str) -> Option<String> {
 /// directory, which are the host's business): its labels, or `an attached work` when it has none. None: `locator` is not
 /// an attached directory this process knows.
 pub fn name_at(locator: &str) -> Option<String> {
+    // Another host's workspace has no locator here: "" is no directory (not the current one).
+    if locator.is_empty() {
+        return None;
+    }
     let o = crate::gitinfo::overlay_of(locator)?;
     let a: Attachment = serde_json::from_str(&fs::read_to_string(o.git_dir.join(META_FILE)).ok()?).ok()?;
     Some(a.labels().unwrap_or_else(|| "an attached work".into()))
@@ -196,6 +200,9 @@ pub fn name_at(locator: &str) -> Option<String> {
 /// The agent the attach of the attached work at `locator` gave (`--agent`). None: none was given, or `locator` is not an
 /// attached directory this process knows.
 pub fn agent_at(locator: &str) -> Option<String> {
+    if locator.is_empty() {
+        return None;
+    }
     let o = crate::gitinfo::overlay_of(locator)?;
     let a: Attachment = serde_json::from_str(&fs::read_to_string(o.git_dir.join(META_FILE)).ok()?).ok()?;
     a.agent.filter(|a| !a.trim().is_empty())

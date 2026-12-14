@@ -23,6 +23,7 @@ pub mod generic;
 pub mod green;
 pub mod hook;
 pub mod idle;
+pub mod local_ids;
 pub mod log;
 pub mod payload;
 pub mod prepared;

@@ -67,7 +67,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
                     return Ok(1);
                 }
             };
-            let (text, n) = mascc_stig_hooks::log::export(&db, p.str("host"), since, floor).map_err(crate::Error::Msg)?;
+            let (text, n) = mascc_stig_hooks::log::export(&ctx, &db, p.str("host"), since, floor).map_err(crate::Error::Msg)?;
             let host = match p.str("host") {
                 Some(h) => h.to_string(),
                 None => mascc_stig_store::log::store_host(&db)?,

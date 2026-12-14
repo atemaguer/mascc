@@ -254,3 +254,11 @@ mascc computes on your machine, never text, command output, prompts or search pa
 attach records it, and nothing loosens it (a repository's `sync.content` can only tighten it, to `metadata`). Other
 hosts then warn about such work by its lines and by the reported symbols, say so in each finding's `precision`
 (`lines`, `names`), and never land it: its host does ([spec/distributed.md](../spec/distributed.md) §7).
+
+**Nothing machine-local, whichever you choose.** Anyone who can fetch `refs/mascc/*` reads the log, so under `full`
+and `metadata` alike it names files relative to the work's directory and never where things are on your machine: no
+absolute path (a file outside the work's directory is left out), no transcript path, no workspace directory, no
+process id, and your home directory, the store and your repositories' directories are replaced where a command or
+its output names them (`~`, `<store>`, `<repo>`). A workspace's user is published only when a token or gateway names
+it, never your login. What an agent itself typed or a tool printed (a login name in a command's output) is content:
+`full` publishes it as it is ([spec/distributed.md](../spec/distributed.md) §7 "Machine-local identifiers").

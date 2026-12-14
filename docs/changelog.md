@@ -54,6 +54,11 @@ systems. This page lists what changes from one release to the next.
   per work and never loosened: a repository's policy can only tighten it. Other hosts judge such a work by its lines
   and the reported symbols, and their findings say so (`precision` `lines`, `names`); only its host lands it
   ([spec/distributed.md](../spec/distributed.md) §7, store schema 18).
+- **No machine-local identifier leaves a host** (stig): under both content policies an exported log entry names paths
+  relative to its work's directory (a file outside it is left out) and carries no transcript path, workspace
+  directory, process id or login; the host's home, store and repository directories are replaced where a command or a
+  tool's output names them. Other hosts judge the work as before and name it by its agent
+  ([spec/distributed.md](../spec/distributed.md) §7 "Machine-local identifiers").
 - **One task is one work across hosts** (stig): when a task's attempt moves to another host, that host's `workspace
   attach --task` continues the same work (its id, its workspace, its queued warnings and their ids), and the first host
   stops treating it as its own at its next sync. One task's works on two hosts never warn each other. `mascc workspace release

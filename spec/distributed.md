@@ -209,7 +209,8 @@ host needs to record it as this one did, never reading its workspace):
   searches, `AccessRecord`s), `denied` (PreToolUse: the reason a write lock denied it);
 - `shown`: the warnings this event delivered, as every host can find them: `{session, kind, path, work, other}`
   (the session told, the finding id, the path, and the two works by global id);
-- `workspace`: `{id, kind, machine, locator}`.
+- `workspace`: `{id, kind, machine, locator}` (`locator`: in the store only; an export drops it, §7 "Machine-local
+  identifiers").
 
 Every hook event recorded in a workspace is logged: of a harness's hook, a generic host's, one a server ran, and a
 clone's event a coordinator applied (the coordinator is the host that recorded it).
@@ -217,13 +218,14 @@ clone's event a coordinator applied (the coordinator is the host that recorded i
 **`txn`**: an event of a work of this host (a row of `txn_event`: `begin`, `refresh`, `prepare`, `commit`, `abort`,
 `expire`, `attach`, `hold`, `resume`, …): `event`, `detail` (its `detail_json`), and `work`, the work as it is then:
 `{id (global), branch, baseCommit, status, beganAt, endedAt, policy, taskKey, content, currentHost, workspace: {id, kind, machine,
-locator, branch, baseCommit, target, origin, name, taskKey, createdAt, removedAt, user}}` (`content`: `full` or
+locator, branch, baseCommit, target, origin, name, taskKey, createdAt, removedAt, user}}` (`locator` in the store
+only, §7 "Machine-local identifiers"; `user`: set only when given explicitly, below; `content`: `full` or
 `metadata`, §7; a host that applies it records it, only ever tightening; `currentHost`: the host that continues the
 work, §2 "A work's current host", `""` when released). Every `txn_event` of a work this host continues is logged,
 whatever recorded it (the hook, a command, the background runner).
 
 **`state`** (§7): a work's files under `sync.content: metadata`, as its host computed them from the text it has:
-`{workspace: {id, kind, machine, locator}, base, files: [{path, base, blob, hunks, symbols}], content: "metadata"}`.
+`{workspace: {id, kind, machine}, base, files: [{path, base, blob, hunks, symbols}], content: "metadata"}`.
 `files` is a host-supplied state ([hooks.md](hooks.md) §12, §11 item 6): each file that differs from `base`, its blob
 ids and hunks, cumulative; `symbols` (when the file is in a language mascc parses): `changed` (the base's definitions
 whose signature it changed or that it removed: `{qualname, name, kind, change: "changed"|"removed", lines}`), `touched`
@@ -534,14 +536,55 @@ read makes the sync fail (it decides what may leave the host).
 
 | Entry | Kept | Dropped |
 |---|---|---|
-| `hook` payload (`input`) | `hook_event_name`, `session_id`, `agent_id`, `agent_type`, `tool_name`, `tool_use_id`, `cwd`, `transcript_path`, `model`, `duration_ms`, `worktree_path`, `turn_id`, `prompt_id`, `source`, `permission_mode`, `stop_hook_active`, the generic hook's `mascc_harness`, `mascc_state` (blob ids and hunks), `mascc_version`; `tool_input`'s `file_path`, `path`, `paths`, `notebook_path`, `offset`, `limit`, `cell_id`, `edit_mode`, `replace_all`, `run_in_background`; `tool_calls`' `tool_use_id`, `tool_name` and reduced `tool_input` | everything else: `tool_response`, a prompt, a message, a command, the text an edit or a write gives, a search's pattern; a failed call's `error` becomes `withheld (sync.content: metadata)` |
+| `hook` payload (`input`) | `hook_event_name`, `session_id`, `agent_id`, `agent_type`, `tool_name`, `tool_use_id`, `cwd`, `model`, `duration_ms`, `worktree_path`, `turn_id`, `prompt_id`, `source`, `permission_mode`, `stop_hook_active`, the generic hook's `mascc_harness`, `mascc_state` (blob ids and hunks), `mascc_version`; `tool_input`'s `file_path`, `path`, `paths`, `notebook_path`, `offset`, `limit`, `cell_id`, `edit_mode`, `replace_all`, `run_in_background`; `tool_calls`' `tool_use_id`, `tool_name` and reduced `tool_input` | everything else: `tool_response`, a prompt, a message, a command, the text an edit or a write gives, a search's pattern; a failed call's `error` becomes `withheld (sync.content: metadata)` |
 | `hook` `capture.preState` | the files' paths, existence, blob ids and line counts, edit ranges, watched and dirty paths | `texts` (pre-images) |
-| `hook` `capture.accesses` | mode, resource, line ranges, blob ids (`version_before`, `version_after`), `detail`'s scalars `via`, `created`, `binary`, `ranges`, `source`, `approx`, `opaque`, `traced`, `background`, `kind`, `op`, `pid`, `cell_id`, `edit_mode`, `deleted`, `precision` | a search's access (its pattern and matches), a command, the text written, any other `detail` |
-| `txn` `detail` | the scalars `target`, `landed`, `base`, `head`, `base_commit`, `from`, `to`, `via`, `explicit`, `until`, `lease_expires_at`, `idle_ms`, `after_ms`, `auto`, `by`, `origin`, `dir`, `fromBase`, `branch`, `commit`, `callId`, `reason` | any other field (findings, diffs, messages) |
+| `hook` `capture.accesses` | mode, resource, line ranges, blob ids (`version_before`, `version_after`), `detail`'s scalars `via`, `created`, `binary`, `ranges`, `source`, `approx`, `opaque`, `traced`, `background`, `kind`, `op`, `cell_id`, `edit_mode`, `deleted`, `precision` | a search's access (its pattern and matches), a command, the text written, any other `detail` |
+| `txn` `detail` | the scalars `target`, `landed`, `base`, `head`, `base_commit`, `from`, `to`, `via`, `explicit`, `until`, `lease_expires_at`, `idle_ms`, `after_ms`, `auto`, `by`, `origin`, `fromBase`, `branch`, `commit`, `callId`, `reason` | any other field (findings, diffs, messages) |
 | `state` | paths, blob ids, hunks, symbol names, kinds and lines | (never has text) |
 
 Paths, line ranges, blob ids, branch names and symbol **names** do leave the host: they are what the other hosts judge
 by. The store keeps what it recorded; the reduction is at export, by every transport and by `mascc sync export`.
+Under either policy the paths are relative and no machine-local identifier is left (below): the table's `cwd`,
+`worktree_path` and tool input paths are relative to the work's root, an access outside it is not there, and no entry
+has a `transcript_path`, a `locator`, a `detail.dir` or a `detail.pid`.
+
+**Machine-local identifiers** (crates/stig/hooks `local_ids.rs`; review M10). Anyone who can fetch `refs/mascc/*` reads
+the log (a public repository), so under **both** policies an exported entry names files, lines and symbols, never where
+they are on its host's disk, who is logged in there, or which process did it. At export, after the policy's
+reduction, by every transport and by `mascc sync export` (the store keeps what it recorded):
+
+| What | In the store | Exported |
+|---|---|---|
+| a hook payload's `cwd`, `worktree_path`; a tool input's `file_path`, `path`, `paths`, `notebook_path` (of the call and of each call of a batch) | absolute, as the harness gave them | relative to the **work's root** (its workspace's directory, else the repository's root; the root itself is `.`); a path outside the root is not published (the field, or the element of `paths`, is dropped) |
+| a hook payload's `transcript_path` (any `*transcript_path`) | as given | dropped |
+| `capture.preState` `files[].abs`, `texts`' keys, `watched` | absolute | relative to the root; a file outside it dropped |
+| `capture.accesses` | an `external` resource has an absolute path; a traced access's `detail.pid` | an access to a file outside the root (`external`, or any absolute path) dropped; `pid` dropped |
+| a workspace's `locator` (`hook` and `state` entries' `workspace`, `txn` entries' `work.workspace`) | its directory on its host | dropped: another host knows the workspace by its id, kind, machine and name, and records an empty locator |
+| a workspace's `user` | the user a TCP token or a gateway's sandbox names (`mascc serve`, [grpc.md](grpc.md) "Identity"), else null | as stored: never the login name (`USER`, `LOGNAME`) of the host's process, which is not stored |
+| a `txn` entry's `detail` | `dir` (an attach's directory), `from` (the directory attached before) | `dir` dropped; any other absolute path in it relative to the root, else dropped |
+| every other string (`full`: a command, a tool's output, a prompt, a message, a finding) | as recorded | this host's directories replaced where they appear as whole directories: the work's root by the relative path, another workspace of this host by `<ws-…>`, the repository's root by `<repo>`, its git directory by `<git-dir>`, the store by `<store>`, mascc's home by `<mascc-home>`, the home directory (`HOME`) by `~`, each also in its resolved form (`/var` and `/private/var`) |
+
+The rest carries none: the **host** id is the store's `meta.host` (`MASCC_MACHINE` of the process that made the
+store, else `local`, §2), never the machine's hostname; the **store id** (`Mascc-Store`) is a hash; batch and
+work-in-progress commits are by `mascc <mascc@localhost>` with the trailers `Mascc-Host`, `Mascc-Store`, `Mascc-From`,
+`Mascc-To`, `Mascc-Hlc` (the log) and `Mascc-Host`, `Mascc-Store` (wip) and their first parent's `Mascc-Head`,
+`Mascc-Branch`, `Mascc-Target`, `Mascc-Status` (paths relative to the workspace, as `git status --short` gives
+them); ref names are host ids and workspace ids (a hash of kind, machine and locator: no path); `refs.json` holds ref
+names and object ids; `sync rehost` renames the host id only. The remote's own identity is not published. What a
+host chose to publish as **content** under `full` is published as it is: a file's text in a work-in-progress commit,
+and a login name or a path the agent typed or a tool printed that is not one of the directories above (a login is not
+replaced in free text: a short login is a common word, and replacing it would change the code quoted).
+
+What another host shows instead of a locator: a warning names another host's live work as `another agent (txn #<id>)`
+(on one machine: `workspace <dir name>`); `workspaceName` is the workspace's `name`, else empty; a workspace of another
+machine is never "gone" by its directory (whether it is there is its kind's question: an attachment of this store, a
+clone's wip ref, a worktree on this machine), so nothing that applies the log needs the locator.
+
+*Tests:* conformance `distributed_metadata.rs` `under_metadata_no_machine_local_identifier_leaves_the_host`,
+`under_full_no_machine_local_identifier_leaves_the_host` (a host with a distinctive home directory, login and store:
+no object on the remote, of any kind, no ref name, no `refs.json` and no `sync export` names any of them or a
+workspace's absolute path; the other host's findings are those it had before); mascc-stig-hooks `local_ids.rs` unit
+tests.
 
 **What the other hosts lose**, and how their findings say so (`precision`, [hooks.md](hooks.md)):
 

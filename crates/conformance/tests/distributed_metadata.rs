@@ -38,11 +38,15 @@ struct Host<'a> {
 
 impl<'a> Host<'a> {
     fn new(sb: &'a Sandbox, remote: &Path, name: &'static str) -> Host<'a> {
-        let home = sb.base.join(format!("host-{name}")).join(".mascc");
+        Host::with(sb, remote, name, sb.base.join(format!("host-{name}")).join(".mascc"), vec![])
+    }
+
+    /// A host whose state directory is `home` (`MASCC_HOME`), its processes with `extra` in their environment.
+    fn with(sb: &'a Sandbox, remote: &Path, name: &'static str, home: PathBuf, extra: Vec<(String, String)>) -> Host<'a> {
         fs::create_dir_all(&home).unwrap();
         let repo = sb.base.join(format!("host-{name}")).join("repo.git");
         git(&sb.base, &["clone", "-q", "--bare", remote.s(), repo.s()]);
-        let h = Host { sb, name, home, repo, extra: vec![] };
+        let h = Host { sb, name, home, repo, extra };
         let r = h.mascc(&["setup", "--no-hooks"]);
         assert_eq!(r.code, 0, "setup on {name}: {}{}", r.stdout, r.stderr);
         h
@@ -370,4 +374,167 @@ fn a_reported_symbol_list_tells_another_host_of_a_signature_change() {
     assert!(!skew.is_empty(), "Bob's new call of foo against Alice's reported change: {p:#}");
     assert!(skew.iter().all(|f| f["precision"] == "names"), "judged from the list, and says so: {skew:#?}");
     assert!(skew.iter().any(|f| f["message"].as_str().unwrap_or("").contains("as its host reports it")), "{skew:#?}");
+}
+
+/// The login of the host whose log must not name it (spec/distributed.md §7 "Machine-local identifiers").
+const LOGIN: &str = "zq7login";
+
+/// What no exported string may contain: every directory of the sandbox (the hosts' home and store directories, their
+/// repositories and workspaces are all under it), in each of its forms, and the login.
+fn machine_local(sb: &Sandbox) -> Vec<String> {
+    let mut v = vec![LOGIN.to_string(), sb.base.s().to_string()];
+    if let Ok(c) = fs::canonicalize(&sb.base) {
+        v.push(c.to_string_lossy().into_owned());
+    }
+    v
+}
+
+fn assert_clean(what: &str, text: &str, local: &[String]) {
+    for l in local {
+        assert!(!text.contains(l.as_str()), "{what} names {l:?}:\n{text}");
+    }
+}
+
+/// Every string a host published: each object on the remote (log batches, commits with their messages and trailers,
+/// trees, the work-in-progress commits and their content), the remote's ref names.
+fn assert_remote_clean(remote: &Path, local: &[String]) {
+    for (oid, kind, bytes) in every_object(remote) {
+        assert_clean(&format!("{kind} {oid} on the remote"), &String::from_utf8_lossy(&bytes), local);
+    }
+    assert_clean("the remote's refs", &mascc_refs(remote).join("\n"), local);
+}
+
+/// The log entries on the remote of `host`, newest batch last.
+fn remote_log(remote: &Path, host: &str) -> Vec<Value> {
+    let tip = format!("refs/mascc/hosts/{host}/log");
+    let commits = git(remote, &["rev-list", "--reverse", "--first-parent", &tip]);
+    commits.lines().flat_map(|c| git(remote, &["cat-file", "blob", &format!("{c}:events.jsonl")]).lines().skip(1).map(|l| serde_json::from_str::<Value>(l).unwrap()).collect::<Vec<_>>()).collect()
+}
+
+/// (kind, path, lines, precision) of each finding of a report, sorted.
+fn judged(v: &Value) -> Vec<(String, String, String, String)> {
+    let mut found = vec![];
+    collect_findings(v, &mut found);
+    let mut out: Vec<(String, String, String, String)> = found
+        .iter()
+        .map(|f| (f["kind"].as_str().unwrap_or_default().to_string(), f["path"].as_str().unwrap_or_default().to_string(), f["lines"].to_string(), f["precision"].as_str().unwrap_or_default().to_string()))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Alice's host (ha) has a distinctive home directory (`HOME`), login (`USER`, `LOGNAME`) and store; her work is under
+/// `content`. She reads, changes a line Bob read, writes a file, runs a command naming her workspace and her home by
+/// absolute path, reads a file of her home (outside her workspace) and searches her workspace by its absolute path. After
+/// ha's sync, nothing it published names the home directory, the login, the store, the workspace's absolute path or
+/// any other directory of the sandbox: not a log entry, a commit message or trailer, a ref name, `refs.json`, or `mascc
+/// sync export`. The paths it names are relative to her workspace; the read outside it is not published. Bob (hb) is
+/// judged as before: warned that the line he read changed, then of the line both changed, by lines (metadata) or with
+/// her text quoted (full).
+fn no_machine_local_identifier_leaves_the_host(content: &str) {
+    let (sb, remote, base) = world();
+    let home = sb.base.join(format!("home-{LOGIN}"));
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join("private.txt"), "a note of the host's\n").unwrap();
+    let extra = vec![("HOME".to_string(), home.s().to_string()), ("USER".to_string(), LOGIN.to_string()), ("LOGNAME".to_string(), LOGIN.to_string())];
+    let ha = Host::with(&sb, &remote, "ha", sb.base.join(format!("store-{LOGIN}")), extra);
+    let hb = Host::new(&sb, &remote, "hb");
+    let (da, a) = ha.attach("attempt-a", &base, "t/alice", &["--content", content]);
+    assert_eq!(a["content"], content, "{a:#}");
+    let ida = a["id"].as_str().unwrap().to_string();
+    let (db_, b) = hb.attach("attempt-b", &base, "t/bob", &[]);
+    let idb = b["id"].as_str().unwrap().to_string();
+    let alice = ha.agent("s-alice", &da, &ida, "t/alice");
+    let bob = hb.agent("s-bob", &db_, &idb, "t/bob");
+    let local = machine_local(&sb);
+
+    // Bob reads the line first.
+    bob.start();
+    bob.read("docs/notes.txt");
+    hb.sync(&[]);
+
+    alice.start();
+    alice.read("docs/notes.txt");
+    alice.edit("docs/notes.txt", "the rate is 100", "the rate is 101");
+    alice.write("src/new.py", "KEY = 1\n");
+    let cmd = format!("ls {}/src {}", da.s(), home.s());
+    let out = format!("{}/src/app.py\n{}/private.txt\n", da.s(), home.s());
+    alice.bash(&cmd, || out.clone());
+    let private = home.join("private.txt");
+    alice.call("Read", json!({"file_path": private.s()}), || json!({"type": "text", "file": {"filePath": private.s(), "content": "a note of the host's\n", "numLines": 1, "startLine": 1, "totalLines": 1}}));
+    alice.call("Grep", json!({"pattern": "rate", "path": da.s(), "output_mode": "files_with_matches"}), || json!({"mode": "files_with_matches", "filenames": [da.join("docs/notes.txt").s()], "numFiles": 1}));
+    let r = ha.sync(&[]);
+    assert_eq!(r["push"], "pushed", "{r:#}");
+    if content == "full" {
+        assert!(mascc_refs(&remote).iter().any(|r| r.starts_with("refs/mascc/wip/")), "full publishes the work in progress: {:?}", mascc_refs(&remote));
+    }
+    assert_remote_clean(&remote, &local);
+
+    // What the log names instead: paths relative to the workspace, no transcript, no locator, no pid.
+    let log = remote_log(&remote, "ha");
+    let text: String = log.iter().map(Value::to_string).collect::<Vec<_>>().join("\n");
+    let payloads: Vec<Value> = log.iter().filter(|e| e["kind"] == "hook").map(|e| serde_json::from_str::<Value>(e["body"]["input"].as_str().unwrap()).unwrap()).collect();
+    assert!(payloads.iter().any(|p| p["tool_input"]["file_path"] == "docs/notes.txt"), "{payloads:#?}");
+    assert!(payloads.iter().all(|p| p.get("transcript_path").is_none()), "{payloads:#?}");
+    assert!(payloads.iter().filter_map(|p| p["cwd"].as_str()).all(|c| c == "."), "{payloads:#?}");
+    let private_read = payloads.iter().find(|p| p["tool_name"] == "Read" && p["hook_event_name"] == "PostToolUse" && p["tool_input"].get("file_path").is_none());
+    assert!(private_read.is_some(), "the read of the home's file is published without its path: {payloads:#?}");
+    let mut locators = vec![];
+    find_key(&Value::Array(log.clone()), "locator", &mut locators);
+    assert!(locators.is_empty(), "no workspace directory: {locators:?}");
+    let mut pids = vec![];
+    find_key(&Value::Array(log.clone()), "pid", &mut pids);
+    assert!(pids.is_empty(), "{pids:?}");
+    let mut users = vec![];
+    find_key(&Value::Array(log.clone()), "user", &mut users);
+    assert!(users.iter().all(Value::is_null), "a workspace's user is exported only when given explicitly: {users:?}");
+    if content == "full" {
+        let grep = payloads.iter().find(|p| p["tool_name"] == "Grep" && p["hook_event_name"] == "PostToolUse").unwrap();
+        assert_eq!((grep["tool_input"]["path"].as_str(), grep["tool_response"]["filenames"][0].as_str()), (Some("."), Some("docs/notes.txt")), "{grep:#}");
+        let bash = payloads.iter().find(|p| p["tool_name"] == "Bash" && p["hook_event_name"] == "PostToolUse").unwrap();
+        assert_eq!(bash["tool_input"]["command"], "ls src ~", "{bash:#}");
+        assert_eq!(bash["tool_response"]["stdout"], "src/app.py\n~/private.txt\n", "{bash:#}");
+    } else {
+        assert!(text.contains("\"content\":\"metadata\""), "{text}");
+    }
+
+    // The host's other ways out: `sync export`, and `--refs-out`'s refs.json.
+    let r = ha.mascc(&["sync", "export"]);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    assert_clean("sync export", &r.stdout, &local);
+    alice.read("README.md");
+    let out_dir = sb.base.join("refs-out");
+    ha.sync(&["--refs-out", out_dir.s()]);
+    assert_clean("refs.json", &fs::read_to_string(out_dir.join("refs.json")).unwrap(), &local);
+
+    // Bob is judged as before: the line he read changed, then the line both changed.
+    let told = bob.read("README.md");
+    assert!(told.context.is_empty(), "nothing yet (hb hasn't applied ha's log): {}", told.context);
+    let r = hb.sync(&[]);
+    assert_eq!(r["applied"][0]["host"], "ha", "{r:#}");
+    let told = bob.read("src/app.py");
+    assert!(told.context.contains("docs/notes.txt: ha ") && told.context.contains("line 2") && told.context.contains("lines 1–3"), "Bob is told that the line he read changed: {}", told.context);
+    // Alice's workspace is named by her agent: it has no directory on hb.
+    assert!(!told.context.contains("(workspace"), "{}", told.context);
+    let told = bob.edit("docs/notes.txt", "the rate is 100", "the rate is 102");
+    assert!(told.context.contains("docs/notes.txt") && !warnings(&told).is_empty(), "Bob is warned of Alice's line: {}", told.context);
+    assert_clean("Bob's warning", &told.context, &local);
+    let r = hb.mascc(&["check", "--live", "--all", "--target", "main", "--json"]);
+    let v: Value = serde_json::from_str(&r.stdout).unwrap_or_else(|e| panic!("{e}: {}{}", r.stdout, r.stderr));
+    // As before the identifiers were left out (the same scenario, every string as recorded): one write-write finding,
+    // on Alice's line.
+    assert_eq!(judged(&v), [("ww".to_string(), "docs/notes.txt".to_string(), "[2,2]".to_string(), "lines".to_string())], "{v:#}");
+    hb.sync(&[]);
+    assert_remote_clean(&remote, &local);
+}
+
+#[test]
+fn under_metadata_no_machine_local_identifier_leaves_the_host() {
+    no_machine_local_identifier_leaves_the_host("metadata");
+}
+
+#[test]
+fn under_full_no_machine_local_identifier_leaves_the_host() {
+    no_machine_local_identifier_leaves_the_host("full");
 }

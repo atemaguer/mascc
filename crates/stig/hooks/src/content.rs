@@ -34,7 +34,6 @@ const PAYLOAD_KEYS: &[&str] = &[
     "tool_input",
     "tool_calls",
     "cwd",
-    "transcript_path",
     "model",
     "duration_ms",
     "worktree_path",
@@ -54,11 +53,11 @@ const TOOL_INPUT_KEYS: &[&str] = &["file_path", "path", "paths", "notebook_path"
 
 /// The fields of an access's `detail` a `metadata` export keeps (scalars only): how the access was seen, never the
 /// text written, the lines a search matched or the command run.
-const ACCESS_DETAIL_KEYS: &[&str] = &["via", "created", "binary", "ranges", "source", "approx", "opaque", "traced", "background", "kind", "op", "pid", "cell_id", "edit_mode", "deleted", "precision"];
+const ACCESS_DETAIL_KEYS: &[&str] = &["via", "created", "binary", "ranges", "source", "approx", "opaque", "traced", "background", "kind", "op", "cell_id", "edit_mode", "deleted", "precision"];
 
 /// The fields of a work event's `detail` a `metadata` export keeps (scalars only).
 const TXN_DETAIL_KEYS: &[&str] = &[
-    "target", "landed", "base", "head", "base_commit", "from", "to", "via", "explicit", "until", "lease_expires_at", "idle_ms", "after_ms", "auto", "by", "origin", "dir", "fromBase",
+    "target", "landed", "base", "head", "base_commit", "from", "to", "via", "explicit", "until", "lease_expires_at", "idle_ms", "after_ms", "auto", "by", "origin", "fromBase",
     "branch", "commit", "callId", "reason",
 ];
 
@@ -109,13 +108,11 @@ pub fn entry_policy(db: &SqliteStore, e: &Entry, floor: &'static str) -> &'stati
 }
 
 /// The entry as an export sends it under `floor`: as recorded (`full`), or reduced to what may leave the host
-/// (`metadata`: [`metadata_only`]).
-pub fn for_export(db: &SqliteStore, e: Entry, floor: &'static str) -> Entry {
-    if entry_policy(db, &e, floor) == CONTENT_METADATA {
-        metadata_only(e)
-    } else {
-        e
-    }
+/// (`metadata`: [`metadata_only`]); under either, without this host's machine-local identifiers (`locals`:
+/// [`crate::local_ids`]).
+pub fn for_export(db: &SqliteStore, e: Entry, floor: &'static str, locals: &crate::local_ids::Locals) -> Entry {
+    let e = if entry_policy(db, &e, floor) == CONTENT_METADATA { metadata_only(e) } else { e };
+    locals.scrub(e)
 }
 
 /// The entry with no file content (review R1): a hook entry's payload reduced to who, which tool, which call and which

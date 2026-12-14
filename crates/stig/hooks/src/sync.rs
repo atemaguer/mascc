@@ -775,7 +775,7 @@ fn build_push(ctx: &RepoContext, db: &SqliteStore, odb: &Path, host: &str, sid: 
         Some(t) => subject(odb, t).as_deref().and_then(batch_to).unwrap_or(0),
         None => 0,
     };
-    let (text, n) = crate::log::export(db, None, since, floor).map_err(SyncError::Msg)?;
+    let (text, n) = crate::log::export(ctx, db, None, since, floor).map_err(SyncError::Msg)?;
     let now = mascc_stig_core::clock::wall_ms();
     let stale = match &tip {
         None => true,

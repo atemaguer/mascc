@@ -154,13 +154,15 @@ impl Applied {
 
 /// This store's log of `host` (this store's own when None) after `since`, as a batch: the header and the entries
 /// (`events.jsonl`), each as its content policy lets it leave the host, at least `floor` (crate::content: under
-/// `metadata`, no file content). None: nothing after `since`.
-pub fn export(db: &SqliteStore, host: Option<&str>, since: i64, floor: &'static str) -> Result<(String, i64), String> {
+/// `metadata`, no file content), never with this host's machine-local identifiers (crate::local_ids). None: nothing
+/// after `since`.
+pub fn export(ctx: &RepoContext, db: &SqliteStore, host: Option<&str>, since: i64, floor: &'static str) -> Result<(String, i64), String> {
     let host = match host {
         Some(h) => h.to_string(),
         None => slog::store_host(db).map_err(|e| e.to_string())?,
     };
-    let es: Vec<Entry> = slog::entries(db, &host, since, i64::MAX).map_err(|e| e.to_string())?.into_iter().map(|e| crate::content::for_export(db, e, floor)).collect();
+    let locals = crate::local_ids::Locals::of(ctx, db);
+    let es: Vec<Entry> = slog::entries(db, &host, since, i64::MAX).map_err(|e| e.to_string())?.into_iter().map(|e| crate::content::for_export(db, e, floor, &locals)).collect();
     let n = es.len() as i64;
     let (from, to) = (es.first().map_or(since, |e| e.seq), es.last().map_or(since, |e| e.seq));
     let hlc = es.iter().map(|e| e.hlc).max().unwrap_or(0);
