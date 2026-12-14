@@ -307,6 +307,7 @@ impl Store for SqliteStore {
             params![workspace.id, branch, head, ts, task_key, log::host_for_new_work(), log::content_for_new_work(self, &workspace.id)?],
         )?;
         let id = self.conn().last_insert_rowid();
+        log::number_own_work(self, id)?;
         self.insert_txn_event(id, "begin", ts, Some(&serde_json::json!({ "base_commit": head })))?;
         Ok(id)
     }

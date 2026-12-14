@@ -17,7 +17,7 @@ use std::collections::HashMap;
 const USAGE: &str = include_str!("../../help/findings.txt");
 
 pub fn run(args: &[String]) -> crate::Result<i32> {
-    let p = match parse_cli("findings", args, &[string("task"), flag("all"), flag("attached"), string("since"), string("repo"), flag("json")], USAGE, false) {
+    let p = match parse_cli("findings", args, &[string("task"), flag("all"), flag("attached"), flag("hosts"), string("since"), string("repo"), flag("json")], USAGE, false) {
         Cli::Exit(c) => return Ok(c),
         Cli::Run(p) => p,
     };
@@ -28,6 +28,10 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     }
     if p.flag("attached") && !all {
         eprint!("mascc findings: --attached goes with --all\n\n{USAGE}");
+        return Ok(1);
+    }
+    if p.flag("hosts") && !all {
+        eprint!("mascc findings: --hosts goes with --all\n\n{USAGE}");
         return Ok(1);
     }
     let since = match p.str("since") {
@@ -82,6 +86,8 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         }
         groups.push((t, f));
     }
+    // `--hosts`: also the warnings other hosts' hooks delivered (their logs' `shown`), after the cursor.
+    let elsewhere = if p.flag("hosts") { Some(feed::delivered_elsewhere(&db, &ctx, since, upto, now)?) } else { None };
     let cursor = feed::cursor(upto);
     if p.flag("json") {
         let v = match task {
@@ -92,10 +98,16 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
                 };
                 json!({ "task": key, "txn_id": txn, "warnings": f.warnings, "gone": f.gone, "cursor": cursor })
             }
-            None => json!({
-                "works": groups.iter().map(|(t, f)| json!({ "task": t.task_key, "txn_id": t.id, "warnings": f.warnings, "gone": f.gone })).collect::<Vec<_>>(),
-                "cursor": cursor,
-            }),
+            None => {
+                let mut v = json!({
+                    "works": groups.iter().map(|(t, f)| json!({ "task": t.task_key, "txn_id": t.id, "warnings": f.warnings, "gone": f.gone })).collect::<Vec<_>>(),
+                    "cursor": cursor,
+                });
+                if let Some(e) = &elsewhere {
+                    v["deliveredElsewhere"] = json!(e);
+                }
+                v
+            }
         };
         out(&format!("{}\n", pretty(&v)));
         return Ok(0);
@@ -109,6 +121,19 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     }
     if s.is_empty() {
         s.push_str("No warnings queued.\n");
+    }
+    if let Some(e) = &elsewhere {
+        if e.is_empty() {
+            s.push_str("No warnings delivered on other hosts.\n");
+        } else {
+            s.push_str("Delivered on other hosts:\n");
+            for d in e {
+                let st = |k: &str| d[k].as_str().unwrap_or("");
+                let name = d["task"].as_str().or(d["work"].as_str()).unwrap_or("?");
+                let what = if d["warning"].is_object() { line(name, &d["warning"]).trim_end().trim_end_matches(" ()").to_string() } else { format!("{name}: {}, {}", st("kind"), st("path")) };
+                s.push_str(&format!("  {} at {}: {what} (session {})\n", st("host"), st("at"), st("session")));
+            }
+        }
     }
     s.push_str(&format!("cursor: {cursor}\n"));
     out(&s);

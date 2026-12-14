@@ -35,7 +35,27 @@
             }
           }
         },
-        "cursor": { "$ref": "#/$defs/cursor" }
+        "cursor": { "$ref": "#/$defs/cursor" },
+        "deliveredElsewhere": {
+          "type": "array",
+          "description": "With --hosts: the warnings other hosts' hooks delivered to their sessions, from their logs' `shown` (spec/distributed.md §3), as applied here after the cursor, oldest first.",
+          "items": {
+            "type": "object",
+            "required": ["host", "session", "at", "work", "task", "other", "kind", "path", "warning"],
+            "additionalProperties": false,
+            "properties": {
+              "host": { "type": "string", "description": "The host whose hook delivered it." },
+              "session": { "type": ["string", "null"], "description": "Its session there." },
+              "at": { "type": "string", "description": "When (the log entry's time, ISO 8601)." },
+              "work": { "type": ["string", "null"], "description": "The work told (global id)." },
+              "task": { "type": ["string", "null"], "description": "Its task key, when this store knows the work." },
+              "other": { "type": ["string", "null"], "description": "The other work (global id)." },
+              "kind": { "type": ["string", "null"] },
+              "path": { "type": ["string", "null"] },
+              "warning": { "description": "The warning object, with the id it has on every host, when this store has the warning; else null.", "anyOf": [{ "$ref": "warning.json" }, { "type": "null" }] }
+            }
+          }
+        }
       }
     }
   ],

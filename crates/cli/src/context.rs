@@ -32,3 +32,11 @@ pub fn require_enabled_for_host(repo: Option<&str>) -> Result<Option<(RepoContex
         None => require_enabled(),
     }
 }
+
+/// [`require_enabled_for_host`] for the commands that record (sync, `land --record`): under `$MASCC_STORE` the store is
+/// made at its first use (spec/distributed.md §5).
+pub fn require_store_for_host(repo: Option<&str>) -> Result<Option<(RepoContext, SqliteStore)>, crate::Error> {
+    let given = repo.map(str::to_string).or_else(|| std::env::var("MASCC_REPO").ok().filter(|v| !v.trim().is_empty()));
+    let dir = given.map(PathBuf::from).unwrap_or_else(cwd);
+    mascc_stig_hooks::context::require_store_in(&dir, &format!("mascc {}", std::env::args().nth(1).unwrap_or_default())).map_err(crate::Error::from)
+}

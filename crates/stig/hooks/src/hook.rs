@@ -348,6 +348,12 @@ fn run_event(explicit_kind: Option<&'static str>, mut payload: Value, text: &str
         Some(r) => resolve_context(Path::new(r)),
         None => resolve_context(Path::new(&cwd)),
     };
+    // Under MASCC_STORE the store is made at its first use, by a hook too (spec/distributed.md §5).
+    if let Some(c) = &ctx {
+        if let Err(e) = crate::context::make_store_at_first_use(c, &format!("mascc hook ({event})")) {
+            log_error(None, &e);
+        }
+    }
     // MASCC_STRICT=1 (a host that names the repository and the workspace): one it names that isn't there is an error,
     // never a fall back to the cwd.
     let strict = env_nonempty("MASCC_STRICT").as_deref() == Some("1");

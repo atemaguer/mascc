@@ -49,10 +49,11 @@ pub enum Transport {
     Git { remote: String },
     /// The host's program, run as `<command> fetch|push <objects dir> <refspec>…` (through `sh -c`).
     Command { command: String, remote: String },
-    /// The host moves the refs: mascc reads `refs_in` (a bundle, or a directory with one and `refs.json`) and writes
-    /// `refs_out` (a directory: `push.bundle`, `refs.json`). `remote` only names the remote whose URL gives the store's
-    /// identity when none is given.
-    Host { refs_in: Option<PathBuf>, refs_out: Option<PathBuf>, remote: String },
+    /// The host moves the refs: mascc reads `refs_in` (a bundle, a directory with one and `refs.json`, or a git
+    /// directory whose `refs/mascc/*` mirror the remote's) and writes `refs_out` (a directory: `push.bundle`,
+    /// `refs.json`). `haves`: commits the remote has (`--have`), which `push.bundle` never carries, nor their history.
+    /// `remote` only names the remote whose URL gives the store's identity when none is given.
+    Host { refs_in: Option<PathBuf>, refs_out: Option<PathBuf>, haves: Vec<String>, remote: String },
 }
 
 #[derive(Debug, Clone)]
@@ -115,6 +116,8 @@ pub struct Report {
     pub content: &'static str,
     /// The `state` entries logged for works under `metadata` (their files, blob ids, hunks and symbol lists).
     pub states: usize,
+    /// Landings recorded before their commit was here, worked out now (`land --record` of an unknown commit).
+    pub resolved: usize,
 }
 
 impl Report {
@@ -130,6 +133,7 @@ impl Report {
             "push": self.outcome,
             "content": self.content,
             "states": self.states,
+            "resolvedLandings": self.resolved,
         })
     }
 
@@ -222,18 +226,7 @@ pub fn remote_identity(url: &str) -> String {
 /// Checked against the store's (`store.json`), which it becomes when the store has none. A repository with no remote and
 /// no explicit id is an error: mascc never makes one up.
 pub fn check_identity(ctx: &RepoContext, explicit: Option<&str>, remote: &str, host: &str) -> R<String> {
-    let id = match explicit.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(id) => id.to_string(),
-        None => match remote_url(ctx, remote) {
-            Some(u) => remote_identity(&u),
-            None => {
-                return Err(SyncError::Msg(format!(
-                    "the store's remote identity is unknown: the repository {} has no remote {remote:?}; give it with --remote-id <id> or MASCC_REMOTE_ID",
-                    ctx.repo.common_dir.display()
-                )))
-            }
-        },
-    };
+    let id = identity(ctx, explicit, remote)?;
     let file = ctx.data_dir.join(STORE_FILE);
     match fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
         Some(v) => {
@@ -253,6 +246,23 @@ pub fn check_identity(ctx: &RepoContext, explicit: Option<&str>, remote: &str, h
     Ok(id)
 }
 
+/// The remote identity a store of this repository has: `explicit`, else the identity of the remote's URL (none: an
+/// error, mascc never makes one up). Not checked against the store's.
+pub fn identity(ctx: &RepoContext, explicit: Option<&str>, remote: &str) -> R<String> {
+    Ok(match explicit.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(id) => id.to_string(),
+        None => match remote_url(ctx, remote) {
+            Some(u) => remote_identity(&u),
+            None => {
+                return Err(SyncError::Msg(format!(
+                    "the store's remote identity is unknown: the repository {} has no remote {remote:?}; give it with --remote-id <id> or MASCC_REMOTE_ID",
+                    ctx.repo.common_dir.display()
+                )))
+            }
+        },
+    })
+}
+
 /// The store's host, checked: a valid ref component, and the `$MASCC_MACHINE` of this process when it is set (a store is
 /// one host's; `mascc sync rehost` gives it another).
 pub fn checked_host(db: &SqliteStore) -> R<String> {
@@ -261,6 +271,17 @@ pub fn checked_host(db: &SqliteStore) -> R<String> {
         return Err(SyncError::Msg(format!("the store's host {host:?} is not a host name ([A-Za-z0-9][A-Za-z0-9._-]{{0,63}}, not ending in .lock, no ..)")));
     }
     if let Some(m) = std::env::var("MASCC_MACHINE").ok().map(|m| m.trim().to_string()).filter(|m| !m.is_empty()) {
+        if m != host && host == mascc_stig_core::workspace::DEFAULT_MACHINE {
+            // A store made by a process without MASCC_MACHINE (a hook, an attach, a setup) is host `local`'s.
+            let how = db.get_meta(crate::context::MADE_AT_FIRST_USE).ok().flatten().and_then(|j| serde_json::from_str::<Value>(&j).ok());
+            let by = match how {
+                Some(h) => format!(" (it was made at its first use by `{}` at {}, without MASCC_MACHINE)", h["by"].as_str().unwrap_or("?"), h["at"].as_str().unwrap_or("?")),
+                None => " (the process that made it had no MASCC_MACHINE)".to_string(),
+            };
+            return Err(SyncError::Msg(format!(
+                "MASCC_MACHINE={m} but this store was made as host {host}{by}: set MASCC_MACHINE on every call that may make the store, hooks included. To make this store host {m}'s: `mascc sync rehost --to {m}`"
+            )));
+        }
         if m != host {
             return Err(SyncError::Msg(format!(
                 "MASCC_MACHINE={m} but this store is host {host}'s: a store syncs as one host. Run with MASCC_MACHINE={host}, or give the store another host id with `mascc sync rehost --to <id>`"
@@ -299,8 +320,14 @@ pub fn exchange(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Report> {
     let mut rep = Report { host: host.clone(), remote_id, outcome: "none", content: floor, ..Default::default() };
     if !o.push_only {
         rep.fetched = fetch(ctx, &odb, &o.transport)?;
-        check_owner(&odb, &host, &sid)?;
+        check_owner(db, &odb, &host, &sid)?;
         apply_all(ctx, db, &odb, &host, &mut rep);
+    }
+    // Landings recorded before their commit was here (`land --record` of a commit the repository lacked): what they
+    // mean, now that a fetch or this exchange may have brought it.
+    match mascc_stig_check::attached::resolve_pending_landings(db, ctx) {
+        Ok(ids) => rep.resolved = ids.len(),
+        Err(e) => rep.errors.push(format!("pending landings: {e}")),
     }
     let updates = build_push(ctx, db, &odb, &host, &sid, o.idle_ms, floor, &mut rep)?;
     if updates.is_empty() {
@@ -314,7 +341,7 @@ pub fn exchange(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Report> {
             // The remote has a batch this store's database had not seen (another repository of the store pushed it):
             // fetch, and build on it once more.
             fetch(ctx, &odb, &o.transport)?;
-            check_owner(&odb, &host, &sid)?;
+            check_owner(db, &odb, &host, &sid)?;
             rep.batch = None;
             let again = build_push(ctx, db, &odb, &host, &sid, o.idle_ms, floor, &mut rep)?;
             rep.outcome = send(ctx, &odb, &o.transport, &again).map_err(|e2| SyncError::Msg(format!("{e}; again: {e2}")))?;
@@ -366,14 +393,32 @@ fn run_command(command: &str, verb: &str, odb: &Path, refspecs: &[String]) -> R<
     Ok(())
 }
 
-/// The remote's refs as the host fetched them: a bundle (its refs are the remote's), or a directory with one
-/// (`*.bundle`, maybe none) and `refs.json`, `[{ref, value}]`, the remote's refs. The store's database takes the
-/// objects and, for `refs/mascc/hosts/` and `refs/mascc/wip/`, exactly those refs.
+/// The remote's refs as the host fetched them: a bundle (its refs are the remote's), a directory with one (`*.bundle`,
+/// maybe none) and `refs.json`, `[{ref, value}]`, the remote's refs, or a git directory (bare or not) whose
+/// `refs/mascc/*` mirror the remote's (fetched from locally). The store's database takes the objects and, for
+/// `refs/mascc/hosts/` and `refs/mascc/wip/`, exactly those refs. The remote's branch tips among them (`refs/heads/*`)
+/// become the store's haves ([`HAVES`]): what an export never carries.
 fn refs_in(odb: &Path, p: &Path) -> R<()> {
-    let (bundle, listed) = if p.is_dir() {
+    let (refs, fetched) = if let Some(gd) = git_dir_at(p) {
+        let gs = gd.to_string_lossy().into_owned();
+        let r = g(odb, &["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", &gs, "+refs/mascc/hosts/*:refs/mascc-in/hosts/*", "+refs/mascc/wip/*:refs/mascc-in/wip/*", "+refs/heads/*:refs/mascc-in/heads/*"])?;
+        if r.code != 0 {
+            return Err(SyncError::Msg(format!("--refs-in: fetching from the git directory {gs}: {}", r.err)));
+        }
+        let named = |r: &str| -> Option<String> {
+            let rest = r.strip_prefix("refs/mascc-in/")?;
+            if rest.starts_with("hosts/") || rest.starts_with("wip/") {
+                Some(format!("refs/mascc/{rest}"))
+            } else {
+                rest.strip_prefix("heads/").map(|h| format!("refs/heads/{h}"))
+            }
+        };
+        let refs: Vec<(String, String)> = list_refs(odb, &["refs/mascc-in/"]).into_iter().filter_map(|(r, v)| named(&r).map(|n| (n, v))).collect();
+        (refs, true)
+    } else if p.is_dir() {
         let bundle = fs::read_dir(p).ok().and_then(|rd| rd.flatten().map(|e| e.path()).find(|f| f.extension().is_some_and(|x| x == "bundle")));
         let file = p.join("refs.json");
-        let text = fs::read_to_string(&file).map_err(|e| format!("--refs-in: {}: {e}", file.display()))?;
+        let text = fs::read_to_string(&file).map_err(|e| format!("--refs-in: {} is neither a git directory nor a directory with refs.json: {e}", p.display()))?;
         let v: Value = serde_json::from_str(&text).map_err(|e| format!("--refs-in: {} is not JSON: {e}", file.display()))?;
         let mut refs = vec![];
         for (i, r) in v.as_array().ok_or_else(|| format!("--refs-in: {} is not an array of {{ref, value}}", file.display()))?.iter().enumerate() {
@@ -382,35 +427,20 @@ fn refs_in(odb: &Path, p: &Path) -> R<()> {
             };
             refs.push((name.to_string(), value.to_string()));
         }
-        (bundle, Some(refs))
+        if let Some(b) = &bundle {
+            fetch_bundle(odb, b)?;
+        }
+        (refs, false)
     } else {
-        (Some(p.to_path_buf()), None)
+        (fetch_bundle(odb, p)?, false)
     };
-    let mut from_bundle = vec![];
-    if let Some(b) = &bundle {
-        let bs = b.to_string_lossy().into_owned();
-        let heads = g(odb, &["bundle", "list-heads", &bs])?;
-        if heads.code != 0 {
-            return Err(SyncError::Msg(format!("--refs-in: {bs} is not a git bundle: {}", heads.err)));
-        }
-        let r = g(odb, &["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", &bs, "+refs/*:refs/mascc-in/*"])?;
-        if r.code != 0 && !heads.out.trim().is_empty() {
-            return Err(SyncError::Msg(format!("--refs-in: reading {bs}: {}", r.err)));
-        }
-        for l in heads.out.lines() {
-            if let Some((oid, name)) = l.split_once(' ') {
-                from_bundle.push((name.trim().to_string(), oid.trim().to_string()));
-            }
-        }
-    }
-    let refs = listed.unwrap_or(from_bundle);
     let ours = |r: &str| r.starts_with("refs/mascc/hosts/") || r.starts_with("refs/mascc/wip/");
-    let mut want: Vec<(String, String)> = refs.into_iter().filter(|(r, _)| ours(r)).collect();
+    let mut want: Vec<(String, String)> = refs.iter().filter(|(r, _)| ours(r)).cloned().collect();
     want.sort();
     let mut stdin = String::new();
     for (r, oid) in &want {
         if !has_object(odb, oid) {
-            return Err(SyncError::Msg(format!("--refs-in: {r} is {oid}, which neither the bundle nor the store has")));
+            return Err(SyncError::Msg(format!("--refs-in: {r} is {oid}, which neither {} nor the store has", if fetched { "the git directory" } else { "the bundle" })));
         }
         stdin.push_str(&format!("update {r} {oid}\n"));
     }
@@ -419,22 +449,259 @@ fn refs_in(odb: &Path, p: &Path) -> R<()> {
             stdin.push_str(&format!("delete {}\n", r.0));
         }
     }
+    // The remote's branch tips (those whose commits the store has): they replace the haves, when there are any.
+    let heads: Vec<(String, String)> = refs.iter().filter(|(r, oid)| r.starts_with("refs/heads/") && has_object(odb, &format!("{oid}^{{commit}}"))).cloned().collect();
+    if !heads.is_empty() {
+        for (r, _) in list_refs(odb, &[HAVES]) {
+            stdin.push_str(&format!("delete {r}\n"));
+        }
+        for (r, oid) in &heads {
+            stdin.push_str(&format!("update {HAVES}{} {oid}\n", r.trim_start_matches("refs/heads/")));
+        }
+    }
     for r in list_refs(odb, &["refs/mascc-in/"]) {
         stdin.push_str(&format!("delete {}\n", r.0));
     }
     update_refs(odb, &stdin)
 }
 
+/// Where the store keeps the remote's branch tips as a `--refs-in` last showed them: commits the remote has, which an
+/// export's bundle never carries (nor their history).
+pub const HAVES: &str = "refs/mascc-have/heads/";
+
+/// The git directory at `p`: a bare repository (`HEAD`, `objects/`, `refs/`) or a checkout's (`.git`).
+fn git_dir_at(p: &Path) -> Option<PathBuf> {
+    if !p.is_dir() {
+        return None;
+    }
+    if p.join("HEAD").is_file() && p.join("objects").is_dir() && p.join("refs").is_dir() {
+        return Some(p.to_path_buf());
+    }
+    let dot = p.join(".git");
+    if dot.is_dir() {
+        return git_dir_at(&dot);
+    }
+    if dot.is_file() {
+        // A linked worktree's or a submodule's `.git` file: `gitdir: <path>`.
+        let text = fs::read_to_string(&dot).ok()?;
+        let to = text.trim().strip_prefix("gitdir:")?.trim();
+        let to = if Path::new(to).is_absolute() { PathBuf::from(to) } else { p.join(to) };
+        return Some(to);
+    }
+    None
+}
+
+/// Fetch a bundle's refs into the store's database (under `refs/mascc-in/`, which the caller clears): its refs.
+fn fetch_bundle(odb: &Path, b: &Path) -> R<Vec<(String, String)>> {
+    let bs = b.to_string_lossy().into_owned();
+    let heads = g(odb, &["bundle", "list-heads", &bs])?;
+    if heads.code != 0 {
+        return Err(SyncError::Msg(format!("--refs-in: {bs} is not a git bundle: {}", heads.err)));
+    }
+    let r = g(odb, &["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", &bs, "+refs/*:refs/mascc-in/*"])?;
+    if r.code != 0 && !heads.out.trim().is_empty() {
+        return Err(SyncError::Msg(format!("--refs-in: reading {bs}: {}", r.err)));
+    }
+    Ok(heads.out.lines().filter_map(|l| l.split_once(' ').map(|(oid, name)| (name.trim().to_string(), oid.trim().to_string()))).collect())
+}
+
 /// A host's log ref of this store's host must be this store's (its commits name it): else two stores took one host id.
-fn check_owner(odb: &Path, host: &str, sid: &str) -> R<()> {
+fn check_owner(db: &SqliteStore, odb: &Path, host: &str, sid: &str) -> R<()> {
     let r = format!("refs/mascc/hosts/{host}/log");
     let Some(tip) = rev(odb, &r) else { return Ok(()) };
     let owner = trailer(odb, &tip, "Mascc-Store");
     match owner {
-        Some(o) if o != sid => Err(SyncError::Msg(format!(
-            "the remote's log of host {host} was written by another store ({o}, this one is {sid}): MASCC_MACHINE must be unique per repository. Give this store another host id (`mascc sync rehost --to <id>`), or use the store that owns {host}"
+        Some(o) if o != sid && !adopted_stores(db)?.contains(&o) => Err(SyncError::Msg(format!(
+            "the remote's log of host {host} was written by another store ({o}, this one is {sid}): MASCC_MACHINE must be unique per repository. Give this store another host id (`mascc sync rehost --to <id>`), use the store that owns {host}, or, when that store is gone for good, continue its log with `mascc sync adopt --force` (its unpushed events are lost)"
         ))),
         _ => Ok(()),
+    }
+}
+
+/// The meta key of the stores whose log this store adopted (`mascc sync adopt`), comma-separated.
+const ADOPTED: &str = "adopted_stores";
+
+fn adopted_stores(db: &SqliteStore) -> R<Vec<String>> {
+    Ok(db.get_meta(ADOPTED).map_err(|e| e.to_string())?.unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(str::to_string).collect())
+}
+
+/// What `mascc sync adopt` did.
+#[derive(Debug, Clone, Default)]
+pub struct Adopted {
+    pub host: String,
+    /// The store that wrote the remote's log (its `Mascc-Store`).
+    pub from_store: String,
+    /// The last sequence number on the remote: this store's entries continue after it.
+    pub continues_after: i64,
+    /// This store's own entries, renumbered to follow it.
+    pub renumbered: i64,
+    /// The highest work id of the host on the remote: this store's works are numbered after it.
+    pub works_after: i64,
+    /// The old store's works the remote's log left open, ended by this store (`abort`, reason `adopted`).
+    pub ended: Vec<String>,
+    /// The log was this store's already: nothing done.
+    pub already: bool,
+}
+
+impl Adopted {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "host": self.host, "fromStore": self.from_store, "continuesAfter": self.continues_after, "renumbered": self.renumbered,
+            "worksAfter": self.works_after, "ended": self.ended, "already": self.already,
+        })
+    }
+}
+
+/// `mascc sync adopt --force` (spec/distributed.md §5 "Adopting a host's log"): this store takes over its host's log on
+/// the remote, which another store wrote (a host that lost its store and made a new one under the same host id). The
+/// remote's refs are fetched by the transport; then, in one store transaction:
+/// - this store's own entries are renumbered to follow the remote's last one (and its clock moved past the remote's),
+///   so its next push is a fast-forward of that log;
+/// - its works are numbered after the highest work id of the host on the remote (`meta.host_id_floor`), so no global
+///   id names two works;
+/// - the old store's works that the remote's log leaves open are ended: an `abort` entry each (reason `adopted`), so
+///   other hosts stop waiting for them; their work-in-progress refs go at the next push;
+/// - the old store is recorded as adopted: its commits on the log are this store's from now on.
+///
+/// What is lost: the old store's events it never pushed. The caller requires an explicit `--force`.
+pub fn adopt(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Adopted> {
+    let lock_path = ctx.data_dir.join(LOCK_FILE);
+    let _lock = if o.lock_wait.is_zero() { Flock::try_take(&lock_path) } else { Flock::take(&lock_path, o.lock_wait) }.ok_or(SyncError::Busy)?;
+    let host = checked_host(db)?;
+    let remote = match &o.transport {
+        Transport::Git { remote } | Transport::Command { remote, .. } | Transport::Host { remote, .. } => remote.clone(),
+    };
+    check_identity(ctx, o.remote_id.as_deref(), &remote, &host)?;
+    let odb = objects_dir(&ctx.data_dir)?;
+    let sid = store_id(db)?;
+    if !fetch(ctx, &odb, &o.transport)? {
+        return Err(SyncError::Msg("adopt reads the remote's log: give --refs-in (the host's fetch), or use a transport (git, command)".into()));
+    }
+    let log_ref = format!("refs/mascc/hosts/{host}/log");
+    let tip = rev(&odb, &log_ref).ok_or_else(|| SyncError::Msg(format!("the remote has no log of host {host}: nothing to adopt (`mascc sync --once` publishes this store's)")))?;
+    let owner = trailer(&odb, &tip, "Mascc-Store").unwrap_or_default();
+    let mut out = Adopted { host: host.clone(), from_store: owner.clone(), ..Default::default() };
+    out.continues_after = subject(&odb, &tip).as_deref().and_then(batch_to).unwrap_or(0);
+    if owner == sid || adopted_stores(db)?.contains(&owner) {
+        out.already = true;
+        return Ok(out);
+    }
+    // The remote's log, oldest batch first: its clock, the highest work id of the host, each work's last state.
+    let commits = g(&odb, &["log", "--first-parent", "--format=%H", &tip])?;
+    if commits.code != 0 {
+        return Err(SyncError::Msg(format!("reading the remote's log of host {host}: {}", commits.err)));
+    }
+    let (mut max_hlc, mut max_id) = (0i64, 0i64);
+    let mut last: std::collections::BTreeMap<String, Value> = Default::default();
+    for c in commits.out.lines().rev() {
+        let text = g(&odb, &["cat-file", "blob", &format!("{c}:events.jsonl")])?;
+        if text.code != 0 {
+            return Err(SyncError::Msg(format!("batch {c} of host {host}'s log: {}", text.err)));
+        }
+        for line in text.out.lines().skip(1).filter(|l| !l.trim().is_empty()) {
+            let Ok(e) = serde_json::from_str::<Value>(line) else { continue };
+            max_hlc = max_hlc.max(e.get("hlc").and_then(Value::as_i64).unwrap_or(0));
+            let mut ids = vec![];
+            global_ids(&e, &host, &mut ids);
+            max_id = ids.into_iter().fold(max_id, i64::max);
+            if e.get("kind").and_then(Value::as_str) == Some(slog::KIND_TXN) {
+                if let (Some(gid), Some(w)) = (e.pointer("/body/work/id").and_then(Value::as_str), e.pointer("/body/work")) {
+                    last.insert(gid.to_string(), w.clone());
+                }
+            }
+        }
+    }
+    out.works_after = max_id;
+    let after = out.continues_after;
+    let now = mascc_stig_core::clock::wall_ms();
+    let ended = db
+        .with_tx(|db| {
+            let c = db.conn();
+            // This store's works, numbered after the remote's: `id + floor` (new works too, mascc-stig-store `begin`).
+            let mut renamed: std::collections::HashMap<String, String> = Default::default();
+            {
+                let mut st = c.prepare("SELECT id, host_id FROM txn WHERE host = ?")?;
+                for r in st.query_map([&host], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)))? {
+                    let (id, hid) = r?;
+                    renamed.insert(format!("{host}:{}", hid.unwrap_or(id)), format!("{host}:{}", id + max_id));
+                }
+            }
+            c.execute("UPDATE txn SET host_id = -(id + ?1) WHERE host = ?2", mascc_stig_store::rusqlite::params![max_id, host])?;
+            c.execute("UPDATE txn SET host_id = -host_id WHERE host = ? AND host_id < 0", [&host])?;
+            db.set_meta(slog::HOST_ID_FLOOR, Some(&max_id.to_string()))?;
+            // Its own entries: after the remote's last, with the new work ids, their clocks past the remote's.
+            let min_hlc: i64 = db.one("SELECT COALESCE(MIN(hlc), 0) FROM event_log WHERE host = ?", [&host])?.unwrap_or(0);
+            let shift = (max_hlc + 1 - min_hlc).max(0);
+            let rows: Vec<(i64, Option<String>, String)> = {
+                let mut st = c.prepare("SELECT seq, work, body_json FROM event_log WHERE host = ? ORDER BY seq")?;
+                let v = st.query_map([&host], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
+                v
+            };
+            c.execute("UPDATE event_log SET seq = -seq WHERE host = ?", [&host])?;
+            for (seq, work, body) in &rows {
+                let work = work.as_ref().map(|w| renamed.get(w).cloned().unwrap_or_else(|| w.clone()));
+                let mut b: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+                rename_ids(&mut b, &renamed);
+                c.execute(
+                    "UPDATE event_log SET seq = ?1, hlc = hlc + ?2, work = ?3, body_json = ?4 WHERE host = ?5 AND seq = ?6",
+                    mascc_stig_store::rusqlite::params![seq + after, shift, work, mascc_stig_core::json::stringify(&b), host, -seq],
+                )?;
+            }
+            c.execute("UPDATE txn SET current_hlc = current_hlc + ?1 WHERE current_hlc > 0 AND COALESCE(current_host, host) = ?2", mascc_stig_store::rusqlite::params![shift, host])?;
+            let top: i64 = db.one("SELECT COALESCE(MAX(hlc), 0) FROM event_log WHERE host = ?", [&host])?.unwrap_or(0);
+            slog::tick(db, now, Some(top.max(max_hlc)))?;
+            // The old store's works its log leaves open (and this host continuing them): ended here, for every host.
+            let mut ended = vec![];
+            for (gid, w) in &last {
+                let open = w.get("status").and_then(Value::as_str) == Some("open");
+                let cur = w.get("currentHost").and_then(Value::as_str).unwrap_or(&host);
+                if !open || cur != host || renamed.values().any(|n| n == gid) {
+                    continue;
+                }
+                let mut w = w.clone();
+                w["status"] = json!("aborted");
+                w["endedAt"] = json!(now);
+                slog::append(db, slog::KIND_TXN, Some(gid), now, &json!({"event": "abort", "detail": {"explicit": false, "reason": "adopted"}, "work": w}))?;
+                ended.push(gid.clone());
+            }
+            let mut stores = adopted_stores(db).map_err(|e| mascc_stig_store::StoreError::Other(e.to_string()))?;
+            stores.push(owner.clone());
+            db.set_meta(ADOPTED, Some(&stores.join(",")))?;
+            Ok((rows.len() as i64, ended))
+        })
+        .map_err(|e| e.to_string())?;
+    out.renumbered = ended.0;
+    out.ended = ended.1;
+    Ok(out)
+}
+
+/// The work ids (`<host>:<n>`) of `host` an entry names: its `work`, and its body's.
+fn global_ids(v: &Value, host: &str, out: &mut Vec<i64>) {
+    match v {
+        Value::String(s) => {
+            if let Some((h, n)) = slog::parse_global(s) {
+                if h == host {
+                    out.push(n);
+                }
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| global_ids(x, host, out)),
+        Value::Object(o) => o.values().for_each(|x| global_ids(x, host, out)),
+        _ => {}
+    }
+}
+
+/// Every string of `v` that is a renamed work id, renamed.
+fn rename_ids(v: &mut Value, renamed: &std::collections::HashMap<String, String>) {
+    match v {
+        Value::String(s) => {
+            if let Some(n) = renamed.get(s.as_str()) {
+                *s = n.clone();
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| rename_ids(x, renamed)),
+        Value::Object(o) => o.values_mut().for_each(|x| rename_ids(x, renamed)),
+        _ => {}
     }
 }
 
@@ -617,8 +884,8 @@ fn send(ctx: &RepoContext, odb: &Path, t: &Transport, updates: &[Update]) -> R<&
             }
         }
         Transport::Command { command, .. } => run_command(command, "push", odb, &refspecs)?,
-        Transport::Host { refs_out: Some(dir), .. } => {
-            refs_out(odb, dir, updates)?;
+        Transport::Host { refs_out: Some(dir), haves, .. } => {
+            refs_out(odb, dir, updates, haves)?;
             return Ok("written");
         }
         Transport::Host { refs_out: None, .. } => return Ok("none"),
@@ -652,7 +919,7 @@ fn confirm(odb: &Path, updates: &[Update]) -> R<()> {
 /// `--refs-out <dir>`: `push.bundle` (the objects of the new values the remote lacks, the refs under their names) and
 /// `refs.json` (`[{ref, old, new}]`), written whole (each to a temporary file, then renamed; `refs.json` last: when it
 /// is there, the bundle is complete). Nothing counts as pushed until the host acknowledges it.
-fn refs_out(odb: &Path, dir: &Path, updates: &[Update]) -> R<()> {
+fn refs_out(odb: &Path, dir: &Path, updates: &[Update], haves: &[String]) -> R<()> {
     fs::create_dir_all(dir).map_err(|e| format!("--refs-out: {}: {e}", dir.display()))?;
     let bundle = dir.join("push.bundle");
     let _ = fs::remove_file(dir.join("refs.json"));
@@ -677,12 +944,15 @@ fn refs_out(odb: &Path, dir: &Path, updates: &[Update]) -> R<()> {
         let ps = part.to_string_lossy().into_owned();
         let mut args: Vec<String> = vec!["bundle".into(), "create".into(), "-q".into(), ps.clone()];
         args.extend(news.iter().map(|u| u.reference.clone()));
-        // What the remote has (as last seen) is not sent again.
-        for u in updates {
-            if let Some(o) = &u.old {
-                args.push(format!("^{o}"));
-            }
-        }
+        // What the remote has (as last seen) is not sent again: the refs' old values, its branch tips as the last
+        // --refs-in showed them, and the host's --have commits (those the store has: one it lacks reaches nothing
+        // the bundle would carry), nor their history. So a work in progress on a new base never carries the base's.
+        let mut excluded: Vec<String> = updates.iter().filter_map(|u| u.old.clone()).collect();
+        excluded.extend(list_refs(odb, &[HAVES]).into_iter().map(|(_, v)| v));
+        excluded.extend(haves.iter().filter(|h| has_object(odb, &format!("{h}^{{commit}}"))).cloned());
+        excluded.sort();
+        excluded.dedup();
+        args.extend(excluded.iter().map(|o| format!("^{o}")));
         let r = g(scratch, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
         if r.code != 0 {
             let _ = fs::remove_file(&part);

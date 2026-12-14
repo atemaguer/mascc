@@ -28,6 +28,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         string("to"),
         flag("force"),
         string("content"),
+        string("have"),
     ];
     let p = match parse_cli("sync", args, &opts, USAGE, true) {
         Cli::Exit(c) => return Ok(c),
@@ -110,6 +111,27 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
                 Err(e) => fail(&e),
             }
         }
+        Some("remote-id") => {
+            let [_, url] = p.positionals.as_slice() else { return usage_error("remote-id takes one URL (or path) of a remote") };
+            let id = mascc_stig_hooks::sync::remote_identity(url);
+            if p.flag("json") {
+                out(&format!("{}\n", pretty(&json!({ "url": url, "remoteId": id }))));
+            } else {
+                out(&format!("{id}\n"));
+            }
+            Ok(0)
+        }
+        Some("adopt") => {
+            if !p.flag("force") {
+                return usage_error(
+                    "adopt needs --force: this store continues its host's log on the remote, and the events the store that wrote it never pushed are lost",
+                );
+            }
+            if p.str("refs-out").is_some() || p.str("have").is_some() {
+                return usage_error("adopt reads the remote's log (--refs-in, or a transport); it pushes nothing (the next sync --once does)");
+            }
+            crate::cmd::land::big_stack(|| adopt(&p, content))
+        }
         Some(other) => usage_error(&format!("unknown subcommand '{other}'")),
         None => {
             if let Some(dir) = p.str("ack") {
@@ -133,12 +155,20 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
             if (p.str("refs-in").is_some() || p.str("refs-out").is_some()) && (transport.is_some() || p.str("command").is_some()) {
                 return usage_error("--refs-in and --refs-out are the host's transport: not with --transport or --command");
             }
+            if p.str("have").is_some() && p.str("refs-out").is_none() {
+                return usage_error("--have goes with --refs-out (the commits the remote has, which push.bundle never carries)");
+            }
             if !p.flag("once") && (p.str("refs-in").is_some() || p.str("refs-out").is_some()) {
                 return usage_error("--refs-in and --refs-out go with --once (the host runs each exchange)");
             }
             crate::cmd::land::big_stack(|| exchange(&p, content))
         }
     }
+}
+
+/// `--have <commit>[,<commit>…]`: commits the remote has (the host knows its branches).
+fn haves(p: &crate::args::Parsed) -> Vec<String> {
+    p.str("have").map(|h| h.split([',', ' ', '\n']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()).unwrap_or_default()
 }
 
 /// The content policy this process asks for (spec/distributed.md §7): `--content`, `MASCC_SYNC_CONTENT`, the stricter of
@@ -163,29 +193,10 @@ fn fail(e: &mascc_stig_hooks::sync::SyncError) -> crate::Result<i32> {
 /// `--once`: one exchange; without it, the daemon: an exchange per `sync.interval` (`sync.idle_interval` after one that
 /// brought and sent nothing), until it is stopped.
 fn exchange(p: &crate::args::Parsed, content: Option<&'static str>) -> crate::Result<i32> {
-    use mascc_stig_hooks::sync::{self as s, Options, SyncError, Transport};
-    let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+    use mascc_stig_hooks::sync::{self as s, SyncError};
+    let Some((ctx, db)) = crate::context::require_store_for_host(p.str("repo"))? else { return Ok(1) };
     let policy = mascc_stig_core::load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).unwrap_or_else(|_| mascc_stig_core::default_policy());
-    let remote = p.str("remote").map(str::to_string).unwrap_or_else(|| policy.sync.remote.clone());
-    let transport = if p.str("refs-in").is_some() || p.str("refs-out").is_some() {
-        Transport::Host { refs_in: p.str("refs-in").map(Into::into), refs_out: p.str("refs-out").map(Into::into), remote: remote.clone() }
-    } else {
-        let kind = p.str("transport").or(p.str("command").map(|_| "command")).unwrap_or(match policy.sync.transport {
-            "command" => "command",
-            _ => "git",
-        });
-        if kind == "command" {
-            let Some(command) = p.str("command").map(str::to_string).or_else(|| policy.sync.command.clone()) else {
-                eprintln!("mascc sync: the command transport needs --command <program> or sync.command in the policy");
-                return Ok(1);
-            };
-            Transport::Command { command, remote }
-        } else {
-            Transport::Git { remote }
-        }
-    };
-    let remote_id = p.str("remote-id").map(str::to_string).or_else(s::env_remote_id);
-    let o = Options { transport, remote_id, idle_ms: policy.sync.idle_interval_ms, push_only: false, lock_wait: std::time::Duration::ZERO, content };
+    let Some(o) = options(p, &policy, content) else { return Ok(1) };
     if p.flag("once") {
         return match s::exchange(&ctx, &db, &o) {
             Ok(r) => {
@@ -215,6 +226,59 @@ fn exchange(p: &crate::args::Parsed, content: Option<&'static str>) -> crate::Re
         };
         std::thread::sleep(std::time::Duration::from_millis(wait.max(50) as u64));
     }
+}
+
+/// `sync adopt --force`: this store continues its host's log on the remote (spec/distributed.md §5).
+fn adopt(p: &crate::args::Parsed, content: Option<&'static str>) -> crate::Result<i32> {
+    let Some((ctx, db)) = crate::context::require_store_for_host(p.str("repo"))? else { return Ok(1) };
+    let policy = mascc_stig_core::load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).unwrap_or_else(|_| mascc_stig_core::default_policy());
+    let Some(o) = options(p, &policy, content) else { return Ok(1) };
+    match mascc_stig_hooks::sync::adopt(&ctx, &db, &o) {
+        Ok(a) => {
+            if p.flag("json") {
+                out(&format!("{}\n", pretty(&a.to_json())));
+            } else if a.already {
+                out(&format!("host {}'s log on the remote is this store's already: nothing to adopt\n", a.host));
+            } else {
+                out(&format!(
+                    "this store continues host {}'s log after entry {} (written by store {}): {} entries of its own renumbered, its works numbered after {}, {} works of the old store ended; the next `mascc sync --once` pushes\n",
+                    a.host,
+                    a.continues_after,
+                    a.from_store,
+                    a.renumbered,
+                    a.works_after,
+                    a.ended.len()
+                ));
+            }
+            Ok(0)
+        }
+        Err(e) => fail(&e),
+    }
+}
+
+/// The exchange's options from the command line and the policy (None: an error was said).
+fn options(p: &crate::args::Parsed, policy: &mascc_stig_core::Policy, content: Option<&'static str>) -> Option<mascc_stig_hooks::sync::Options> {
+    use mascc_stig_hooks::sync::{self as s, Options, Transport};
+    let remote = p.str("remote").map(str::to_string).unwrap_or_else(|| policy.sync.remote.clone());
+    let transport = if p.str("refs-in").is_some() || p.str("refs-out").is_some() {
+        Transport::Host { refs_in: p.str("refs-in").map(Into::into), refs_out: p.str("refs-out").map(Into::into), haves: haves(p), remote: remote.clone() }
+    } else {
+        let kind = p.str("transport").or(p.str("command").map(|_| "command")).unwrap_or(match policy.sync.transport {
+            "command" => "command",
+            _ => "git",
+        });
+        if kind == "command" {
+            let Some(command) = p.str("command").map(str::to_string).or_else(|| policy.sync.command.clone()) else {
+                eprintln!("mascc sync: the command transport needs --command <program> or sync.command in the policy");
+                return None;
+            };
+            Transport::Command { command, remote }
+        } else {
+            Transport::Git { remote }
+        }
+    };
+    let remote_id = p.str("remote-id").map(str::to_string).or_else(s::env_remote_id);
+    Some(Options { transport, remote_id, idle_ms: policy.sync.idle_interval_ms, push_only: false, lock_wait: std::time::Duration::ZERO, content })
 }
 
 fn report(p: &crate::args::Parsed, r: &mascc_stig_hooks::sync::Report) {
