@@ -502,7 +502,11 @@ pub fn import(db: &SqliteStore, e: &Entry) -> StoreResult<Imported> {
         ],
     )?;
     if host != e.host || moved_from.is_some() {
-        if let (Some(m), Some(l)) = (s(ws, "machine"), s(ws, "locator")) {
+        // Where it is now: its machine, and its directory there when the entry says (an export never does: a locator
+        // is machine-local, spec/distributed.md §7 "Machine-local identifiers"; a directory on another machine is none
+        // of this one's).
+        if let Some(m) = s(ws, "machine") {
+            let l = s(ws, "locator").unwrap_or_default();
             db.conn().execute("UPDATE workspace SET machine = ?1, locator = ?2 WHERE id = ?3 AND (machine IS NOT ?1 OR locator IS NOT ?2)", params![m, l, ws_id])?;
         }
     }
