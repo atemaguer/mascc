@@ -100,6 +100,9 @@ def test_the_envelope_of_a_match_by_name_says_it_may_concern_the_agent() -> None
     assert envelope_text(by_name, "x")[1] == "  For you: It may concern you: a name matches, mascc did not check more."
     # Not landed: nothing the agent built on changed; the two meet when both land. Stale only once it landed.
     assert envelope_text(lines, "x")[1] == "  For you: Your change to README.md line 5 and theirs will be combined when both land; check they fit together."
+    # The same lines changed by both (the text says so): they conflict rather than combine.
+    same = "x: bob changed line 5. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate."
+    assert envelope_text(lines, same)[1] == "  For you: Your change to README.md line 5 and theirs overlap: they conflict when the second of you lands."
     landed = dataclasses.replace(lines, state="landed", merged=False, blocks_landing=False)
     assert envelope_text(landed, "x")[1].startswith("  For you: It came after your write of README.md line 5: what you built is stale.")
     read = dataclasses.replace(lines, why_you=[mascc.Touch(path="README.md", lines=(5, 5), how="read")], order=mascc.Order(change=9, read=7, relation="after-read"))

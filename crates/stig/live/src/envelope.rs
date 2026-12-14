@@ -53,6 +53,10 @@ pub struct Envelope {
     pub user: Option<String>,
     pub workspace: Option<String>,
     pub branch: Option<String>,
+    /// Data only, never in the text (spec/distributed.md §2 "Another host's work in a warning"): the host that continues
+    /// the other work, and its global id (`<host>:<id>`), the same on every host whose store has it.
+    pub host: Option<String>,
+    pub work: Option<String>,
     pub task: Option<String>,
     pub commit_message: Option<String>,
     /// `uncommitted`, `committed`, `landed` or `dropped`.
@@ -86,6 +90,8 @@ impl Envelope {
             user: s(who, "user"),
             workspace: s(who, "workspace"),
             branch: s(who, "branch"),
+            host: s(who, "host"),
+            work: s(who, "work"),
             task: s(why, "task"),
             commit_message: s(why, "commitMessage"),
             state,
@@ -125,7 +131,12 @@ impl Envelope {
 
     pub fn to_json(&self) -> Value {
         let mut o = Map::new();
-        o.insert("who".into(), json!({ "agent": self.agent, "user": self.user, "workspace": self.workspace, "branch": self.branch }));
+        let mut who = json!({ "agent": self.agent, "user": self.user, "workspace": self.workspace, "branch": self.branch });
+        if let Some(w) = &self.work {
+            who["host"] = json!(self.host);
+            who["work"] = json!(w);
+        }
+        o.insert("who".into(), who);
         o.insert("why".into(), json!({ "task": self.task, "commitMessage": self.commit_message }));
         o.insert("state".into(), json!(self.state));
         o.insert("active".into(), json!(self.active));
@@ -154,6 +165,10 @@ impl Envelope {
         Value::Object(o)
     }
 }
+
+/// What a warning's text says when both works changed the same lines (or definition) and neither landed
+/// (crate::live's `WW_TODO`): the envelope then does not say the two changes will be combined.
+const SAME_LINES_VERDICT: &str = "will have to resolve a conflict";
 
 /// How a touch matched by name only (`uses`, `read-uses`, `removes`): the envelope says it may concern the agent.
 pub const NAME_HOWS: &[&str] = &["uses", "read-uses", "removes"];
@@ -219,7 +234,7 @@ pub fn text(e: &Envelope, message: &str) -> Vec<String> {
             _ => "It may concern you: a name matches, mascc did not check more.".to_string(),
         });
     } else if let Some(o) = &e.order {
-        you.extend(order_text(e, o));
+        you.extend(order_text(e, o, message.contains(SAME_LINES_VERDICT)));
     }
     match (e.merged, e.state) {
         // Not landed: in another workspace, not in the reader's files. Said only when nothing above says it.
@@ -251,12 +266,14 @@ pub fn text(e: &Envelope, message: &str) -> Vec<String> {
 /// The order of the change and the agent's read or write, in words that claim only what is true for the reader. What
 /// it built (or read) is stale only when the change is visible to it: landed on its target. Another work's change that
 /// has not landed is in another workspace, never in the reader's files (two sessions in one checkout share one work):
-/// nothing it built on changed, and the two changes meet when both land.
-fn order_text(e: &Envelope, o: &Order) -> Option<String> {
+/// nothing it built on changed, and the two changes meet when both land. `same_lines`: the warning says both changed
+/// the same lines (or definition), a conflict for whoever integrates second: they will not simply combine.
+fn order_text(e: &Envelope, o: &Order, same_lines: bool) -> Option<String> {
     let touch_of = |hows: &[&str]| e.why_you.iter().find(|t| hows.contains(&t.how.as_str())).map(|t| lines_text(&t.path, t.lines));
     let wrote = touch_of(&["wrote", "calls"]).unwrap_or_else(|| "this file".into());
     let read = touch_of(&["read"]).unwrap_or_else(|| "this file".into());
     match (e.state, o.relation) {
+        (Some("uncommitted" | "committed"), "after-write" | "before-write") if same_lines => Some(format!("Your change to {wrote} and theirs overlap: they conflict when the second of you lands.")),
         (Some("uncommitted" | "committed"), "after-write" | "before-write") => Some(format!("Your change to {wrote} and theirs will be combined when both land; check they fit together.")),
         (Some("uncommitted" | "committed"), "after-read" | "before-read") => Some(format!("What you read in {read} does not have their change: they have not landed it.")),
         // Landed, and the reader's workspace has it now: whether it had it when it read or wrote after the landing is
@@ -373,6 +390,8 @@ pub fn of(db: &SqliteStore, ctx: Option<&RepoContext>, n: &NotificationRow, memo
     if let Some(t) = &txn {
         e.workspace = Some(mascc_stig_lang::js::posix::basename(t.locator()));
         e.branch = t.branch.clone();
+        e.host = crate::host::host_of(t);
+        e.work = Some(t.global_id());
         // An attached work's task key is its host's (spec/store.md §7.4): its agent and labels name it, never the key.
         // A key that is an opaque id (a ULID) names nothing for the agent: left out (`--json`'s envelope too).
         e.task = t.task_key.clone().filter(|k| t.workspace.kind != mascc_stig_core::workspace::ATTACHED && !crate::peek::opaque_id(k));
@@ -552,10 +571,21 @@ mod tests {
         );
         assert_eq!(text(&e, "x\n  See their current code: `mascc diff --uncommitted f`").len(), 2, "no second command");
         assert!(text(&Envelope::default(), "x").is_empty());
+        // Another host's work: its host and global id are data in `who`, never in the text.
+        let foreign = Envelope { host: Some("ha".into()), work: Some("ha:7".into()), ..e.clone() };
+        let j = foreign.to_json();
+        assert_eq!((j["who"]["host"].as_str(), j["who"]["work"].as_str()), (Some("ha"), Some("ha:7")), "{j}");
+        assert_eq!(Envelope::from_json(&j).as_ref(), Some(&foreign));
+        assert_eq!(text(&foreign, "x"), text(&e, "x"));
         // Overlapping lines keep the stronger words.
         let lines = Envelope { why_you: vec![Touch { path: "README.md".into(), lines: Some((5, 5)), how: "wrote".into(), word: None }], ..e.clone() };
         // Not landed: in another workspace, so nothing the agent built on changed; the two meet when both land.
         assert_eq!(text(&lines, "x")[1], "  For you: Your change to README.md line 5 and theirs will be combined when both land; check they fit together.");
+        // The same lines changed by both (the text says so): they do not simply combine.
+        assert_eq!(
+            text(&lines, "x: bob changed line 5. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate.")[1],
+            "  For you: Your change to README.md line 5 and theirs overlap: they conflict when the second of you lands."
+        );
         let read = Envelope { why_you: vec![Touch { how: "read".into(), ..lines.why_you[0].clone() }], order: Some(Order { relation: "after-read", ..e.order.clone().unwrap() }), ..lines.clone() };
         assert_eq!(text(&read, "x")[1], "  For you: What you read in README.md line 5 does not have their change: they have not landed it.");
         let none = Envelope { order: None, why_you: vec![], ..e.clone() };

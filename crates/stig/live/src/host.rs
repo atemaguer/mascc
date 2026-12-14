@@ -94,7 +94,8 @@ fn work_key(t: &TxnRow) -> String {
     t.task_key_or_global_id()
 }
 
-/// The other work of a warning, as a host names it: `{task, agent, title, for, state, paused}`.
+/// The other work of a warning, as a host names it: `{task, agent, title, for, state, paused, host, work}` (`work`: its global id,
+/// `host`: the host that continues it; spec/distributed.md §2).
 pub struct Other {
     pub key: String,
     pub json: Value,
@@ -140,9 +141,19 @@ pub fn other_of(db: &SqliteStore, txn: i64, session: Option<&str>, seen: Option<
     };
     Ok(Some(Other {
         key: work_key(&t),
-        json: json!({ "task": t.task_key, "agent": agent, "title": s("title"), "for": s("for"), "state": state, "paused": paused }),
+        json: json!({ "task": t.task_key, "agent": agent, "title": s("title"), "for": s("for"), "state": state, "paused": paused, "host": host_of(&t), "work": t.global_id() }),
         state: Some(state),
     }))
+}
+
+/// The host that continues a work now (spec/distributed.md §2 "A work's current host"): this store's for its own works,
+/// another host's for one learnt from that host's log; None for a released work no host continues.
+pub fn host_of(t: &TxnRow) -> Option<String> {
+    match t.current() {
+        Some("") => None,
+        Some(h) => Some(h.to_string()),
+        None => Some(mascc_stig_core::workspace::this_machine().to_string()),
+    }
 }
 
 /// The label of the newest labelled session of a work.

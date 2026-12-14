@@ -257,6 +257,9 @@ pub struct NamesVerdict {
     /// recipient's lines in the same file.
     pub theirs: Option<(i64, i64)>,
     pub mine: Option<(i64, i64)>,
+    /// A `ww` where the recipient changed some of the very lines the change changed (not only lines near them): a
+    /// same-lines conflict, whoever integrates second resolves it (the message says so, as a `ww` judged by lines).
+    pub same_lines: bool,
     /// What identifies this verdict (the file, the hunks, the reasons): the same one is not queued twice.
     pub sig: String,
 }
@@ -459,6 +462,7 @@ impl NamesCache {
         let mut matched_names: HashSet<String> = HashSet::new();
         let mut mine: Option<(i64, i64)> = None;
         let mut theirs_new: Option<(i64, i64)> = None;
+        let mut same_lines = false;
         let removed_lines = |h: &TextHunk| -> Vec<String> { h.removed.iter().map(|l| l.trim().to_string()).filter(|l| l.chars().count() >= 3).collect() };
         for h in hs {
             let mut hit = false;
@@ -475,6 +479,7 @@ impl NamesCache {
                     };
                     if over || near {
                         hit = true;
+                        same_lines |= over;
                         if kind == "stale_read" {
                             kind = "ww";
                         }
@@ -636,6 +641,7 @@ impl NamesCache {
             kept,
             theirs,
             mine,
+            same_lines: same_lines && kind == "ww",
             sig: mascc_stig_core::home::sha1_hex(key.as_bytes())[..16].to_string(),
         })))
     }
@@ -709,7 +715,10 @@ pub fn message(path: &str, from: &str, v: &NamesVerdict) -> String {
             format!(" {}{}.", c.next().map(|x| x.to_uppercase().collect::<String>()).unwrap_or_default(), c.as_str())
         }
     };
-    format!("{path}: {from} changed {at} in their uncommitted work{words}.{you}")
+    // The same lines changed by both: the verdict a `ww` judged by lines gives (one clash, one verdict, whatever the
+    // precision it was judged at: a work of another host under `sync.content: metadata` is judged by lines alone).
+    let verdict = if v.same_lines { format!(" {}", crate::live::WW_TODO) } else { String::new() };
+    format!("{path}: {from} changed {at} in their uncommitted work{words}.{you}{verdict}")
 }
 
 /// The detail JSON of a names warning.
@@ -754,6 +763,7 @@ mod tests {
             kept: vec![],
             theirs: Some((3, 3)),
             mine: None,
+            same_lines: false,
             sig: "x".into(),
         };
         assert_eq!(
@@ -769,6 +779,20 @@ mod tests {
         assert_eq!(
             message("README.md", "bob", &skew),
             "README.md: bob added line 7 in their uncommitted work, with a reference to `#install`, which your change removes or renames (docs/guide.md line 5). When both land, that reference will break: tell them, or keep the old name."
+        );
+        // The same lines changed by both: the verdict of a `ww` judged by lines.
+        let ww = NamesVerdict {
+            kind: "ww",
+            why: vec![WhyYou { path: "src/x.txt".into(), lines: (10, 20), how: "wrote", word: None, change: None }],
+            gone: vec![],
+            came: vec![],
+            theirs: Some((10, 20)),
+            same_lines: true,
+            ..skew
+        };
+        assert_eq!(
+            message("src/x.txt", "alice", &ww),
+            "src/x.txt: alice changed lines 10–20 in their uncommitted work. You changed lines 10–20 of it. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate."
         );
     }
 

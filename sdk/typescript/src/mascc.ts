@@ -80,7 +80,7 @@ export function envelopeText(e: Envelope, message: string): string[] {
     };
     const wrote = touch(['wrote', 'calls']);
     const read = touch(['read']);
-    const said = orderText(e.state, e.order.relation, e.merged, wrote, read);
+    const said = orderText(e.state, e.order.relation, e.merged, wrote, read, message.includes(SAME_LINES_VERDICT));
     if (said) you.push(said);
   }
   // Not landed: in another workspace, not in the agent's files; said only when nothing above says it.
@@ -99,11 +99,19 @@ export function envelopeText(e: Envelope, message: string): string[] {
 }
 
 /**
- * The order of the change and the agent's read or write, claiming only what is true (envelope.rs `order_text`): stale
- * only when the change landed; a change not landed meets the agent's when both land.
+ * What a warning's text says when both works changed the same lines (or definition) and neither landed: the envelope
+ * then does not say the two changes will be combined (envelope.rs `SAME_LINES_VERDICT`).
  */
-function orderText(state: string | null | undefined, relation: string, merged: boolean | null | undefined, wrote: string, read: string): string | undefined {
+const SAME_LINES_VERDICT = 'will have to resolve a conflict';
+
+/**
+ * The order of the change and the agent's read or write, claiming only what is true (envelope.rs `order_text`): stale
+ * only when the change landed; a change not landed meets the agent's when both land (`sameLines`: the warning says both
+ * changed the same lines, so they conflict rather than combine).
+ */
+function orderText(state: string | null | undefined, relation: string, merged: boolean | null | undefined, wrote: string, read: string, sameLines = false): string | undefined {
   if (state === 'uncommitted' || state === 'committed') {
+    if ((relation === 'after-write' || relation === 'before-write') && sameLines) return `Your change to ${wrote} and theirs overlap: they conflict when the second of you lands.`;
     if (relation === 'after-write' || relation === 'before-write') return `Your change to ${wrote} and theirs will be combined when both land; check they fit together.`;
     if (relation === 'after-read' || relation === 'before-read') return `What you read in ${read} does not have their change: they have not landed it.`;
     return undefined;

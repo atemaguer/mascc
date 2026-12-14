@@ -23,6 +23,7 @@ backend. All analysis, warnings and delivery stay the local code they are.
 | Global work ids, the store's host, the hybrid logical clock, the per-host event log (schema 17) | **built** |
 | The log format: `hook` and `txn` entries, batches (`events.jsonl`), `mascc sync export` / `apply` as files | **built** |
 | Warning ids from task keys, else global ids | **built** |
+| Another host's work in a warning: the one-machine verdict in `full` and `metadata`, `other.task`/`host`/`work` | **built** (§2) |
 | `mascc sync --once` and the daemon over git refs (transports `git`, `command`, the host's `--refs-in`/`--refs-out`); the store's object database; a store shared by several bare repositories of one remote | **built** (git-sync) |
 | Locks and reservations as compare-and-swap refs | *(planned: cas-locks)* |
 | Landing across hosts: pull before the check, CAS on the target | *(planned: distributed-landing)* |
@@ -180,6 +181,42 @@ place; a work is named by its **task key, else its global id**. So every host wh
 same clash the same. *Tests:* `distributed.rs` `a_warning_between_tasks_has_the_same_id_on_every_host_and_on_one_machine`
 (task keys: the same id on two hosts and on one machine), `two_hosts_exchange_logs_and_each_store_says_what_one_machine_says`
 (global ids: the same on both hosts).
+
+### Another host's work in a warning (built)
+
+A warning about a work of another host is the warning one machine gives about the same two works after the same steps,
+under `sync.content: full` and `metadata` alike (M11, SuperTag's two-host test):
+
+- **The same verdict.** The same kind, host severity (`conflict` for the same lines changed by both), mascc's severity
+  (`rank`), tier, lines, `blocksLanding` and id. The same lines changed by both are a conflict for whoever integrates
+  second, whatever precision the pair was judged at: by names where the other work's text is at hand (one machine,
+  `full`), by lines where it is not (`metadata`). Both say "Whoever integrates second will have to resolve a conflict
+  there", and the envelope says that the two changes overlap and conflict when the second lands, never that they "will
+  be combined when both land" (that is for other lines of one file; [findings.md](findings.md) "What a warning
+  carries"). Before, a pair judged by names said what each changed and no verdict, and every envelope said the changes
+  would be combined.
+- **Who the other work is, as data** (hooks.md "The answer for a host", the findings feed, schemas/warning.json):
+  `other.task`, its task key, the same on every host (an attached work has its attach's key also when its hooks have no
+  `MASCC_TASK`: before, such a work had no key on its own host, so its warnings named none, and their ids were keyed by
+  the global id on one machine and by the task on another); `other.host`, the host that continues it now (§2 "A work's
+  current host"; null for a released work); `other.work`, its global id `<host>:<id>`. The JSON envelope of
+  `status --warnings --json` has the same two in `who` (`host`, `work`). No agent-facing text names any of them.
+- **A hook run from the state repository records.** A host whose hooks run with the bare state repository as their
+  directory (`MASCC_REPO`, `MASCC_WORKSPACE`, a generic event with no `cwd`) has them recorded as from any other
+  directory. Before, a bare repository was taken for a git worktree whose link broke, and nothing was recorded, without
+  a word (spec/hooks.md "MASCC_STRICT" did not catch it).
+
+**What this does not do.** The text names an attached work of another host by its agent and its workspace's directory
+name (`alice (workspace attempt-a)`), where one machine says `alice (an attached work)` with its labels: the labels an
+attach gave are kept on its host only. The SDKs' `Warning` (from the gRPC `Envelope`) has no `host` or `work` yet; their envelope's `why.task` leaves out an attached work's key, as the text does.
+`status --warnings` runs in a git workspace only, not in an attached work's directory.
+
+*Tests:* conformance `distributed_conflict.rs`
+(`a_same_lines_replacement_on_two_hosts_is_the_one_machine_conflict_in_full_and_metadata_mode`,
+`a_work_attached_for_a_task_has_its_key_without_mascc_task_on_every_host`,
+`a_same_lines_conflict_through_the_generic_hook_and_shared_stores_names_the_other_task`: SuperTag's setup, shared stores,
+the generic hook run from the state repository, with a directory and with none), `signals.rs`, `warning_claims.rs`;
+mascc-stig-live `names.rs` and `envelope.rs` unit tests; the SDKs' envelope text tests.
 
 ## 3. The log format (built)
 

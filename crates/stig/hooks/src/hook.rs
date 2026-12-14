@@ -992,6 +992,13 @@ impl<'a> Hook<'a> {
         self.here.workspace.as_ref().is_some_and(|w| w.kind == mascc_stig_core::workspace::ATTACHED)
     }
 
+    /// The task key of this event's work: `MASCC_TASK` (or what a forwarded event carries), else, in an attached
+    /// workspace, the task it was attached for. A work begun without `MASCC_TASK` in its hooks has the attach's key, so
+    /// its warnings name it (`other.task`) and their ids are the same on every host (spec/distributed.md §2).
+    fn task_key(&self) -> Option<String> {
+        self.task.clone().or_else(|| self.here.workspace.as_ref().filter(|_| self.attached()).and_then(mascc_stig_git::attached::of).map(|a| a.task))
+    }
+
     /// The id of this event's workspace.
     fn workspace_id(&self) -> Option<&str> {
         self.here.workspace.as_ref().map(|w| w.id.as_str())
@@ -1084,7 +1091,7 @@ impl<'a> Hook<'a> {
         let xctx = ExtractCtx { cwd: self.cwd.clone(), workspaces, ids: self.ctx.workspace_ids() };
         // This session's work in this workspace (identity: the session, its MASCC_AGENT label, MASCC_TASK; in an
         // attached workspace without MASCC_TASK, the task it was attached for).
-        let task = self.task.clone().or_else(|| self.here.workspace.as_ref().filter(|_| self.attached()).and_then(mascc_stig_git::attached::of).map(|a| a.task));
+        let task = self.task_key();
         let work: Option<Work> = match (&self.session_id, &self.here.workspace) {
             (Some(sid), Some(ws)) => Some(Work::attach(db, self.ctx, ws, sid, task.as_deref())),
             _ => None,
@@ -1715,7 +1722,7 @@ impl<'a> Hook<'a> {
 
     fn open_txn(&self, now: i64) -> StoreResult<Option<i64>> {
         match &self.here.workspace {
-            Some(ws) => self.db.open_txn_for(ws, self.here.branch.as_deref(), self.here.head.as_deref(), now, self.task.as_deref()).map(Some),
+            Some(ws) => self.db.open_txn_for(ws, self.here.branch.as_deref(), self.here.head.as_deref(), now, self.task_key().as_deref()).map(Some),
             None => Ok(None),
         }
     }
@@ -2270,7 +2277,7 @@ impl<'a> Hook<'a> {
         // event's analyses read it; applying the entry again keeps the same state).
         self.keep_reported_state(db, now);
         let work: Option<Work> = match (&self.session_id, &self.here.workspace) {
-            (Some(sid), Some(ws)) => Some(Work::attach(db, self.ctx, ws, sid, self.task.as_deref())),
+            (Some(sid), Some(ws)) => Some(Work::attach(db, self.ctx, ws, sid, self.task_key().as_deref())),
             _ => None,
         };
         if let Err(e) = mascc_stig_store::lease::expire_leases(db, now) {

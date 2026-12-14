@@ -345,8 +345,9 @@ fn envelope_a_warning_says_whose_work_its_state_the_order_and_where_it_stands_th
         ]
         .join("\n")
     );
-    // A match by name never says that what the agent built is stale, in either order; overlapping lines say that the two
-    // changes meet when both land (nothing the agent built on changed while theirs has not landed).
+    // A match by name never says that what the agent built is stale, in either order; the same lines changed by both say
+    // that whoever integrates second resolves a conflict, and that the two changes overlap (nothing the agent built on
+    // changed while theirs has not landed, and they do not simply combine).
     let sb = sandbox(None);
     let (alice, bob) = agents(&sb);
     bob.edit("docs/guide.md", "## Install", "## Setup");
@@ -357,7 +358,9 @@ fn envelope_a_warning_says_whose_work_its_state_the_order_and_where_it_stands_th
     let (alice, bob) = agents(&sb);
     bob.edit("docs/guide.md", "Run make.", "Run make all.");
     let told = alice.edit("docs/guide.md", "Run make.", "Run make now.").context;
-    assert_match(&told, r"\n  For you: Your change to docs/guide\.md line 7 and theirs will be combined when both land; check they fit together\.");
+    assert_match(&told, r"You changed line 7 of it\. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate\. \[ww\]");
+    assert_match(&told, r"\n  For you: Your change to docs/guide\.md line 7 and theirs overlap: they conflict when the second of you lands\.");
+    assert!(!told.contains("will be combined"), "{told}");
     assert!(!told.contains("stale"), "{told}");
     // A task name and a commit of their own are in the envelope; a read says the agent's copy does not have it.
     let sb = sandbox(None);

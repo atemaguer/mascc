@@ -88,6 +88,10 @@ pub fn broken_here(cwd: &std::path::Path) -> Option<BrokenHere> {
     if link::is_main_checkout(&r) || mascc_stig_git::clone::config_of(&r).is_some() {
         return None;
     }
+    // A bare repository (a host's state repository, its hooks run from it) is its own git dir: no linked worktree.
+    if r.git_dir == r.common_dir && r.git_dir.join("HEAD").is_file() {
+        return None;
+    }
     // A linked worktree: its common dir, or, its git dir gone, the repository it was a worktree of.
     let common = if r.git_dir.join("HEAD").is_file() { r.common_dir.clone() } else { mascc_stig_git::gitinfo::lost_worktree_common_dir(&r.git_dir)? };
     let data_dir = mascc_stig_core::home::state_dir_for(&common);
