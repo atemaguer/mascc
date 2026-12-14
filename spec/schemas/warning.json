@@ -41,7 +41,7 @@
         "paths": { "type": "array", "items": { "type": "string" }, "description": "Every file of the area the other works changed, sorted." },
         "others": {
           "type": "array",
-          "description": "The other works, open ones first, the most recent first: each as `other` (task, agent, title, for, state, paused), with its files there and when.",
+          "description": "The other works, open ones first, the most recent first: each as `other` (task, agent, title, for, state, paused, host, work), with its files there and when.",
           "items": {
             "type": "object",
             "required": ["task", "agent", "title", "for", "state", "files", "at"],
@@ -52,6 +52,8 @@
               "for": { "type": ["string", "null"] },
               "state": { "enum": ["uncommitted", "committed", "prepared", "landed", "abandoned"] },
               "paused": {},
+              "host": { "type": ["string", "null"] },
+              "work": { "type": "string" },
               "files": {
                 "type": "array",
                 "items": {
@@ -76,10 +78,12 @@
         { "type": "null" },
         {
           "type": "object",
-          "required": ["task", "agent", "title", "for", "state"],
+          "required": ["task", "agent", "title", "for", "state", "host", "work"],
           "additionalProperties": false,
           "properties": {
-            "task": { "type": ["string", "null"], "description": "Its task key exactly as given to `workspace attach --task` or as MASCC_TASK. Data only: agent-facing text never names it." },
+            "task": { "type": ["string", "null"], "description": "Its task key exactly as given to `workspace attach --task` (also when its hooks have no MASCC_TASK) or as MASCC_TASK; the same on every host whose store has the work (spec/distributed.md §2). Data only: agent-facing text never names it." },
+            "host": { "type": ["string", "null"], "description": "The host that continues the work now (spec/distributed.md §2 \"A work's current host\"): this store's host for a work of its own, another's for a work learnt from that host's log; null for a released work no host continues." },
+            "work": { "type": "string", "pattern": "^.+:[0-9]+$", "description": "Its global id `<host>:<id>` (spec/distributed.md \"Global work ids\"), the same on every host whose store has the work." },
             "agent": { "type": ["string", "null"], "description": "Its agent's label (MASCC_AGENT, attach --agent)." },
             "title": { "type": ["string", "null"], "description": "attach --title." },
             "for": { "type": ["string", "null"], "description": "attach --for." },

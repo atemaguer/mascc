@@ -46,6 +46,10 @@ def _where(path: str, lines: Optional[Tuple[int, int]]) -> str:
     return path
 
 
+#: What a warning's text says when both works changed the same lines (or definition) and neither landed: the envelope
+#: then does not say the two changes will be combined (envelope.rs ``SAME_LINES_VERDICT``).
+SAME_LINES_VERDICT = "will have to resolve a conflict"
+
 #: How a touch matched by name only: the envelope says the change may concern the agent.
 NAME_HOWS = ("uses", "read-uses", "removes")
 
@@ -90,7 +94,7 @@ def envelope_text(e: Envelope, message: str) -> List[str]:
             return "this file"
 
         wrote, read = touch(("wrote", "calls")), touch(("read",))
-        said = _order_text(e.state, e.order.relation, e.merged, wrote, read)
+        said = _order_text(e.state, e.order.relation, e.merged, wrote, read, SAME_LINES_VERDICT in message)
         if said:
             you.append(said)
     if e.state in ("uncommitted", "committed"):
@@ -113,11 +117,16 @@ def envelope_text(e: Envelope, message: str) -> List[str]:
     return out
 
 
-def _order_text(state: Optional[str], relation: str, merged: Optional[bool], wrote: str, read: str) -> Optional[str]:
+def _order_text(
+    state: Optional[str], relation: str, merged: Optional[bool], wrote: str, read: str, same_lines: bool = False
+) -> Optional[str]:
     """The order of the change and the agent's read or write, claiming only what is true (envelope.rs `order_text`):
-    stale only when the change landed; a change not landed meets the agent's when both land."""
+    stale only when the change landed; a change not landed meets the agent's when both land (``same_lines``: the
+    warning says both changed the same lines, so they conflict rather than combine)."""
     write = relation in ("after-write", "before-write")
     if state in ("uncommitted", "committed"):
+        if write and same_lines:
+            return f"Your change to {wrote} and theirs overlap: they conflict when the second of you lands."
         if write:
             return f"Your change to {wrote} and theirs will be combined when both land; check they fit together."
         if relation in ("after-read", "before-read"):

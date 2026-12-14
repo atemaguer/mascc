@@ -365,7 +365,7 @@ fn shared_holder(db: &SqliteStore, session_id: &str, since: i64) -> StoreResult<
     Ok(s.is_some_and(|(e, l)| e.is_none() && l.unwrap_or(0) >= since))
 }
 
-const WW_TODO: &str = "Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate.";
+pub(crate) const WW_TODO: &str = "Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate.";
 const STALE_TODO: &str = "If your change depends on it, account for their change before integrating.";
 
 /// A party of a symbol judgement.

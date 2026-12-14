@@ -123,7 +123,9 @@ fn two_sessions_of_one_agent_on_the_same_line_keep_the_advice_and_a_title_names_
     sed(&a, &da, "bravo", "BRAVO");
     let (told, w) = ww(&sed(&b, &db, "bravo", "Bravo"));
     assert!(told.contains("- docs/words.txt: your own other work, \"Shout bravo\" is also changing line 2 (you changed line 2), not committed yet. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate."), "{told}");
-    assert!(told.contains("For you: Your change to docs/words.txt line 2 and theirs will be combined when both land; check they fit together."), "{told}");
+    // The same line changed by both: they do not simply combine (spec/findings.md "What a warning carries", `order`).
+    assert!(told.contains("For you: Your change to docs/words.txt line 2 and theirs overlap: they conflict when the second of you lands."), "{told}");
+    assert!(!told.contains("will be combined"), "{told}");
     says_only_what_is_true(&told, "builder/live-a");
     assert_eq!((w["severity"].as_str(), w["rank"].as_str()), (Some("conflict"), Some("high")), "{w:#}");
 }

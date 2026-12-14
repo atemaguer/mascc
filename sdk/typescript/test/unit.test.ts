@@ -622,6 +622,9 @@ test('format: a warning shows its envelope, its hunks, then what to do; a held l
   // land. Stale only once it landed.
   const lines: Warning = { ...w, envelope: { ...w.envelope!, whyYou: [{ path: 'README.md', lines: [5, 5], how: 'wrote', word: null }] } };
   assert.match(formatWarnings([lines]), /\n {2}For you: Your change to README\.md line 5 and theirs will be combined when both land; check they fit together\.\n/);
+  // The same lines changed by both (the text says so): they conflict rather than combine.
+  const same: Warning = { ...lines, text: 'README.md: bob changed line 5. Whoever integrates second will have to resolve a conflict there; keep your change minimal, or coordinate.' };
+  assert.match(formatWarnings([same]), /\n {2}For you: Your change to README\.md line 5 and theirs overlap: they conflict when the second of you lands\.\n/);
   const landed: Warning = { ...lines, envelope: { ...lines.envelope!, state: 'landed', active: null } };
   assert.match(formatWarnings([landed]), /\n {2}For you: It came after your write of README\.md line 5: what you built is stale\./);
   const read: Warning = { ...w, envelope: { ...w.envelope!, whyYou: [{ path: 'README.md', lines: [5, 5], how: 'read', word: null }], order: { change: 9, read: 7, write: null, relation: 'after-read' } } };
