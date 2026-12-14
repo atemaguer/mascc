@@ -252,6 +252,139 @@ fn land_record_of_a_commit_the_store_lacks_closes_the_work_and_its_effects_follo
     assert_eq!(s["resolvedLandings"], 0, "once: {s:#}");
 }
 
+/// One exchange of a host that moves the refs itself: `--refs-in` the remote (a git directory: its `refs/mascc/*` and
+/// its branches), `--refs-out` pushed into the remote as `git push` would, then `--ack`. The sync's report.
+fn exchange_via_host(h: &Host, remote: &Path, out: &str) -> Value {
+    let out = h.sb.base.join(out);
+    let r = h.sync(&["--refs-in", remote.s(), "--refs-out", out.s()]);
+    if out.join("refs.json").is_file() {
+        push_export(remote, &out);
+        let a = h.mascc(&["sync", "--once", "--ack", out.s()]);
+        assert_eq!(a.code, 0, "--ack on {}: {}{}", h.name, a.stdout, a.stderr);
+    }
+    r
+}
+
+/// Every ref of a repository with its value.
+fn all_refs(repo: &Path) -> String {
+    git(repo, &["for-each-ref", "--format=%(refname) %(objectname)"])
+}
+
+/// The host lands a work on the remote and records it (`land --record --target`); the hosts' repositories never get the
+/// commit, nor does any of their refs move: the next exchange's `--refs-in` (a git directory with the remote's
+/// branches) brings it into each store's object database and haves, and the landing is worked out from those: on the
+/// landing host (its pending landing resolved) and on the other (another host's work over the landed lines is told it
+/// landed over them).
+#[test]
+fn a_landing_recorded_on_one_host_is_worked_out_from_the_refs_in_heads_on_both_hosts() {
+    let (sb, remote, base) = world();
+    let (ha, hb) = (Host::new(&sb, &remote, "ha"), Host::new(&sb, &remote, "hb"));
+    let (da, ida) = ha.attach("attempt-a", &base, "t/alice");
+    let (db_, idb) = hb.attach("attempt-b", &base, "t/bob");
+    let alice = ha.agent("s-alice", &da, &ida, "t/alice");
+    let bob = hb.agent("s-bob", &db_, &idb, "t/bob");
+    alice.start();
+    alice.edit("docs/notes.txt", "the rate is 100", "the rate is 101");
+    exchange_via_host(&ha, &remote, "a-1");
+    bob.start();
+    bob.edit("docs/notes.txt", "the rate is 100", "the rate is 102");
+    bob.read("README.md");
+    exchange_via_host(&hb, &remote, "b-1");
+    exchange_via_host(&ha, &remote, "a-2");
+    let bob_landed_over = || -> Vec<Value> {
+        let v = hb.json(&["findings", "--task", "t/bob"])["warnings"].as_array().cloned().unwrap_or_default();
+        v.into_iter().filter(|w| w["tier"] == "landed_over").collect()
+    };
+    assert!(bob_landed_over().is_empty(), "nothing has landed yet");
+
+    // The host lands Alice's work on the remote, from a checkout of its own.
+    let elsewhere = sb.base.join("landing-checkout");
+    git(&sb.base, &["clone", "-q", remote.s(), elsewhere.s()]);
+    sb.write_file(&elsewhere, "docs/notes.txt", "rates\nthe rate is 101\nrefunds are negative\n");
+    git(&elsewhere, &["commit", "-qam", "alice's work"]);
+    git(&elsewhere, &["push", "-q", "origin", "main"]);
+    let landed = git(&elsewhere, &["rev-parse", "HEAD"]);
+    let (refs_a, refs_b) = (all_refs(&ha.repo), all_refs(&hb.repo));
+
+    let r = ha.json(&["land", "--record", &landed, "--task", "t/alice", "--target", "main"]);
+    assert_eq!(r["pending"], true, "neither ha's repository nor its store has the commit yet: {r:#}");
+
+    // ha's next exchange brings the remote's main into its store: the landing is worked out there.
+    let s = exchange_via_host(&ha, &remote, "a-3");
+    assert_eq!(s["resolvedLandings"], 1, "{s:#}");
+    let rec = ha.sql("SELECT target_tip FROM commit_rec WHERE result = 'landed'");
+    assert_eq!(rec[0]["target_tip"], base.as_str(), "the target's tip then: the commit's first parent");
+    let s = exchange_via_host(&ha, &remote, "a-4");
+    assert_eq!(s["resolvedLandings"], 0, "once: {s:#}");
+
+    // hb's host hands it the remote's mascc refs alone first (a bundle and refs.json, no branches): ha's log says the
+    // work landed, but the commit is not here; the landing waits for it.
+    let only = sb.base.join("b-mascc-only");
+    fs::create_dir_all(&only).unwrap();
+    let theirs = mascc_refs(&remote);
+    let names: Vec<&str> = theirs.iter().map(|(r, _)| r.as_str()).collect();
+    let mut args = vec!["bundle", "create", "-q"];
+    let bundle = only.join("in.bundle");
+    args.push(bundle.s());
+    args.extend(&names);
+    git(&remote, &args);
+    let refs: Vec<Value> = theirs.iter().map(|(r, v)| serde_json::json!({ "ref": r, "value": v })).collect();
+    fs::write(only.join("refs.json"), serde_json::to_string(&refs).unwrap()).unwrap();
+    let s = hb.sync(&["--refs-in", only.s()]);
+    assert_eq!(s["applied"][0]["host"], "ha", "{s:#}");
+    assert!(bob_landed_over().is_empty(), "the commit is not here yet");
+    let pending = hb.sql("SELECT key FROM meta WHERE key LIKE 'landing_pending:%'");
+    assert_eq!(pending.len(), 1, "{pending:?}");
+
+    // hb's next exchange brings the remote's main: Bob is told it landed over his line.
+    let s = exchange_via_host(&hb, &remote, "b-2");
+    assert_eq!(s["resolvedLandings"], 1, "{s:#}");
+    let told = bob_landed_over();
+    assert!(told.iter().any(|w| w["path"] == "docs/notes.txt"), "Bob is told the landing changed his line: {told:#?}");
+
+    // Neither repository got the commit, nor moved a ref.
+    for (h, before) in [(&ha, &refs_a), (&hb, &refs_b)] {
+        assert_eq!(&all_refs(&h.repo), before, "{}'s repository's refs are untouched", h.name);
+        assert!(git_ok(&h.repo, &["cat-file", "-e", &landed]).is_err(), "{}'s repository never gets the commit", h.name);
+    }
+}
+
+/// `land --record` of a commit the repository lacks but the store's object database has (a `--refs-in` brought the
+/// remote's branch after the host landed on it) is worked out at once: not pending, its first parent as the target's
+/// tip then, and the other works told.
+#[test]
+fn land_record_of_a_commit_only_the_store_has_is_worked_out_at_once() {
+    let (sb, remote, base) = world();
+    let ha = Host::new(&sb, &remote, "ha");
+    let (da, ida) = ha.attach("attempt-a", &base, "t/alice");
+    let (db_, idb) = ha.attach("attempt-b", &base, "t/bob");
+    let alice = ha.agent("s-alice", &da, &ida, "t/alice");
+    let bob = ha.agent("s-bob", &db_, &idb, "t/bob");
+    alice.start();
+    alice.edit("docs/notes.txt", "the rate is 100", "the rate is 101");
+    bob.start();
+    bob.edit("docs/notes.txt", "the rate is 100", "the rate is 102");
+    bob.read("README.md");
+
+    let elsewhere = sb.base.join("landing-checkout");
+    git(&sb.base, &["clone", "-q", remote.s(), elsewhere.s()]);
+    sb.write_file(&elsewhere, "docs/notes.txt", "rates\nthe rate is 101\nrefunds are negative\n");
+    git(&elsewhere, &["commit", "-qam", "alice's work"]);
+    git(&elsewhere, &["push", "-q", "origin", "main"]);
+    let landed = git(&elsewhere, &["rev-parse", "HEAD"]);
+    exchange_via_host(&ha, &remote, "a-1");
+    assert!(git_ok(&ha.repo, &["cat-file", "-e", &landed]).is_err(), "the repository lacks the commit");
+
+    let r = ha.json(&["land", "--record", &landed, "--task", "t/alice", "--target", "main"]);
+    assert_eq!(r["pending"], false, "the store has it: {r:#}");
+    assert!(r["notified"].as_i64().unwrap_or(0) >= 1, "Bob is told: {r:#}");
+    let rec = ha.sql("SELECT target_tip FROM commit_rec WHERE result = 'landed'");
+    assert_eq!(rec[0]["target_tip"], base.as_str());
+    let w = ha.json(&["findings", "--task", "t/bob"])["warnings"].as_array().cloned().unwrap_or_default();
+    assert!(w.iter().any(|w| w["path"] == "docs/notes.txt" && w["tier"] == "landed_over"), "{w:#?}");
+    assert!(git_ok(&ha.repo, &["cat-file", "-e", &landed]).is_err(), "nothing is written into the repository");
+}
+
 fn git_ok(cwd: &Path, args: &[&str]) -> Result<String, String> {
     let o = std::process::Command::new("git").args(args).current_dir(cwd).output().unwrap();
     if o.status.success() {

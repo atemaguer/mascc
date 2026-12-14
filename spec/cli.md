@@ -382,7 +382,10 @@ Options: `--target`, `--all`, `--txn`, `--accept`, `--force`, `--dry-run`, `--ma
   (`target_tip` null for now), and what the landing means for the other open works (its first parent, their warnings)
   is worked out once the commit is here, in the repository or the store's object database: by the next `mascc sync`
   exchange or `land --record` after it arrives (a fetch, a `--refs-in`); `--json` `pending` true
-  ([distributed.md](distributed.md#a-landing-whose-commit-is-not-here-built)). Without `--target`, such a commit is
+  ([distributed.md](distributed.md#a-landing-whose-commit-is-not-here-built)). A commit only the store's object
+  database has (a `--refs-in` brought the remote's branch) is not pending: it is worked out at once, with the store's
+  objects and its have of the target as the target's tip (the repository's refs need not move, and nothing is
+  written into the repository). Without `--target`, such a commit is
   refused (exit 2). The target may also move without mascc being told (the host fast-forwards it from a remote): those commits are landings by others, as any commit on the target. Text: `task <key>: txn #<id> recorded as landed in <short> (<target>)` (a commit not here yet: `; the commit is not here yet: what it means for the other works is worked out when it arrives`); `--json`: [schemas/land-record.json](schemas/land-record.json). Best effort: a record of a task with no open work (it expired, or was recorded already; the commit may be the target's tip) is `result` `none`, exit 0, its attachment closed if it had one. Exit 2: a commit the repository lacks (without `--target`, or not a full id), wrong usage. The task's work of another host under `sync.content: metadata` is refused, exit 2 (its code never left its host, which lands it and logs it: [distributed.md](distributed.md#7-content-policy)); so is a `land` of such a work.
 - `--all`: every ready work, oldest first (a merge queue). `--txn <id>`: one work.
 - `--accept <cmd>` (repeatable): a check that must pass now (and later, with `landing.accumulate`).

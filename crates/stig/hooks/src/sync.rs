@@ -452,11 +452,15 @@ fn refs_in(odb: &Path, p: &Path) -> R<()> {
     // The remote's branch tips (those whose commits the store has): they replace the haves, when there are any.
     let heads: Vec<(String, String)> = refs.iter().filter(|(r, oid)| r.starts_with("refs/heads/") && has_object(odb, &format!("{oid}^{{commit}}"))).cloned().collect();
     if !heads.is_empty() {
+        let have_of = |r: &str| format!("{HAVES}{}", r.trim_start_matches("refs/heads/"));
+        // One command per ref (git refuses two updates of one ref in a transaction): the haves no head names go.
         for (r, _) in list_refs(odb, &[HAVES]) {
-            stdin.push_str(&format!("delete {r}\n"));
+            if !heads.iter().any(|(h, _)| have_of(h) == r) {
+                stdin.push_str(&format!("delete {r}\n"));
+            }
         }
         for (r, oid) in &heads {
-            stdin.push_str(&format!("update {HAVES}{} {oid}\n", r.trim_start_matches("refs/heads/")));
+            stdin.push_str(&format!("update {} {oid}\n", have_of(r)));
         }
     }
     for r in list_refs(odb, &["refs/mascc-in/"]) {
@@ -467,7 +471,8 @@ fn refs_in(odb: &Path, p: &Path) -> R<()> {
 
 /// Where the store keeps the remote's branch tips as a `--refs-in` last showed them: commits the remote has, which an
 /// export's bundle never carries (nor their history).
-pub const HAVES: &str = "refs/mascc-have/heads/";
+/// (One name with the landing's: `mascc_stig_check::attached::landing_view` reads them.)
+pub const HAVES: &str = mascc_stig_check::attached::HAVES;
 
 /// The git directory at `p`: a bare repository (`HEAD`, `objects/`, `refs/`) or a checkout's (`.git`).
 fn git_dir_at(p: &Path) -> Option<PathBuf> {
