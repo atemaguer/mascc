@@ -8,15 +8,20 @@ use serde_json::json;
 use std::path::Path;
 use std::process::Command;
 
-fn git(root: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main"])
+/// git in `root`, with an identity of its own: no user config, and none needed from the machine (a CI runner has none,
+/// and git refuses to merge without one).
+fn git_cmd(root: &Path, args: &[&str]) -> Command {
+    let mut c = Command::new("git");
+    c.args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main"])
         .args(args)
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .output()
-        .unwrap();
+        .env("GIT_CONFIG_NOSYSTEM", "1");
+    c
+}
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let out = git_cmd(root, args).output().unwrap();
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
@@ -85,8 +90,9 @@ fn a_merge_stopped_half_way_brings_the_other_sides_files() {
     std::fs::write(root.join("h.txt"), "mine\n").unwrap();
     git(root, &["commit", "-q", "-am", "mine"]);
     let head = git(root, &["rev-parse", "HEAD"]);
-    let st = Command::new("git").args(["merge", "-q", "side"]).current_dir(root).env("GIT_CONFIG_GLOBAL", "/dev/null").output().unwrap();
+    let st = git_cmd(root, &["merge", "-q", "side"]).output().unwrap();
     assert!(!st.status.success(), "a conflict");
+    assert!(git_cmd(root, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).status().unwrap().success(), "stopped half-way, not refused: {st:?}");
     assert!(!git_moved_files(r, Some(&head), Some(&head), false), "HEAD stayed, and the command runs no merge");
     assert!(git_moved_files(r, Some(&head), Some(&head), true));
     std::fs::write(root.join("f.txt"), "edited too\n").unwrap();

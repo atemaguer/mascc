@@ -418,10 +418,7 @@ pub fn commit_checkpoint(workspace_root: &str, subject: &str, reason: &str) -> O
     if git_maybe(workspace_root, &["diff", "--cached", "--quiet"]).is_some() {
         return None; // nothing staged
     }
-    let mut args: Vec<String> = vec![];
-    if git_maybe(workspace_root, &["config", "user.email"]).is_none_or(|e| e.is_empty()) {
-        args.extend(["-c", "user.name=mascc", "-c", "user.email=mascc@localhost"].map(String::from));
-    }
+    let mut args: Vec<String> = mascc_stig_git::git::commit_identity(workspace_root).iter().map(|s| s.to_string()).collect();
     // --no-verify: a checkpoint is a savepoint; the gate's checks decide whether it lands.
     let trailer = format!("Mascc-Checkpoint: {reason}");
     args.extend(["commit", "-q", "--no-verify", "-m", subject, "-m", &trailer].map(String::from));

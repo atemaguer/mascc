@@ -32,7 +32,7 @@ fn commit_tree(cwd: &str, tree: &str, parents: &[&str], msg: &str) -> Option<Str
     }
     args.extend(["-m", msg]);
     git_maybe(cwd, &args).or_else(|| {
-        let mut with: Vec<&str> = vec!["-c", "user.name=mascc", "-c", "user.email=mascc@localhost"];
+        let mut with: Vec<&str> = crate::git::MASCC_IDENTITY.to_vec();
         with.extend(&args);
         git_maybe(cwd, &with)
     })

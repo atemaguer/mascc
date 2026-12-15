@@ -272,7 +272,9 @@ pub fn sandbox_path() -> &'static str {
     })
 }
 
-fn git_env(home: Option<&Path>) -> BTreeMap<String, String> {
+/// This process's environment with the tests' fixed git identity ([`GIT_ENV`]), and `HOME` = `home` when given: git a
+/// test runs never depends on the identity of the machine's user (a CI runner has none).
+pub fn git_env(home: Option<&Path>) -> BTreeMap<String, String> {
     let mut env = process::current_env();
     for (k, v) in GIT_ENV {
         env.insert(k.to_string(), v.to_string());
