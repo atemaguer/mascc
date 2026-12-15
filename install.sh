@@ -65,8 +65,13 @@ if command -v curl >/dev/null 2>&1; then
   fetch() { curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"; }
   latest() { curl -fsSLI --proto '=https' --tlsv1.2 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest"; }
 elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -q --https-only -O "$2" "$1"; }
-  latest() { wget -q --https-only --max-redirect=5 -S -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r'; }
+  # Every URL here is https; BusyBox wget (Alpine) has no --https-only, so it's passed only where it exists.
+  https_only=""
+  if wget --help 2>&1 | grep -q -- '--https-only'; then https_only="--https-only"; fi
+  # shellcheck disable=SC2086 # $https_only: empty or one flag
+  fetch() { wget -q $https_only -O "$2" "$1"; }
+  # shellcheck disable=SC2086
+  latest() { wget -q $https_only -S -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r'; }
 else
   fail "needs curl or wget"
 fi
