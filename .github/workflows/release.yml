@@ -28,7 +28,7 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-15
           # macos-13, the last x86_64 image of its line, is retired; macos-15-intel is GitHub's x86_64 macOS runner.
           - target: x86_64-apple-darwin
             os: macos-15-intel
