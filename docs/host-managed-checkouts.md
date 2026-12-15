@@ -239,7 +239,10 @@ Hooks never sync on their own while `sync.transport` is `off` (the default): you
 **Landing on the remote yourself.** If you land a work from a checkout of your own, so that the commit never reaches
 the repository mascc reads, record it with `mascc land --record <full commit id> --task <key> --target <branch>`: the
 work is closed at once, and what the landing means for the other works is worked out by the first `mascc sync` after
-the commit arrives (a fetch into the repository, or a `--refs-in` that carries the branch).
+the commit arrives (a fetch into the repository, or a `--refs-in` that carries the branch), on this host and on the
+others. You need not move any ref of the repository mascc reads: a `--refs-in` git directory with the remote's
+branches is enough, and mascc reads the landed commit and the remote's branch from its store, never writing them into
+the repository. If the store has the commit already when you record it, the landing is worked out at once.
 
 **A machine that lost its store.** A new store under the same `MASCC_MACHINE` finds its host's log on the remote
 written by the old one, and its sync is refused. If the old store is gone for good, `mascc sync adopt --force` (with

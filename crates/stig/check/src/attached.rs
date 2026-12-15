@@ -381,9 +381,44 @@ fn full_oid(s: &str) -> bool {
     (s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// The landings recorded with `land --record` of a commit the repository lacked, whose commit is here now (fetched into
-/// the repository, or into the store's object database by a sync): what they mean is worked out now, as `land --record`
-/// does it for a commit it has (the commit's first parent recorded as the target's tip then; the other open works told
+/// The store's haves of the remote's branches: `refs/mascc-have/heads/<branch>` in its object database (a sync's
+/// `--refs-in` keeps them there: mascc-stig-hooks `sync::HAVES`).
+pub const HAVES: &str = "refs/mascc-have/heads/";
+
+/// The store's object database (`objects.git` in its state directory), when there is one.
+fn store_odb(ctx: &RepoContext) -> Option<std::path::PathBuf> {
+    let o = ctx.data_dir.join("objects.git");
+    (o.join("HEAD").is_file() && o.join("objects").is_dir()).then_some(o)
+}
+
+/// What a landing is judged with (spec/distributed.md "A landing whose commit is not here"): the repository's objects
+/// and the store's (read as alternates, never written), and, for `target`, the newer of the repository's branch and
+/// the store's have of it (the have when it descends from the repository's branch, or the repository has none). A host
+/// that lands on the remote need not move any ref of the repository: its next `--refs-in` brings the remote's branch.
+pub fn landing_view(ctx: &RepoContext, target: Option<&str>) -> mascc_stig_git::git::View {
+    use mascc_stig_git::git::{git_maybe, with_view, View};
+    let Some(odb) = store_odb(ctx) else { return View::default() };
+    let objects = View { objects: vec![odb.join("objects")], heads: vec![] };
+    let Some(t) = target else { return objects };
+    let cwd = ctx.cwd();
+    let have = git_maybe(&odb, &["rev-parse", "--verify", "--quiet", &format!("{HAVES}{t}^{{commit}}")]).filter(|h| full_oid(h));
+    let Some(have) = have else { return objects };
+    let here = with_view(View::default(), || rev_parse(&cwd, &format!("refs/heads/{t}")));
+    let newer = with_view(objects.clone(), || match &here {
+        None => true,
+        Some(h) => h != &have && git_maybe(&cwd, &["merge-base", "--is-ancestor", h, &have]).is_some(),
+    });
+    if newer {
+        View { heads: vec![(t.to_string(), have)], ..objects }
+    } else {
+        objects
+    }
+}
+
+/// The landings recorded with `land --record` of a commit the repository lacked (or learned from another host's log
+/// before the commit was here), whose commit is here now: fetched into the repository, or into the store's object
+/// database by a sync (`--refs-in`). What they mean is worked out now, as `land --record` does it for a commit it has,
+/// through [`landing_view`] (the commit's first parent recorded as the target's tip then; the other open works told
 /// what the landing changed, when `landing.warn`). The landings it resolved, by work.
 pub fn resolve_pending_landings(db: &Db, ctx: &RepoContext) -> Result<Vec<i64>> {
     let rows: Vec<(String, String)> = {
@@ -397,25 +432,46 @@ pub fn resolve_pending_landings(db: &Db, ctx: &RepoContext) -> Result<Vec<i64>> 
         let Some(id) = key.strip_prefix(LANDING_PENDING).and_then(|i| i.parse::<i64>().ok()) else { continue };
         let v: serde_json::Value = serde_json::from_str(&value).unwrap_or_default();
         let (Some(commit), target) = (v["commit"].as_str(), v["target"].as_str()) else { continue };
-        if rev_parse(&cwd, &format!("{commit}^{{commit}}")).is_none() {
-            continue;
-        }
-        let parent = rev_parse(&cwd, &format!("{commit}^1"));
+        let view = landing_view(ctx, target);
+        let found = mascc_stig_git::git::with_view(view.clone(), || rev_parse(&cwd, &format!("{commit}^{{commit}}")).map(|_| rev_parse(&cwd, &format!("{commit}^1"))));
+        let Some(parent) = found else { continue };
         in_tx(db, |db| {
             db.conn().execute("UPDATE commit_rec SET target_tip = ? WHERE txn_id = ? AND candidate = ? AND target_tip IS NULL", mascc_stig_store::rusqlite::params![parent, id, commit])?;
             db.set_meta(&key, None)?;
             Ok(())
         })?;
         if let (Some(t), Some(tn)) = (db.get_txn(id)?, target) {
-            let policy = crate::check::landing_policy(ctx, &cwd, tn)?;
-            if policy.landing.warn {
-                crate::land::notify_others(db, ctx, &t, tn, &policy);
-            }
+            mascc_stig_git::git::with_view(view, || -> Result<()> {
+                let policy = crate::check::landing_policy(ctx, &cwd, tn)?;
+                if policy.landing.warn {
+                    crate::land::notify_others(db, ctx, &t, tn, &policy);
+                }
+                Ok(())
+            })?;
             crate::state::queue(ctx, crate::state::Job::Landed(t.id, true));
         }
         done.push(id);
     }
     Ok(done)
+}
+
+/// Another host's landing of the work `txn` in `commit` on `target`, applied from its log: the other open works are
+/// told what it changed (through [`landing_view`]) when the commit is here, in the repository or the store's object
+/// database; else it waits for the commit as a `land --record` of a commit this host lacks waits
+/// ([`resolve_pending_landings`]). True: told now.
+pub fn landed_elsewhere(db: &Db, ctx: &RepoContext, txn: &TxnRow, commit: Option<&str>, target: &str, policy: &mascc_stig_core::Policy) -> (bool, Option<Error>) {
+    let cwd = ctx.cwd();
+    let view = landing_view(ctx, Some(target));
+    if let Some(c) = commit.filter(|c| full_oid(c)) {
+        let here = mascc_stig_git::git::with_view(view.clone(), || rev_parse(&cwd, &format!("{c}^{{commit}}")).is_some());
+        if !here {
+            let key = format!("{LANDING_PENDING}{}", txn.id);
+            let r = db.set_meta(&key, Some(&json!({ "commit": c.to_ascii_lowercase(), "target": target }).to_string()));
+            return (false, r.err().map(Error::from));
+        }
+    }
+    let (_, err) = mascc_stig_git::git::with_view(view, || crate::land::notify_others(db, ctx, txn, target, policy));
+    (true, err)
 }
 
 /// `mascc land --record <commit> --task <key>`: the host landed the task's work in `commit` (its own merge commit, or the
@@ -424,9 +480,11 @@ pub fn resolve_pending_landings(db: &Db, ctx: &RepoContext) -> Result<Vec<i64>> 
 /// and the attachment closed.
 pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, target: Option<&str>, now: i64) -> Result<Recorded> {
     let cwd = ctx.cwd();
-    // A commit the repository lacks (the host landed it on the remote, and its objects have not reached this host): with
-    // `--target`, recorded by its full id; what it means for the other works waits for its objects.
-    let (commit, pending) = match rev_parse(&cwd, &format!("{commit}^{{commit}}")) {
+    // A commit the store's object database has (a `--refs-in` brought the remote's branch) is here, as one the
+    // repository has. A commit neither has (the host landed it on the remote, and its objects have not reached this
+    // host): with `--target`, recorded by its full id; what it means for the other works waits for its objects.
+    let found = mascc_stig_git::git::with_view(landing_view(ctx, None), || rev_parse(&cwd, &format!("{commit}^{{commit}}")));
+    let (commit, pending) = match found {
         Some(c) => (c, false),
         None if target.is_some() && full_oid(commit) => (commit.to_ascii_lowercase(), true),
         None if full_oid(commit) => return Err(Error::Msg(format!("{commit} is not a commit of the repository: give --target <branch> to record a landing whose objects have not arrived yet"))),
@@ -448,7 +506,8 @@ pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, targ
     let target = target_of(db, ctx, &ws_id, target)?;
     let mut notified = 0;
     if let Some(t) = &txn {
-        let parent = if pending { None } else { rev_parse(&cwd, &format!("{commit}^1")) };
+        let view = landing_view(ctx, target.as_deref());
+        let parent = if pending { None } else { mascc_stig_git::git::with_view(view.clone(), || rev_parse(&cwd, &format!("{commit}^1"))) };
         let base = t.base_commit.clone();
         let tname = target.clone().unwrap_or_default();
         in_tx(db, |db| {
@@ -471,17 +530,18 @@ pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, targ
                 },
             )?;
             release_reservations(db, &t.task_key.clone().unwrap_or_else(|| t.id.to_string()), now, "landed")?;
-            db.set_txn_status(t.id, "committed", now, Some(&json!({ "landed": commit, "target": target, "via": "record" })))?;
+            // `tip` and `target_tip` as any landing's commit event has them: what another host judges the change by.
+            db.set_txn_status(t.id, "committed", now, Some(&json!({ "landed": commit, "target": target, "via": "record", "tip": commit, "target_tip": parent })))?;
             if pending {
                 db.set_meta(&format!("{LANDING_PENDING}{}", t.id), Some(&json!({ "commit": commit, "target": target }).to_string()))?;
             }
             Ok(())
         })?;
         if let Some(tn) = target.as_ref().filter(|_| !pending) {
-            let policy = crate::check::landing_policy(ctx, &cwd, tn)?;
-            if policy.landing.warn {
-                notified = crate::land::notify_others(db, ctx, t, tn, &policy).0;
-            }
+            notified = mascc_stig_git::git::with_view(view, || -> Result<i64> {
+                let policy = crate::check::landing_policy(ctx, &cwd, tn)?;
+                Ok(if policy.landing.warn { crate::land::notify_others(db, ctx, t, tn, &policy).0 } else { 0 })
+            })?;
         }
         crate::state::queue(ctx, crate::state::Job::Landed(t.id, true));
     }

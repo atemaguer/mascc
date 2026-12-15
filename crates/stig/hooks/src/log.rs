@@ -295,7 +295,10 @@ fn apply_txn(ctx: &RepoContext, db: &SqliteStore, e: &Entry) -> Result<(), Strin
                     mascc_stig_git::target::integration_target(&ctx.repo, &hints)
                 });
             let Some(target) = target else { return Ok(()) };
-            let (_, err) = mascc_stig_check::land::notify_others(db, ctx, &t, &target, &policy);
+            // Judged with the store's objects and haves too: the host may have landed it on the remote, and only a
+            // `--refs-in` brought the commit here; not here yet, it waits for it (spec/distributed.md §5).
+            let landed = detail.and_then(|d| d.get("landed")).and_then(Value::as_str);
+            let (_, err) = mascc_stig_check::attached::landed_elsewhere(db, ctx, &t, landed, &target, &policy);
             if let Some(err) = err {
                 crate::context::log_error(Some(&ctx.data_dir), &format!("applying host {}'s landing of {}: {err}", e.host, t.global_id()));
             }

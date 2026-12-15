@@ -154,7 +154,7 @@ pub fn clear_memo() {
 pub fn git<S: AsRef<str>>(cwd: impl AsRef<Path>, args: &[S]) -> Result<String, GitError> {
     let cwd = cwd.as_ref();
     let args = to_strings(args);
-    let key = if is_fixed(&args) { Some(format!("{}\0{}", cwd.display(), args.join("\0"))) } else { None };
+    let key = if is_fixed(&args) { Some(format!("{}\0{}{}", cwd.display(), args.join("\0"), view_tag())) } else { None };
     if let Some(k) = &key {
         let m = memo().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(hit) = m.map.get(k) {
@@ -281,6 +281,79 @@ fn in_store(cmd: &mut Command, cwd: &Path) {
     cmd.env("GIT_OBJECT_DIRECTORY", &objects).env("GIT_ALTERNATE_OBJECT_DIRECTORIES", &own);
 }
 
+// ---------------------------------------------------------------- a view with the store's objects and haves
+
+/// What git reads besides the repository's own, for the length of [`with_view`]: object directories read as
+/// alternates (never written: git writes where it always does), and branch tips that stand for the repository's
+/// (`refs/heads/<name>` as [`rev_parse`] answers it). A landing a host made on the remote is judged so: its commit and
+/// the remote's branch are in the store's object database and its haves, never in the repository (spec/distributed.md
+/// "A landing whose commit is not here").
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct View {
+    /// Object directories (`…/objects`) read as alternates.
+    pub objects: Vec<std::path::PathBuf>,
+    /// Branch name → the commit `refs/heads/<name>` stands for.
+    pub heads: Vec<(String, String)>,
+}
+
+impl View {
+    fn tag(&self) -> String {
+        let mut t = String::new();
+        for o in &self.objects {
+            t.push_str(&format!("\0o:{}", o.display()));
+        }
+        for (b, c) in &self.heads {
+            t.push_str(&format!("\0h:{b}={c}"));
+        }
+        t
+    }
+}
+
+thread_local! {
+    static VIEW: std::cell::RefCell<Option<View>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Run `f` with git reading through `view` on this thread (the view before is back afterwards).
+pub fn with_view<T>(view: View, f: impl FnOnce() -> T) -> T {
+    struct Back(Option<View>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            let v = self.0.take();
+            VIEW.with(|c| *c.borrow_mut() = v);
+        }
+    }
+    let before = VIEW.with(|c| c.borrow_mut().replace(view));
+    let _back = Back(before);
+    f()
+}
+
+/// The view's key for answers kept per view (the memo, the batch processes): empty without one.
+pub(crate) fn view_tag() -> String {
+    VIEW.with(|c| c.borrow().as_ref().map(View::tag).unwrap_or_default())
+}
+
+/// The commit the view has `refs/heads/<branch>` stand for.
+fn view_head(rev: &str) -> Option<String> {
+    let b = rev.strip_prefix("refs/heads/")?;
+    VIEW.with(|c| c.borrow().as_ref().and_then(|v| v.heads.iter().find(|(n, _)| n == b).map(|(_, c)| c.clone())))
+}
+
+/// The view's object directories, as alternates after any `cmd` (or this process) has already.
+pub(crate) fn in_view(cmd: &mut Command) {
+    let dirs: Vec<std::path::PathBuf> = VIEW.with(|c| c.borrow().as_ref().map(|v| v.objects.clone()).unwrap_or_default());
+    let dirs: Vec<_> = dirs.into_iter().filter(|d| d.is_dir()).collect();
+    if dirs.is_empty() {
+        return;
+    }
+    let key = OsStr::new("GIT_ALTERNATE_OBJECT_DIRECTORIES");
+    let before = cmd.get_envs().find(|(k, _)| *k == key).and_then(|(_, v)| v.map(|v| v.to_os_string())).or_else(|| std::env::var_os(key));
+    let mut all: Vec<std::path::PathBuf> = before.map(|b| std::env::split_paths(&b).collect()).unwrap_or_default();
+    all.extend(dirs);
+    if let Ok(joined) = std::env::join_paths(all) {
+        cmd.env(key, joined);
+    }
+}
+
 /// The git command mascc runs for `args` in `cwd`, with `env`. mascc's git may run in a workspace while its agent runs
 /// git there (a hook's background check reads every workspace), so it takes none of the locks that agent's git needs:
 /// - no optional locks (`GIT_OPTIONAL_LOCKS=0`): `git status` does not write its refreshed index back;
@@ -293,6 +366,7 @@ fn run_git<S: AsRef<str>>(cwd: &Path, args: &[S], env: &[(&str, &OsStr)]) -> (Co
     cmd.args(hooks_off(args)).args(args.iter().map(|a| a.as_ref())).current_dir(cwd).stdin(Stdio::null()).env("GIT_OPTIONAL_LOCKS", "0");
     in_overlay(&mut cmd, cwd);
     in_store(&mut cmd, cwd);
+    in_view(&mut cmd);
     let mut guard = None;
     let named = env.iter().any(|(k, _)| *k == "GIT_INDEX_FILE") || std::env::var_os("GIT_INDEX_FILE").is_some();
     if !named && refreshes_index(args) {
@@ -444,6 +518,9 @@ pub fn run<S: AsRef<str>>(cwd: impl AsRef<Path>, args: &[S], o: &RunOpts<'_>) ->
 
 /// The commit `rev` names, or None.
 pub fn rev_parse(cwd: impl AsRef<Path>, rev: &str) -> Option<String> {
+    if let Some(c) = view_head(rev) {
+        return Some(c);
+    }
     git_maybe(cwd, &["rev-parse", "--verify", "--quiet", &format!("{rev}^{{commit}}")])
 }
 
@@ -695,6 +772,36 @@ mod tests {
         for a in [&["diff", A, B][..], &["diff", "--cached", "--quiet"], &["diff", "--staged", A], &["diff", "--name-only", &range], &["status", "--porcelain"], &["diff-index", A], &["show", A]] {
             assert!(!refreshes_index(&v(a)), "{a:?}");
         }
+    }
+
+    #[test]
+    fn a_view_reads_other_objects_and_branch_tips_and_writes_nothing() {
+        use super::{git_maybe, rev_parse, with_view, View};
+        let dir = tempfile::tempdir().unwrap();
+        let (repo, other) = (dir.path().join("repo"), dir.path().join("other.git"));
+        let g = |cwd: &Path, args: &[&str]| {
+            let o = Command::new("git").args(args).current_dir(cwd).env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_NOSYSTEM", "1").output().unwrap();
+            assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+            String::from_utf8_lossy(&o.stdout).trim().to_string()
+        };
+        g(dir.path(), &["init", "-q", "-b", "main", repo.to_str().unwrap()]);
+        std::fs::write(repo.join("a.txt"), "a\n").unwrap();
+        g(&repo, &["add", "."]);
+        g(&repo, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one"]);
+        let one = g(&repo, &["rev-parse", "HEAD"]);
+        g(dir.path(), &["clone", "-q", "--bare", repo.to_str().unwrap(), other.to_str().unwrap()]);
+        // A commit only `other` has, on top of the repository's main.
+        let tree = g(&other, &["rev-parse", "HEAD^{tree}"]);
+        let two = g(&other, &["-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", &tree, "-p", &one, "-m", "two"]);
+        assert!(git_maybe(&repo, &["cat-file", "-e", &two]).is_none());
+        let view = View { objects: vec![other.join("objects")], heads: vec![("main".into(), two.clone())] };
+        with_view(view, || {
+            assert_eq!(rev_parse(&repo, &format!("{two}^1")).as_deref(), Some(one.as_str()), "its objects are read");
+            assert_eq!(rev_parse(&repo, "refs/heads/main").as_deref(), Some(two.as_str()), "its tip stands for the branch");
+            assert!(git_maybe(&repo, &["merge-base", "--is-ancestor", &one, &two]).is_some());
+        });
+        assert_eq!(rev_parse(&repo, "refs/heads/main").as_deref(), Some(one.as_str()), "the view ends with its call");
+        assert!(git_maybe(&repo, &["cat-file", "-e", &two]).is_none(), "nothing was written into the repository, nor kept");
     }
 
     #[test]

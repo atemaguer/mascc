@@ -38,6 +38,7 @@ fn start(cwd: &Path) -> Option<Batch> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     crate::git::in_overlay(&mut child, cwd);
+    crate::git::in_view(&mut child);
     // It lives as long as this process: it must not hold another thread's pipe open.
     let mut child = crate::child::stdio_only(&mut child).spawn().ok()?;
     let stdin = child.stdin.take()?;
@@ -111,7 +112,8 @@ pub fn object(cwd: impl AsRef<Path>, spec: &str) -> Option<(String, Vec<u8>)> {
 fn answer_of(cwd: &Path, spec: &str) -> Option<Answer> {
     let answer = {
         let mut m = procs().lock().unwrap_or_else(|e| e.into_inner());
-        let key = cwd.to_path_buf();
+        let tag = crate::git::view_tag();
+        let key = if tag.is_empty() { cwd.to_path_buf() } else { PathBuf::from(format!("{}{tag}", cwd.display())) };
         if !m.contains_key(&key) {
             m.insert(key.clone(), start(cwd)?);
         }

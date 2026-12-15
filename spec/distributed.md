@@ -472,6 +472,15 @@ own, so that the commit never reaches the repository its store reads (M3). `masc
   worked out by the first `mascc sync` exchange (or `land --record`) after they arrive, in the repository (a fetch of
   the target) or in the store's object database (a `--refs-in` that carries the branch), once (`resolvedLandings` in
   the sync's report; the pending landings are `meta` rows `landing_pending:<txn id>`);
+- the host need not move any ref of the repository: the landing is judged with the repository's objects and the
+  store's (`objects.git`, read as alternates; nothing is written into the repository), and with the target's tip the
+  newer of the repository's branch and the store's have of it (`refs/mascc-have/heads/<branch>`, the remote's branch
+  as the last `--refs-in` showed it): the have when it descends from the repository's branch (or the repository has
+  none), else the repository's. A `land --record` of a commit only the store has is worked out at once (not pending);
+- on another host, the work's `commit` entry (its detail carries `landed`, and `tip` and `target_tip` as any
+  landing's) tells that host's open works what the landing changed, judged the same way; when the commit is not there
+  yet (the log arrived without the remote's branch), the landing is pending there too, and worked out by the first
+  exchange after it arrives;
 - without `--target`, a commit the repository lacks is still refused (exit 2): mascc would not know which branch it
   landed on.
 
