@@ -1,6 +1,6 @@
 # mascc
 
-**Concurrency control and coordination for multi-agent systems.**
+**Multi-agent System Concurrency and Coordination**
 
 When several agents work toward the same goal, they need to know **who’s doing what** and **what’s changed since they started**. mascc gives your application two independent tools for answering those questions.
 
