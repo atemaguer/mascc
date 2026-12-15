@@ -665,6 +665,8 @@ mod tests {
     fn git(dir: &Path, args: &[&str]) -> String {
         let o = std::process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            // No background maintenance after a commit: its lock file comes and goes while a test compares files.
+            .args(["-c", "maintenance.auto=false", "-c", "gc.auto=0"])
             .args(args)
             .current_dir(dir)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
