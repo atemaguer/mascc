@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive-${{ matrix.target }}
-          # The archive alone (the artifact keeps no directory); the publish job puts it back in dist/<version>/.
+          # The archive, under its <version>/ directory; the publish job downloads into dist/.
           path: dist/*/mascc-*-${{ matrix.target }}.tar.gz
           if-no-files-found: error
           retention-days: 7
@@ -78,7 +78,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: archive-*
-          path: dist/${{ steps.v.outputs.version }}
+          # Each artifact holds <version>/mascc-<version>-<target>.tar.gz (the upload keeps the directory under dist/).
+          path: dist
           merge-multiple: true
       - name: Assemble, smoke-run and create the GitHub Release
         env:

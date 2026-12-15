@@ -18,6 +18,7 @@ from one commit of `main`. Its assets:
 | `mascc-<version>-aarch64-unknown-linux-musl.tar.gz` | Linux aarch64 (arm64): the same |
 | `SHA256SUMS` | the SHA-256 of each archive, as `sha256sum` writes them |
 | `manifest.json` | the release as data: version, commit, what the binary speaks, every archive with its checksum and size |
+| `install.sh` | the installer (below), set to install this release by default |
 
 Each archive holds exactly three files, at its root (no directory):
 
@@ -29,6 +30,21 @@ Each archive holds exactly three files, at its root (no directory):
 
 The Linux binaries need no library at all: no glibc, no OpenSSL (TLS and gRPC are rustls with ring, tonic without
 its default features), no libgit2. They run in a bare `alpine` or `debian:12-slim` container.
+
+## The install script
+
+On a machine of your own, `install.sh` does the steps of the next section for you: it picks this machine's archive,
+downloads it and `SHA256SUMS` from the release, checks the archive's SHA-256, and puts `mascc` in `~/.local/bin`:
+
+```sh
+curl -fsSL https://supertag.sh/mascc/install | sh
+curl -fsSL https://supertag.sh/mascc/install/0.1.0 | sh -s -- --dir /usr/local/bin
+```
+
+`supertag.sh/mascc/install` is the latest release's `install.sh` asset and `/mascc/install/<version>` that release's; each installs its own release unless `--version` (or `MASCC_VERSION`) names another; `--dir` (or `MASCC_INSTALL_DIR`) the
+directory, which must be writable (the script never runs sudo). It needs `curl` or `wget`, `sha256sum` or `shasum`,
+and `tar`. On a Mac with Apple silicon it installs the native binary even from a shell running under Rosetta. A host
+that pins a version checks against `manifest.json` instead (below).
 
 ## Verifying a download
 

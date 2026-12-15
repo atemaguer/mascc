@@ -63,11 +63,15 @@ Both settings work on one machine, across several machines joined to one coordin
 
 ### Get started with stig
 
-**Coding agents in your repository.** With Claude Code, Codex or both, stig needs no code: it works through their hooks. You need git 2.38 or newer and Rust 1.90 or later to build.
+**Coding agents in your repository.** With Claude Code, Codex or both, stig needs no code: it works through their hooks. You need git 2.38 or newer. Install the release binary for your machine (macOS, or Linux on x86_64 or arm64; it checks the download's SHA-256):
 
 ```bash
-git clone https://github.com/atemaguer/mascc.git && cd mascc
-cargo install --path crates/cli   # puts `mascc` in ~/.cargo/bin (or a release binary: docs/install.md)
+curl -fsSL https://supertag.sh/mascc/install | sh   # into ~/.local/bin; --dir, --version: docs/install.md
+```
+
+Or build it from source with Rust 1.90 or later: `git clone https://github.com/atemaguer/mascc.git && cargo install --path mascc/crates/cli`.
+
+```bash
 
 cd /path/to/your/repository
 mascc setup          # once: hooks for the harnesses it finds, and a default policy

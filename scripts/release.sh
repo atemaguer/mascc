@@ -29,7 +29,7 @@
 #                  SHA256SUMS and manifest.json, smoke-run
 #   --no-smoke     skip the docker smoke run (refused with --publish)
 #   --publish      after every check passed: `gh release create v<version>` on the origin repository, its tag on the
-#                  built commit, with the archives, SHA256SUMS and manifest.json. Refused when the commit is not on
+#                  built commit, with the archives, SHA256SUMS, manifest.json and install.sh. Refused when the commit is not on
 #                  origin/main, the tag or the release exists, gh is not logged in, or a target is missing.
 #   --dry-run      with --publish: run the checks, print the gh command, run nothing that publishes
 #   --tag-exists   with --publish: the tag v<version> exists already (a tag push started CI) and must name the
@@ -343,6 +343,12 @@ python3 -I scripts/release/manifest.py "$info" "$S/targets.tsv" "$version" "$com
   || fail "could not write manifest.json"
 echo "ok: $out/SHA256SUMS"
 echo "ok: $out/manifest.json"
+# The installer, with this release as its default version (supertag.sh/mascc/install and /mascc/install/<version>
+# redirect to this asset).
+grep -qx 'RELEASE_DEFAULT_VERSION=""' install.sh || fail "install.sh has no RELEASE_DEFAULT_VERSION=\"\" line"
+sed "s/^RELEASE_DEFAULT_VERSION=\"\"\$/RELEASE_DEFAULT_VERSION=\"$version\"/" install.sh > "$out/install.sh"
+grep -qx "RELEASE_DEFAULT_VERSION=\"$version\"" "$out/install.sh" || fail "could not set install.sh's version"
+echo "ok: $out/install.sh"
 
 # ---- The smoke run: a Linux binary in bare containers, then with git: setup, a hook call, sync export.
 smoke_one() { # <target> <image>
@@ -420,7 +426,7 @@ notes="mascc $version ($commit). Verify: sha256sum -c SHA256SUMS. manifest.json 
 set -- gh release create "$tag" --repo "$repo" --title "mascc $version" --notes "$notes"
 if [ "$tag_exists" = 1 ]; then set -- "$@" --verify-tag; else set -- "$@" --target "$commit"; fi
 # shellcheck disable=SC2086 # $assets: the archives' paths, without spaces
-set -- "$@" $assets "$out/SHA256SUMS" "$out/manifest.json"
+set -- "$@" $assets "$out/SHA256SUMS" "$out/manifest.json" "$out/install.sh"
 if [ "$dry" = 1 ]; then
   echo "would run:"
   for a in "$@"; do case "$a" in *" "*) printf " '%s'" "$a" ;; *) printf ' %s' "$a" ;; esac; done; echo
