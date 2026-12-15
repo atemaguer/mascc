@@ -205,6 +205,9 @@ fn state_and_its_event(r: &Repo, m: &Mascc) {
     let landed = a.commit(&LandOptions::default()).unwrap();
     assert_eq!(landed.result, LandOutcome::Landed, "{landed:?}");
     let s = m.state(&StateOptions::work("b")).unwrap();
+    let typed = m.typed_state(&StateOptions::work("b")).unwrap();
+    assert_eq!(typed[0].work.agent.as_deref(), Some("bob"));
+    assert_eq!(typed[0].behind.as_ref().unwrap().count, s[0]["behind"]["count"].as_u64().unwrap());
     let behind = &s[0]["behind"];
     assert!(behind["count"].as_i64().unwrap() >= 1, "{s:#?}");
     assert_eq!(behind["commits"][0]["landing"]["sentence"], "The changes landed in main.", "{s:#?}");

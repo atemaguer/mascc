@@ -391,7 +391,7 @@ fn land_run(p: &Parsed, args: &[String], ctx: &RepoContext, db: &mascc_stig_stor
     let json_out = p.flag("json");
     if !json_out {
         let c = Colors::auto();
-        out(&format!("policy: {} (target {target})\n", policy.source.as_deref().unwrap_or("built-in defaults")));
+        out(&super::policy::landing_summary(ctx, &target, &policy));
         for (i, r) in results.iter().enumerate() {
             // A store that can't be read now doesn't hide what happened: the row as it was is enough to show it.
             let t = db.get_txn(done[i].id).ok().flatten().unwrap_or_else(|| done[i].clone());

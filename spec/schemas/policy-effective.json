@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "policy-effective.json",
+  "title": "Resolved policy from mascc policy show, including --target",
+  "type": "object",
+  "required": ["version", "profile", "from_profile", "source", "rules", "landing", "automation", "lease"],
+  "properties": {
+    "version": { "type": "integer" },
+    "profile": { "type": "string" },
+    "from_profile": { "type": "array", "items": { "type": "string" } },
+    "source": { "type": ["string", "null"] },
+    "rules": { "type": "object", "additionalProperties": {
+      "type": "object", "required": ["level", "source"],
+      "properties": { "level": { "type": "string" }, "source": { "type": "string" } }
+    } },
+    "landing": {
+      "type": "object",
+      "required": ["checks", "setup", "validate", "timeout_ms"],
+      "properties": {
+        "checks": { "type": "array", "items": { "type": "string" } },
+        "setup": { "type": "array", "items": { "type": "string" } },
+        "validate": { "type": "boolean" },
+        "timeout_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "automation": { "type": "object", "required": ["landing"] },
+    "lease": { "type": "object", "required": ["ttl_ms"] }
+  }
+}

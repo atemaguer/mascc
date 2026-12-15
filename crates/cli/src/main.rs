@@ -183,6 +183,10 @@ fn awareness_main(argv: Vec<String>) {
     }
     // The hook first: it runs at every tool call of every agent, so nothing else is set up for it.
     if argv.first().map(String::as_str) == Some("hook") {
+        if argv[1..].iter().any(|a| matches!(a.as_str(), "-h" | "--help")) {
+            println!("usage: mascc hook [--agent claude-code|codex|generic] [-h|--help]\nRead one JSON hook event from stdin. Omit --agent to detect the harness.");
+            return;
+        }
         let code = mascc_stig_hooks::hook::run(&argv[1..], &started);
         let _ = std::io::stdout().flush();
         // A landing this process made (the background runner run in the hook): its work states, after the answer.
@@ -252,7 +256,7 @@ fn run(argv: &[String]) -> i32 {
         Ok(code) => code,
         Err(e) => {
             eprintln!("mascc: {e}");
-            1
+            if matches!(e, Error::Policy(_)) { 2 } else { 1 }
         }
     }
 }

@@ -422,6 +422,10 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         }
     }
     say(&landing_line(&ctx, opts.dry_run.then_some(landing).flatten()));
+    if !opts.dry_run {
+        let summary = super::policy::repository_summary(&ctx);
+        if !summary.is_empty() { say(summary.trim_end()); }
+    }
     if let Some(line) = exclude_line(&excluded, &ctx.repo.common_dir.join("info").join("exclude")) {
         say(&line);
     }
@@ -651,7 +655,7 @@ fn write_default_policy(ctx: &RepoContext, dry_run: bool) -> Option<(String, boo
         f.write_all(default_policy_text().as_bytes())
     })();
     match r {
-        Ok(()) => Some((format!("wrote {rel} with the default settings (every workspace reads it here; to share it with other clones, commit it: `git add -f {rel}`)"), true)),
+        Ok(()) => Some((format!("wrote {rel} with the default settings (landing reads the committed target policy; to enable these checks, commit it: `git add -f {rel}`)"), true)),
         Err(e) => Some((format!("could not write {rel}: {e}"), false)),
     }
 }

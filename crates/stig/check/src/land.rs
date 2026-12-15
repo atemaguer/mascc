@@ -465,41 +465,71 @@ pub fn run_command(command: &str, cwd: &str, timeout_ms: i64, source: &'static s
             return CheckRun { command: command.into(), source, ok: false, code: None, ms: t0.elapsed().as_millis() as i64, timed_out: false, output: e.to_string() };
         }
     };
-    let reader = |mut r: Box<dyn Read + Send>| {
-        std::thread::spawn(move || {
-            let mut b = vec![];
-            let _ = r.read_to_end(&mut b);
-            b
-        })
-    };
-    let out_t = reader(Box::new(child.stdout.take().expect("piped")));
-    let err_t = reader(Box::new(child.stderr.take().expect("piped")));
-    let deadline = t0 + Duration::from_millis(timeout_ms.max(0) as u64);
-    let mut timed_out = false;
+    // Drain both pipes while supervising the group. A descendant can inherit a pipe
+    // and outlive the shell, so neither reads nor reader joins may block reaping.
+    use std::os::fd::AsRawFd;
+    let mut out_pipe = child.stdout.take().expect("piped");
+    let mut err_pipe = child.stderr.take().expect("piped");
+    let group = -(child.id() as i32);
+    for fd in [out_pipe.as_raw_fd(), err_pipe.as_raw_fd()] {
+        // SAFETY: both descriptors are live, owned pipe read ends.
+        if unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) } < 0 {
+            let error = std::io::Error::last_os_error();
+            unsafe { libc::kill(group, libc::SIGKILL) };
+            let _ = child.wait();
+            return CheckRun { command: command.into(), source, ok: false, code: None, ms: t0.elapsed().as_millis() as i64, timed_out: false, output: error.to_string() };
+        }
+    }
+    fn drain(pipe: &mut impl Read, tail: &mut Vec<u8>) -> bool {
+        // Enough bytes for the last 2000 UTF-16 units, even across a split character.
+        const KEEP: usize = 8192;
+        let mut buf = [0; KEEP];
+        let mut active = false;
+        for _ in 0..32 {
+            match pipe.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    active = true;
+                    tail.extend_from_slice(&buf[..n]);
+                    tail.drain(..tail.len().saturating_sub(KEEP));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            }
+        }
+        active
+    }
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let deadline = Duration::from_millis(timeout_ms.max(0) as u64);
+    let mut terminate_at = None;
     let status = loop {
+        let active = drain(&mut out_pipe, &mut stdout) | drain(&mut err_pipe, &mut stderr);
         match child.try_wait() {
             Ok(Some(s)) => break Some(s),
             Ok(None) => {}
             Err(_) => break None,
         }
-        if timeout_ms > 0 && Instant::now() >= deadline {
-            timed_out = true;
-            // SAFETY: kill(2) on the child's process group (process_group(0) made the child its leader).
-            unsafe {
-                libc::kill(-(child.id() as i32), libc::SIGTERM);
+        if timeout_ms > 0 && t0.elapsed() >= deadline {
+            if let Some(until) = terminate_at {
+                if Instant::now() >= until {
+                    unsafe { libc::kill(group, libc::SIGKILL) };
+                    break child.wait().ok();
+                }
+            } else {
+                unsafe { libc::kill(group, libc::SIGTERM) };
+                terminate_at = Some(Instant::now() + Duration::from_millis(250));
             }
-            break child.wait().ok();
         }
-        std::thread::sleep(Duration::from_millis(5));
+        if !active {
+            std::thread::sleep(Duration::from_millis(5));
+        }
     };
+    let timed_out = terminate_at.is_some();
     if timed_out {
-        // Whatever of the group still holds the pipes open.
-        unsafe {
-            libc::kill(-(child.id() as i32), libc::SIGKILL);
-        }
+        unsafe { libc::kill(group, libc::SIGKILL) };
     }
-    let stdout = out_t.join().unwrap_or_default();
-    let stderr = err_t.join().unwrap_or_default();
+    drain(&mut out_pipe, &mut stdout);
+    drain(&mut err_pipe, &mut stderr);
     let mut out = String::from_utf8_lossy(&stdout).into_owned();
     out.push_str(&String::from_utf8_lossy(&stderr));
     let ok = !timed_out && status.is_some_and(|s| s.success());
@@ -1890,12 +1920,23 @@ mod tests {
     }
 
     #[test]
+    fn deadline_survives_ignored_term_and_inherited_pipes() {
+        let d = tempfile::tempdir().unwrap();
+        for (cmd, timeout) in [("trap '' TERM; sleep 8; exit 0", true), ("sleep 3 & exit 0", false)] {
+            let r = run_command(cmd, d.path().to_str().unwrap(), 500, "setup");
+            assert_eq!(r.timed_out, timeout);
+            assert_eq!(r.ok, !timeout);
+            assert!(r.ms < 2500, "{r:?}");
+        }
+    }
+
+    #[test]
     fn long_output_keeps_its_end() {
         let d = tempfile::tempdir().unwrap();
-        let r = run_command("i=0; while [ $i -lt 600 ]; do echo line$i; i=$((i+1)); done", d.path().to_str().unwrap(), 10_000, "policy");
+        let r = run_command("i=0; while [ $i -lt 6000 ]; do echo line$i; i=$((i+1)); done", d.path().to_str().unwrap(), 10_000, "policy");
         assert!(r.output.starts_with('…'));
         assert_eq!(r.output.encode_utf16().count(), 2001);
-        assert!(r.output.ends_with("line599\n"));
+        assert!(r.output.ends_with("line5999\n"));
     }
 
     #[test]

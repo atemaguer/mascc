@@ -157,7 +157,7 @@ fn automation_owners_the_owners_work_lands_at_its_turn_end_another_owners_waits_
     // An owner's entry is checked as `automation` is.
     write_local_policy(&sb, &json!({ "automation": { "owners": { "alice u1": { "landing": "sometimes" } } } }));
     let v = sb.mascc(&argv![cmd::POLICY, "validate"], &sb.main);
-    assert_eq!(v.code, 1);
+    assert_eq!(v.code, 2);
     assert!(format!("{}{}", v.stdout, v.stderr).contains("automation.owners.alice u1.landing"), "{v:?}");
 }
 

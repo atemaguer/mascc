@@ -22,6 +22,8 @@ pub mod error;
 pub mod events;
 pub mod local;
 pub mod types;
+mod work_state;
+pub use work_state::*;
 pub mod wire;
 
 use std::path::Path;
@@ -237,6 +239,11 @@ impl Mascc {
     pub fn state(&self, o: &StateOptions) -> Result<Vec<serde_json::Value>> {
         self.core.live()?;
         self.core.backend.state(o)
+    }
+
+    /// Typed view of [Self::state]. Unknown fields and future status names survive decoding.
+    pub fn typed_state(&self, o: &StateOptions) -> Result<Vec<WorkState>> {
+        self.state(o)?.into_iter().map(|v| serde_json::from_value(v).map_err(Into::into)).collect()
     }
 
     /// `f` is called with each new event of the stream kind `kind` (`state`, `landed`, …; spec/grpc.md "Events"), of

@@ -344,6 +344,10 @@ fn a_subscriber_through_a_gateway_over_tcp_is_the_sandboxs_user() {
     use mascc_conformance::gateway_kit::*;
     let w = World::new();
     write_local_policy(&w.sb, &json!({ "signals": { "events": "owners" } }));
+    // Replay uses the policy revision recorded in the store. Establish the boundary
+    // before Dave reads, independently of the coordinator's next poll.
+    let reload = w.sb.mascc(&["policy", "reload"], &w.sb.main);
+    assert_eq!(reload.code, 0, "{}", reload.stderr);
     let _g = w.gateway(&w.gateway_token, &[(SANDBOX, USER, AGENT, true)]);
     // dave's open work on the coordinator's machine.
     let d = w.sb.add_workspace("d");

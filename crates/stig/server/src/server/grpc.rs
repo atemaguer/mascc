@@ -318,7 +318,24 @@ fn to_event(e: &Event) -> pb::WatchEvent {
     pb::WatchEvent { revision: e.rev, event: e.kind.clone(), txn: e.txn, ts: n("ts"), detail: b.get("detail").filter(|d| !d.is_null()).map(wire::to_value), body }
 }
 
-type WatchStream = tokio_stream::wrappers::UnboundedReceiverStream<Result<pb::WatchResponse, Status>>;
+// Hold the slot until the producer exits, including disconnect and spawn failure.
+struct Subscription(Arc<Shared>);
+
+impl Subscription {
+    fn acquire(sh: &Arc<Shared>) -> Result<Self, Status> {
+        sh.watches.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| (n < 256).then_some(n + 1))
+            .map_err(|_| Status::resource_exhausted("subscriber limit reached, retry with backoff"))?;
+        Ok(Self(sh.clone()))
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        self.0.watches.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+type WatchStream = tokio_stream::wrappers::ReceiverStream<Result<pb::WatchResponse, Status>>;
 type EventsStream = OneAtATime<tokio_stream::wrappers::ReceiverStream<Result<pb::EventsResponse, Status>>>;
 
 /// A response stream that hands out one message per poll: after a message it says "not ready" once (and wakes itself
@@ -719,11 +736,13 @@ impl Mascc for Svc {
             .await?;
         let sh = self.sh.clone();
         let id = format!("w{}", sh.next_watch.fetch_add(1, Ordering::Relaxed) + 1);
-        let (tx, rx) = mpsc::unbounded_channel();
+        let slot = Subscription::acquire(&sh)?;
+        // Backpressure lets the existing revision log compact past a stalled watch.
+        let (tx, rx) = mpsc::channel(256);
         let created = pb::WatchCreated { watch_id: id, from_revision: from, from_current: given.is_none() };
-        let _ = tx.send(Ok(pb::WatchResponse { header: header(&sh), kind: Some(pb::watch_response::Kind::Created(created)) }));
-        sh.watches.fetch_add(1, Ordering::Relaxed);
+        let _ = tx.try_send(Ok(pb::WatchResponse { header: header(&sh), kind: Some(pb::watch_response::Kind::Created(created)) }));
         tokio::spawn(async move {
+            let _slot = slot;
             let mut cursor = cursor;
             loop {
                 let grew = sh.log_grew.notified();
@@ -733,15 +752,15 @@ impl Mascc for Svc {
                         cursor = next;
                         for e in events.iter().filter(|e| e.rev > from && filter.wants(e)) {
                             let m = pb::WatchResponse { header: Some(pb::ResponseHeader { revision: e.rev }), kind: Some(pb::watch_response::Kind::Event(to_event(e))) };
-                            if tx.send(Ok(m)).is_err() {
-                                break;
+                            if tx.send(Ok(m)).await.is_err() {
+                                return;
                             }
                         }
                     }
                     Err(c) => {
                         // Too slow: the events it had not sent are gone.
                         let m = pb::WatchResponse { header: header(&sh), kind: Some(pb::watch_response::Kind::Compacted(pb::WatchCompacted { compact_revision: c.0 })) };
-                        let _ = tx.send(Ok(m));
+                        let _ = tx.send(Ok(m)).await;
                         break;
                     }
                 }
@@ -750,9 +769,8 @@ impl Mascc for Svc {
                     _ = tx.closed() => break,
                 }
             }
-            sh.watches.fetch_sub(1, Ordering::Relaxed);
         });
-        Ok(Response::new(tokio_stream::wrappers::UnboundedReceiverStream::new(rx)))
+        Ok(Response::new(tokio_stream::wrappers::ReceiverStream::new(rx)))
     }
 
     type EventsStream = EventsStream;
@@ -786,6 +804,7 @@ impl Mascc for Svc {
         };
         let since = r.since;
         let carried = o.carried();
+        let slot = Subscription::acquire(&self.sh)?;
         let reader = self.run(move |sh| Ok(mascc_stig_live::events::Reader::open(&sh.ctx, o, since)?)).await?;
         let (lo, mid, hi) = EVENTS_BUFFER;
         let buffer = r.buffer.unwrap_or(lo).clamp(mid, hi) as usize;
@@ -793,14 +812,11 @@ impl Mascc for Svc {
         let started = pb::EventsStarted { since: reader.cursor(), from_current: since.is_none(), user, kinds: carried };
         let _ = tx.try_send(Ok(pb::EventsResponse { revision: reader.cursor(), kind: Some(pb::events_response::Kind::Started(started)) }));
         let every = Duration::from_millis(coalesce_ms.max(self.sh.tick.as_millis() as i64).max(1) as u64);
-        let sh = self.sh.clone();
-        sh.watches.fetch_add(1, Ordering::Relaxed);
         let spawned = std::thread::Builder::new().name("mascc-events".into()).spawn(move || {
+            let _slot = slot;
             follow(reader, tx, every);
-            sh.watches.fetch_sub(1, Ordering::Relaxed);
         });
         if let Err(e) = spawned {
-            self.sh.watches.fetch_sub(1, Ordering::Relaxed);
             return Err(status(&self.sh, internal(e)));
         }
         Ok(Response::new(OneAtATime::new(tokio_stream::wrappers::ReceiverStream::new(rx))))

@@ -1,4 +1,4 @@
-usage: mascc policy [show] [--json]
+usage: mascc policy [show] [--target <branch>] [--json]
        mascc policy test <path>... [--json]
        mascc policy init [--local]
        mascc policy validate
@@ -16,7 +16,7 @@ subcommands:
                   (relative to the current directory, or absolute)
   init            write an example .mascc/policy.json in this workspace
                   (--local: ~/.mascc/repos/<repo>/policy.json); never overwrites
-  validate        print "ok", or the first error and exit 1
+  validate        print "ok", or the first error and exit 2
   reload          read the policy files now and say what changed since mascc
                   last looked: what applies at once (to work in progress too)
                   and what to new work only; records the change (a `policy`
@@ -25,5 +25,6 @@ subcommands:
 
 options:
   --json          machine-readable output (show, test, reload)
+  --target        show: committed landing policy of this branch plus local overrides
   --local         init: write the local policy instead of the repo one
   -h, --help      show this help

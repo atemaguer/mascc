@@ -195,6 +195,7 @@ pub fn run_auto(db: &Db, ctx: &RepoContext, txn_id: i64, done: bool, poll_ms: u6
     }
     if !findings.is_empty() {
         ev.insert("findings".into(), json!(findings));
+        ev.insert("blocking".into(), Value::Array(r.blocking.iter().take(5).map(|f| f.to_json()).collect()));
     }
     let (mode, lander) = (policy.automation.landing, policy.automation.lander);
     in_tx(db, |db| {

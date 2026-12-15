@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -20,6 +21,13 @@ env:
   RUST_TOOLCHAIN: "1.93.1"
 
 jobs:
+  minimum-rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: rustup toolchain install 1.90.0 --profile minimal && cargo +1.90.0 check --locked -p mascc-cli --features postgres
+
   test:
     name: build, unit tests, conformance, trace replays
     runs-on: ubuntu-24.04
@@ -31,6 +39,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build
         run: cargo build --release --locked --workspace
+      - name: First run and offline recovery
+        run: scripts/first-run.sh "$PWD/target/release/mascc"
       - name: Unit tests
         # long_probes_in_clones_match_worktrees races real agents' timing (a warning must arrive before
         # another agent lands); hosted runners are too slow for it. It runs in local verification.
@@ -105,7 +115,7 @@ jobs:
       - name: Python SDK
         run: |
           uv run --locked --project sdk/python pytest
-          (cd sdk/python && uv run --locked mypy)
+          (cd sdk/python && uv run --locked mypy && uv run --locked python scripts/gen_proto.py --check)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -116,4 +126,16 @@ jobs:
         working-directory: sdk/typescript
         run: |
           npm ci
+          npm run generate
+          git diff --exit-code -- src/gen
+          test -z "$(git ls-files --others --exclude-standard src/gen)"
+          (cd ../../proto && ../sdk/typescript/node_modules/.bin/buf lint)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git fetch --no-tags origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
+            base=$(mktemp -d)
+            git -C ../.. archive "origin/$GITHUB_BASE_REF" proto | tar -x -C "$base"
+            (cd ../../proto && ../sdk/typescript/node_modules/.bin/buf breaking --against "$base/proto")
+          fi
+          sdk=$PWD
+          (cd "$(mktemp -d)" && npm init -y && npm install "$sdk" && node --input-type=module -e "import 'mascc'; import 'mascc/board'")
           npm test

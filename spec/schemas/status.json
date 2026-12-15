@@ -313,6 +313,7 @@
           "files": { "type": "integer", "minimum": 0, "description": "An attached workspace's work: the files that differ from its base." },
           "task": { "type": ["string", "null"], "description": "An attached workspace's work: its task key." },
           "why": { "type": "string" },
+          "blocking": { "type": "array", "maxItems": 5, "items": { "$ref": "finding.json" }, "description": "Structured counterparts when present in the recorded result." },
           "findings": { "type": "array", "items": { "type": "string" }, "description": "Blocking findings, one line each (text, not finding objects)." }
         }
       }

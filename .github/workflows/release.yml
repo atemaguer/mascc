@@ -21,6 +21,9 @@ env:
   CARGO_ABOUT_VERSION: "0.9.3"
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: build ${{ matrix.target }}
     strategy:
@@ -63,7 +66,7 @@ jobs:
 
   publish:
     name: assemble, smoke-run, publish
-    needs: build
+    needs: [build, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -88,3 +91,9 @@ jobs:
         # Checks that the tag is the workspace's version and names a commit of main, that every archive holds what it
         # should, writes SHA256SUMS and manifest.json, smoke-runs the Linux binary, then `gh release create`.
         run: scripts/release.sh "$VERSION" --assemble --publish --tag-exists
+      - name: Verify public installer and installed commit
+        run: |
+          curl --retry 4 --retry-all-errors -fsSL https://supertag.sh/mascc/install -o "$RUNNER_TEMP/install.sh"
+          cmp "$RUNNER_TEMP/install.sh" "dist/${GITHUB_REF_NAME#v}/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --dir "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/mascc" version --json | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha'

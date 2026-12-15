@@ -10,6 +10,8 @@ it are put back (spec/grpc.md, "JSON names"): line ranges are ``[start, end]``, 
 from __future__ import annotations
 
 import os
+from typing import cast
+from .state import WorkState
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from google.protobuf import json_format, struct_pb2
@@ -542,9 +544,9 @@ def state_request(work: Optional[str], level: Optional[str], as_user: Optional[s
     return r
 
 
-def decode_state(r: mascc_pb2.StateResponse) -> List[Json]:
+def decode_state(r: mascc_pb2.StateResponse) -> List[WorkState]:
     """The ``State`` answer: one JSON object per work, as ``mascc state --json`` prints it."""
-    return [whole_numbers(json_format.MessageToDict(s)) for s in r.states]
+    return [cast(WorkState, whole_numbers(json_format.MessageToDict(s))) for s in r.states]
 
 
 # ---------------------------------------------------------------- watch

@@ -58,7 +58,7 @@ impl P {
         if r.code == 0 {
             return String::new();
         }
-        assert_eq!(r.code, 1, "{}", r.stderr);
+        assert_eq!(r.code, 2, "{}", r.stderr);
         let prefix = format!("{}: ", self.repo_policy().s());
         assert!(r.stderr.starts_with(&prefix), "the error names the file: {}", r.stderr);
         r.stderr[prefix.len()..].trim_end().to_string()

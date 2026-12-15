@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import grpc
 
 from . import _protocol as P
+from .state import WorkState
 from ._discovery import Address, Command, Location, Remote, Spawned, address_of, clone_state, joined_at, locate, mascc_command, no_server, remote_of, spawn_server
 from ._events import EVENT_KINDS, EventStream, events_request
 from ._format import format_warnings
@@ -521,7 +522,7 @@ class Mascc:
         (a file doesn't load)."""
         return P.decode_reload_policy(self._call("reload_policy", pb.ReloadPolicyRequest))
 
-    def state(self, work: Optional[str] = None, level: Optional[str] = None, as_user: Optional[str] = None) -> List[Dict[str, Any]]:
+    def state(self, work: Optional[str] = None, level: Optional[str] = None, as_user: Optional[str] = None) -> List[WorkState]:
         """Where works stand against their target (spec/sdk.md ``state``), one dict per work, the JSON
         form ``mascc state --json`` prints (camelCase keys). Nothing changes.
 

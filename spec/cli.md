@@ -72,9 +72,7 @@ The exit codes for wrong usage are not consistent today; [gaps.md](gaps.md#cli-e
 
 Handles one hook event from Claude Code or Codex, or a host's generic event: reads the event's JSON on stdin, answers on stdout. The harness runs it; see [hooks.md](hooks.md) for the protocol.
 
-Options: `--agent`
-Accepted but not in --help: `--agent`
-Help: none. `mascc hook --help` prints nothing and exits 0 (it reads stdin as an event, and an empty stdin is ignored).
+Options: `--agent`, `-h`, `--help`
 
 - `--agent <kind>`: `claude-code`, `codex` or `generic`; `setup` writes it into every hook command (never `generic`: a host's normalised events, which the host sends itself, [hooks.md](hooks.md#12-the-generic-input-a-hosts-normalised-events)). It (or `MASCC_HARNESS`) turns the guess from the payload off; an unknown kind is one line on stderr and the hook does nothing. Without either, the harness is guessed from the payload ([hooks.md](hooks.md#8-which-harness-sent-the-payload)).
 - Exit code: always 0, except `WorktreeCreate` / `WorktreeRemove`, which exit 1 when they fail (the harness then reports the failure), and `--agent generic`, which exits 2 on bad input (one line on stderr).
@@ -122,6 +120,8 @@ Accepted but not in --help: `-h`, `--help`
 - Exit: 0 done; 1 wrong usage or an error.
 
 ### mascc status
+
+For fresh rejected automatic or readiness attempts, `waiting[].blocking` holds up to five structured findings corresponding to `findings` text. Older records can omit it.
 
 Who is working where, what landed in the last day, what is waiting to land and why.
 
@@ -317,11 +317,13 @@ Options: `--dir`, `--cwd`, `-h`, `--help`
 
 Shows the effective policy, tests paths against it, writes an example, validates it. See [policy.md](policy.md).
 
-Options: `--json`, `--local`, `-h`, `--help`
+Options: `--json`, `--local`, `--target`, `-h`, `--help`
+
+- `show --target <branch>` reads the committed target and local overrides. Invalid policy exits 2.
 
 - Subcommands: `show` (default), `test <path>…`, `init [--local]` (never overwrites), `validate`, `reload`.
-- `show --json`: the effective policy, a document that validates against [schemas/policy.json](schemas/policy.json), with `profile` and `from_profile` (the keys whose value is the profile's: [policy.md](policy.md) "Profiles"). `show` (text) adds a `profile:` line when the profile is not `awareness`, and `lander:`, `signals:` and `conflict markers:` lines when they are not today's defaults. `test --json`: an array, one entry per path (its action, deciding rule, lease TTL).
-- `validate`: prints `ok`, exit 0; or the first error, exit 1.
+- `show --json`: the effective policy, a document that validates against [schemas/policy-effective.json](schemas/policy-effective.json), with `profile` and `from_profile` (the keys whose value is the profile's: [policy.md](policy.md) "Profiles"). `show` (text) adds a `profile:` line when the profile is not `awareness`, and `lander:`, `signals:` and `conflict markers:` lines when they are not today's defaults. `test --json`: an array, one entry per path (its action, deciding rule, lease TTL).
+- `validate` prints `ok` and exits 0. Invalid policy prints the first error and exits 2.
 - `reload`: reads the policy files now and compares the effective policy with the one mascc last recorded ([grpc.md](grpc.md) "Changing the policy while serving"): a change is recorded once (the `policy` event). Prints one sentence: what changed, what of it applies at once (to work in progress too) and what to new work only (`The policy changed from the isolation profile to the awareness profile. At once, for work in progress too: profile, signals.delivery, …`), or `The policy is as mascc last saw it (the <profile> profile): nothing to apply.` `--json`: the SDK's `PolicyReload` (`changed`, `keys`, `atOnce`, `newWork`, `summary`, `profile`, `policy`, `before`, `after`, `revision`). Needs mascc enabled; exit 1 when a file doesn't load (said once as an event). Works with or without a server: the record is the store's.
 - Works in a repository that is not enabled (`init --local` needs it enabled).
 - Exit: 0; 1 wrong usage, unknown subcommand, an invalid policy.

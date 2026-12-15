@@ -248,27 +248,25 @@ fn ahead_committed(cwd: &str, head: &str, target_tip: &str, n: i64) -> Value {
 /// The landing policy of `target` at its tip (its committed policy, with the local one on top), once per process and
 /// tip: every work landing there shares it.
 fn landing_policy_at(ctx: &RepoContext, locator: &str, target: &str, tip: Option<&str>) -> Option<Policy> {
-    type Memo = Mutex<HashMap<(String, String), Policy>>;
+    type Memo = Mutex<HashMap<(std::path::PathBuf, String, String), (crate::policy_watch::Stamp, Policy)>>;
     static M: OnceLock<Memo> = OnceLock::new();
-    let key = (target.to_string(), tip.unwrap_or("").to_string());
+    let key = (ctx.repo.common_dir.clone(), target.to_string(), tip.unwrap_or("").to_string());
     let m = M.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(p) = m.lock().unwrap_or_else(|p| p.into_inner()).get(&key) {
-        // The local policy may have changed since: only the committed part is shared.
-        if crate::policy_watch::stamp(ctx) == *STAMP.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_with(|| crate::policy_watch::stamp(ctx)) {
+    let stamp = crate::policy_watch::stamp(ctx);
+    if let Some((saved, p)) = m.lock().unwrap_or_else(|p| p.into_inner()).get(&key) {
+        if saved == &stamp {
             return Some(p.clone());
         }
     }
     let p = crate::check::landing_policy(ctx, locator, target).ok()?;
-    *STAMP.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|p| p.into_inner()) = Some(crate::policy_watch::stamp(ctx));
     let mut g = m.lock().unwrap_or_else(|p| p.into_inner());
     if g.len() > 64 {
         g.clear();
     }
-    g.insert(key, p.clone());
+    g.insert(key, (stamp, p.clone()));
     Some(p)
 }
 
-static STAMP: OnceLock<Mutex<Option<crate::policy_watch::Stamp>>> = OnceLock::new();
 
 // ---------------------------------------------------------------- the inner level
 

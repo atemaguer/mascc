@@ -60,6 +60,10 @@ fn policy_the_named_targets_committed_tree_also_without_a_workspace_uncommitted_
     git(&sb.main, &["branch", "integration"]);
     fs::write(sb.main.join(".mascc/policy.json"), "{ invalid uncommitted").unwrap();
     for (target, wt) in [("integration", sb.wt("a")), ("main", sb.wt("b"))] {
+        let preview = sb.mascc(&["policy", "show", "--target", target, "--json"], &wt);
+        assert_eq!(preview.code, 0, "{}", preview.stderr);
+        let resolved: Value = serde_json::from_str(&preview.stdout).unwrap();
+        assert_eq!(resolved["landing"]["checks"], json!(["true # committed"]));
         work(&sb, &wt, BY_ALICE);
         let (code, out) = land_json(&sb, &wt, &["--target", target]);
         assert_eq!(code, land::exit::LANDED, "{}", to_json(&out));

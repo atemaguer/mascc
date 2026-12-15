@@ -45,7 +45,7 @@ fn validate_err(sb: &Sandbox, policy: &Value) -> String {
         assert_eq!(r.stdout, "ok\n");
         return String::new();
     }
-    assert_eq!(r.code, 1, "{}", r.stderr);
+    assert_eq!(r.code, 2, "{}", r.stderr);
     assert_eq!(r.stdout, "");
     let prefix = format!("{}: ", file.s());
     assert!(r.stderr.starts_with(&prefix), "the error names the file: {}", r.stderr);
@@ -274,7 +274,7 @@ fn layering_the_local_policy_overrides_scalars_and_warn_fields_and_its_path_rule
     // An invalid local file fails even when the repo file is fine.
     write_policy(&local_policy(&sb), &json!({"version": 1, "default_action": "nope"}));
     let bad = sb.mascc(&argv![cmd::POLICY, "validate"], &sb.main);
-    assert_eq!(bad.code, 1);
+    assert_eq!(bad.code, 2);
     assert!(bad.stderr.contains(local_policy(&sb).s()) && bad.stderr.contains("default_action"), "{}", bad.stderr);
     fs::remove_file(local_policy(&sb)).unwrap();
 }
@@ -405,14 +405,14 @@ fn end_to_end_defaults_init_show_test_the_local_policy_errors_usage() {
     let wa = sb.json(&argv![cmd::POLICY, "show"], &wt_a);
     assert_eq_json(&json!([wa["default_action"], wa["source"]]), &json!(["record", local_file.s()]));
 
-    // validate reports the error and exits 1; show/test fail the same way.
+    // validate reports the error and exits 2; show/test fail the same way.
     write_policy(&file, &json!({"version": 1, "path_rules": [{"paths": ["a"]}, {"paths": ["b"], "on_conflict": "block"}]}));
     let out = run(&["validate"], &main);
-    assert_eq!(out.code, 1);
+    assert_eq!(out.code, 2);
     assert_eq!(out.stdout, "");
     assert_match(&out.stderr, r#"policy\.json: path_rules\[1\]\.on_conflict: expected one of record, warn, deny, ask, got "block""#);
-    assert_eq!(run(&["show"], &main).code, 1);
-    assert_eq!(run(&["test", "a"], &main).code, 1);
+    assert_eq!(run(&["show"], &main).code, 2);
+    assert_eq!(run(&["test", "a"], &main).code, 2);
     // Invalid JSON names the file.
     write_policy_text(&file, "{ not json");
     assert!(run(&["validate"], &main).stderr.starts_with(&format!("{}: invalid JSON", file.s())));

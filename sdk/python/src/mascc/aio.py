@@ -30,6 +30,7 @@ import grpc
 import grpc.aio
 
 from . import _protocol as P
+from .state import WorkState
 from ._discovery import Address, Command, Location, address_of, joined_at, locate, mascc_command, no_server, remote_of, spawn_server
 from ._events import EVENT_KINDS, AsyncEventStream, events_request
 from ._format import format_warnings
@@ -373,7 +374,7 @@ class AsyncMascc:
         """``Mascc.reload_policy``: the policy files read now, and what changed."""
         return P.decode_reload_policy(await self._call("reload_policy", pb.ReloadPolicyRequest))
 
-    async def state(self, work: Optional[str] = None, level: Optional[str] = None, as_user: Optional[str] = None) -> List[Dict[str, Any]]:
+    async def state(self, work: Optional[str] = None, level: Optional[str] = None, as_user: Optional[str] = None) -> List[WorkState]:
         """See ``Mascc.state``: where works stand against their target, one JSON-form dict per work."""
         return P.decode_state(await self._call("state", lambda: P.state_request(work, level, as_user)))
 

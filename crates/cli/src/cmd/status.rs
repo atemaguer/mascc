@@ -419,6 +419,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         return Ok(0);
     }
     let c = Colors::auto();
+    if enabled { out(&super::policy::repository_summary(&ctx)); }
     if !p.flag("verbose") {
         out(&brief(&report, &gathered, &hooks, hooks_by_harness, errors.as_ref(), &c, now, &workspaces));
         return Ok(0);
@@ -782,7 +783,13 @@ fn gather(db: &SqliteStore, ctx: &RepoContext, policy: Option<&Policy>, open: &[
         } else {
             ("not-checked", if mode == "on-done" { "committed; mascc lands it when a session in it ends (or run `mascc land`)".to_string() } else { when.to_string() })
         };
-        waiting.push(json!({"txn": id, "workspace_root": wt, "branch": branch, "target": target, "commits": commits, "state": state, "why": why, "findings": findings}));
+        let mut row = json!({"txn": id, "workspace_root": wt, "branch": branch, "target": target, "commits": commits, "state": state, "why": why, "findings": findings});
+        if state == "rejected" {
+            if let Some(blocking) = fresh.as_ref().and_then(|f| f.get("blocking")) {
+                row["blocking"] = blocking.clone();
+            }
+        }
+        waiting.push(row);
         waiting_text.push(WaitRow { workspace_root: wt.clone(), branch: branch.clone(), attached: None, target, commits, files: 0, state: state.to_string(), why, findings });
     }
     Ok(Gathered { working: by_wt, landed, waiting, waiting_text, attached: ctx.attached.len() })

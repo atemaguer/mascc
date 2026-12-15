@@ -24,11 +24,6 @@ file but not the store, so a replay starts from an empty store, as the recording
 Contract: as today; a trace may start from a store snapshot only after the store schema is frozen
 ([store.md](store.md)).
 
-### `mascc hook --help`
-`mascc hook --help` prints nothing and exits 0 (it reads stdin as an event). The hook's option `--agent` is listed only
-in the docs ([cli.md](cli.md) lists it under "Accepted but not in --help").
-Contract: `mascc hook --help` prints a usage that names `--agent`, exit 0.
-
 ### Commands whose help does not mention `-h`
 `setup`, `uninstall`, `diff`, `workspace` and `worktree` accept `-h`/`--help`, but their help text does not mention it
 ([cli.md](cli.md) lists them under "Accepted but not in --help"). Harmless; listed so the check stays exact.
@@ -50,7 +45,7 @@ Contract: a fixture per old schema version; a test checks what `log`, `check` an
 
 | Case | Today | Contract |
 |---|---|---|
-| An invalid policy | `policy` and `diff` 1; `land`, `prepare`, `check`, `test-status`, `worktree new`, `workspace new` 2; `branch`, `workspace` list and prune, and `worktree adopt` use the defaults; the hook uses the defaults and logs | 2 for every command; the hook keeps its fallback |
+| An invalid policy | `policy show/test/validate`, `diff`, `land`, `prepare`, `check`, `test-status`, `worktree new`, `workspace new` 2; `branch`, `workspace` list and prune, and `worktree adopt` use the defaults; the hook uses the defaults and logs | 2 for every command; the hook keeps its fallback |
 | A repository where mascc is not enabled | `status` and `policy` 0; commands with a yes/no answer (`check`, `land`, `prepare`, `abort`) 2; others 1 | as today |
 | An internal error in `check` or `prepare`: 2; elsewhere 1 | — | as today |
 
@@ -76,16 +71,8 @@ Contract: as today (the names are in the schemas); a rename is a schema change w
   `history --compare` changes the root from an object to an array; `worktree adopt --json` prints `null` when there is
   nothing to do, and `worktree adopt` and `workspace remove` print one line where the others print indented JSON.
   Contract: as today (in the schemas).
-- **`status --json` `waiting[].findings` is text**, one line per finding, not finding objects. Contract: finding
-  objects.
 - **Calls without a session**: `history --compare` can show a `session:-` group of calls with no session, apparently
   the reads recorded by `mascc diff --uncommitted`. Not investigated further.
-
-### `policy show --json` is not a policy file
-It prints the resolved internal form (`lease.ttl_ms`, `rules.<id>` as `{level, options, source}`, `source`), which
-does not validate against `policy.json`.
-Contract: it gets its own schema (`schemas/policy-effective.json`) before other tools use it; until then it is not
-contract.
 
 ### Findings
 - **`level` is optional on a finding**: it is set only when a policy was read. Contract: always present on a printed

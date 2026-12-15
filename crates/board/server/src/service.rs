@@ -70,6 +70,8 @@ pub struct Shared {
     pub tcp_implicit_grant: Verbs,
     /// The longest one `Wait` waits (§8.5), in milliseconds: 5 minutes, unless `--max-wait-ms` lowers it.
     pub max_wait_ms: i64,
+    // Keep blocking workers available to renew claims and service short calls.
+    subscriptions: Arc<tokio::sync::Semaphore>,
 }
 
 /// A segment of a channel (§2.2) of at most 64 bytes: what a project, board and profile name is (§2.1, §10.3).
@@ -119,6 +121,7 @@ impl Shared {
             keys: keys.map(Mutex::new),
             tcp_implicit_grant: Verbs::NONE,
             max_wait_ms: core::MAX_WAIT_MS,
+            subscriptions: Arc::new(tokio::sync::Semaphore::new(256)),
         }
     }
 
@@ -377,9 +380,19 @@ type Handler<Q, A> = fn(&Board, &Caller, Q) -> Result<A>;
 impl Svc {
     /// Run a call: its context, then `f`, on a blocking thread; a failure as its status with the board error.
     async fn run<Q: Send + 'static, A: Send + 'static>(&self, req: Request<Q>, f: Handler<Q, A>) -> std::result::Result<Response<A>, Status> {
+        self.run_with_slot(req, f, None).await
+    }
+
+    fn subscription(&self) -> std::result::Result<tokio::sync::OwnedSemaphorePermit, Status> {
+        self.sh.subscriptions.clone().try_acquire_owned()
+            .map_err(|_| Status::resource_exhausted("subscriber limit reached, retry with backoff"))
+    }
+
+    async fn run_with_slot<Q: Send + 'static, A: Send + 'static>(&self, req: Request<Q>, f: Handler<Q, A>, slot: Option<tokio::sync::OwnedSemaphorePermit>) -> std::result::Result<Response<A>, Status> {
         let (sh, tcp) = (self.sh.clone(), self.tcp);
         let (md, _, q) = req.into_parts();
         let out = tokio::task::spawn_blocking(move || -> Result<A> {
+            let _slot = slot;
             let (board, caller) = sh.context(&md, tcp, Entry::Call)?;
             f(&board, &caller, q).map_err(|e| fill_revision(&board, e))
         })
@@ -576,7 +589,7 @@ impl BoardRpc for Svc {
         let mut req = req;
         let r = req.get_mut();
         r.timeout_ms = Some(core::clamp(r.timeout_ms, core::DEFAULT_WAIT_MS.min(max), 1, max));
-        self.run(req, core::wait).await
+        self.run_with_slot(req, core::wait, Some(self.subscription()?)).await
     }
 
     type EventsStream = EventsStream;
@@ -584,14 +597,17 @@ impl BoardRpc for Svc {
     async fn events(&self, req: Request<pb::EventsRequest>) -> std::result::Result<Response<EventsStream>, Status> {
         let (sh, tcp) = (self.sh.clone(), self.tcp);
         let (md, _, r) = req.into_parts();
+        let slot = self.subscription()?;
         let buffer = core::clamp(r.buffer, 1000, 16, 100_000) as usize;
+        let progress = Duration::from_millis(core::clamp(r.progress_ms, 10_000, 10, 3_600_000) as u64);
         let started = tokio::task::spawn_blocking(move || -> Result<(mascc_board::Events, bool, Board)> {
             let (board, caller) = sh.context(&md, tcp, Entry::Call)?;
             let filter = cv::filter_in(r.filter.as_ref())?;
             for c in &filter.channels {
                 no_direct(c.trim_end_matches('/'), "Events")?;
             }
-            let progress = Duration::from_millis(core::clamp(r.progress_ms, 10_000, 10, 3_600_000) as u64);
+            // Poll for cancellation even when the requested progress interval is an hour.
+            let progress = progress.min(Duration::from_secs(1));
             let from_current = r.cursor.is_none();
             let events = board.events(&caller, r.cursor.as_deref(), filter, mascc_board::EventsOptions { progress }).map_err(|e| fill_revision(&board, e))?;
             Ok((events, from_current, board))
@@ -601,16 +617,20 @@ impl BoardRpc for Svc {
         let (events, from_current, board) = started.map_err(|e| cv::status(&e))?;
         // One slot more than the buffer, for the gap.
         let (tx, rx) = tokio::sync::mpsc::channel(buffer + 1);
-        tokio::task::spawn_blocking(move || pump(&board, events, from_current, tx));
+        tokio::task::spawn_blocking(move || {
+            let _slot = slot;
+            pump(&board, events, from_current, tx, progress)
+        });
         Ok(Response::new(Box::pin(tokio_stream::wrappers::ReceiverStream::new(rx))))
     }
 }
 
 /// Move the library's stream into the channel until the subscriber goes, the stream fails, or the subscriber falls
 /// behind by the buffer: then `gap` with the position after the last response queued, and the end (§8.4).
-fn pump(board: &Board, events: mascc_board::Events, from_current: bool, tx: tokio::sync::mpsc::Sender<std::result::Result<pb::EventsResponse, Status>>) {
+fn pump(board: &Board, events: mascc_board::Events, from_current: bool, tx: tokio::sync::mpsc::Sender<std::result::Result<pb::EventsResponse, Status>>, progress: Duration) {
     use pb::events_response::Response as R;
     let mut sent: Option<String> = None;
+    let mut last = std::time::Instant::now();
     for s in events {
         if tx.is_closed() {
             return;
@@ -621,6 +641,7 @@ fn pump(board: &Board, events: mascc_board::Events, from_current: bool, tx: toki
                 let c = e.cursor.to_string();
                 (R::Event(cv::event(&e)), c)
             }
+            Ok(mascc_board::Streamed::Progress(_)) if last.elapsed() < progress => continue,
             Ok(mascc_board::Streamed::Progress(c)) => {
                 let revision = board.store().head(board.tenant()).unwrap_or(0) as i64;
                 (R::Progress(pb::EventsProgress { cursor: c.to_string(), revision }), c.to_string())
@@ -642,6 +663,7 @@ fn pump(board: &Board, events: mascc_board::Events, from_current: bool, tx: toki
         if tx.blocking_send(Ok(pb::EventsResponse { response: Some(msg) })).is_err() {
             return;
         }
+        last = std::time::Instant::now();
         sent = Some(at);
     }
 }

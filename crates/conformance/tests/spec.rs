@@ -745,6 +745,11 @@ fn the_default_policy_mascc_setup_mascc_policy_init_validates_against_spec_schem
     assert!(file.exists(), "mascc setup writes .mascc/policy.json");
     let read = || -> Value { serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap() };
     assert_valid("policy.json", &read(), "the policy `mascc setup` writes");
+    for args in [vec!["policy", "show", "--json"], vec!["policy", "show", "--target", "main", "--json"]] {
+        let r = sb.mascc(&args, &sb.main);
+        assert_eq!(r.code, 0, "{}", r.stderr);
+        assert_valid("policy-effective.json", &serde_json::from_str(&r.stdout).unwrap(), "resolved policy");
+    }
     fs::remove_file(&file).unwrap();
     let init = sb.mascc(&argv![cmd::POLICY, "init"], &sb.main);
     assert_eq!(init.code, 0, "{}", init.stderr);
@@ -753,7 +758,7 @@ fn the_default_policy_mascc_setup_mascc_policy_init_validates_against_spec_schem
     for bad in [json!({"version": 1, "rules": {"nope": "error"}}), json!({"version": 1, "nonsense": true}), json!({"version": 1, "rules": {"ww": "loud"}})] {
         assert_ne!(validate_ok(&load_schema("policy.json"), &bad, "policy.json"), Vec::<String>::new(), "schema accepts {}", to_json(&bad));
         fs::write(&file, to_json(&bad)).unwrap();
-        assert_eq!(sb.mascc(&argv![cmd::POLICY, "validate"], &sb.main).code, 1, "the build rejects {}", to_json(&bad));
+        assert_eq!(sb.mascc(&argv![cmd::POLICY, "validate"], &sb.main).code, 2, "the build rejects {}", to_json(&bad));
     }
 }
 

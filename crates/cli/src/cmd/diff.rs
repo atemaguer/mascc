@@ -72,7 +72,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     let root = locate(&here, &ctx.workspaces).map(|l| l.0).unwrap_or_else(|| ctx.repo.workspace_root.clone());
     let me = ctx.workspace_at(&root);
     let workspace = me.locator.clone();
-    let uncommitted = load_policy(Some(Path::new(&workspace)), &ctx.repo.common_dir).map(|p| p.warn.uncommitted).map_err(|e| crate::Error::Msg(e.to_string()))?;
+    let uncommitted = load_policy(Some(Path::new(&workspace)), &ctx.repo.common_dir)?.warn.uncommitted;
     if !uncommitted {
         eprintln!("mascc diff: turned off in this repository's policy (warn.uncommitted: false)");
         return Ok(1);

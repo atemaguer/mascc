@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 const USAGE: &str = include_str!("../../help/policy.txt");
 
 pub fn run(args: &[String]) -> crate::Result<i32> {
-    let p = match parse_cli("policy", args, &[flag("json"), flag("local")], USAGE, true) {
+    let p = match parse_cli("policy", args, &[flag("json"), flag("local"), crate::args::string("target")], USAGE, true) {
         Cli::Exit(c) => return Ok(c),
         Cli::Run(p) => p,
     };
@@ -25,6 +25,9 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         return Ok(1);
     };
     let (root, common) = (&ctx.repo.workspace_root, &ctx.repo.common_dir);
+    if p.has("target") && (sub != "show" || p.str("target") == Some("")) {
+        return Ok(usage_error("--target needs a branch and is only valid for show"));
+    }
     if sub == "init" {
         if !rest.is_empty() {
             return Ok(usage_error("init takes no arguments"));
@@ -51,11 +54,15 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     if sub != "test" && !rest.is_empty() {
         return Ok(usage_error(&format!("{sub} takes no arguments")));
     }
-    let policy = match load_policy(Some(root), common) {
+    let resolved = match p.str("target") {
+        Some(target) => mascc_stig_check::check::landing_policy(&ctx, &ctx.cwd(), target),
+        None => load_policy(Some(root), common),
+    };
+    let policy = match resolved {
         Ok(p) => p,
         Err(e) => {
             eprintln!("{e}");
-            return Ok(1);
+            return Ok(2);
         }
     };
     match sub {
@@ -64,10 +71,40 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
             Ok(0)
         }
         "show" => {
+            if let Some(target) = p.str("target").filter(|_| !json) {
+                out(&landing_summary(&ctx, target, &policy));
+            }
             out(&if json { format!("{}\n", pretty(&policy.to_json())) } else { show_text(&policy) });
             Ok(0)
         }
         _ => Ok(test(&policy, root, &rest, json)),
+    }
+}
+
+pub(super) fn landing_summary(ctx: &mascc_stig_check::RepoContext, target: &str, policy: &Policy) -> String {
+    let mut line = format!("policy: {} (target {target}), {} configured checks\n",
+        policy.source.as_deref().unwrap_or("built-in defaults"), policy.landing.checks.len());
+    let main = mascc_stig_hooks::workspace::main_root(&ctx.repo).unwrap_or_else(|| ctx.repo.workspace_root.clone());
+    if repo_policy_path(&main).is_file() {
+        match load_policy(Some(&main), &ctx.repo.common_dir) {
+            Ok(p) if p.landing.checks == policy.landing.checks => {}
+            _ => line.push_str("Warning: the main checkout policy is invalid or its checks differ. Landing uses the committed target and local overrides.\n"),
+        }
+    }
+    line
+}
+
+/// Repository default only. Individual workspaces can have their own recorded target.
+pub(super) fn repository_summary(ctx: &mascc_stig_check::RepoContext) -> String {
+    use mascc_stig_git::target::{integration_target, TargetHints};
+    let root = mascc_stig_hooks::workspace::main_root(&ctx.repo).unwrap_or_else(|| ctx.repo.workspace_root.clone());
+    let configured = load_policy(Some(&root), &ctx.repo.common_dir).ok().and_then(|p| p.target);
+    let Some(target) = integration_target(&ctx.repo, &TargetHints { configured: configured.as_deref(), ..Default::default() }) else {
+        return String::new();
+    };
+    match mascc_stig_check::check::landing_policy(ctx, &ctx.cwd(), &target) {
+        Ok(p) => landing_summary(ctx, &target, &p),
+        Err(e) => format!("Cannot resolve landing policy: {e}\n"),
     }
 }
 
