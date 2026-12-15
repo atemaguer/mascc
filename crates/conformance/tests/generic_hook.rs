@@ -289,6 +289,57 @@ fn several_paths_are_one_call_each_and_a_batch_closes_them_all() {
     assert_eq!(reads, vec![json!({"path": "src/app.py", "line_start": 1, "line_end": 2}), json!({"path": "src/util.py", "line_start": 1, "line_end": 2})]);
 }
 
+/// spec/hooks.md §2 "A call's id": a call id names one open call of its session. Two sessions that number their calls
+/// the same way (`c-1`, `c-2`, …), one of them starting its count again (a resumed session), make one call per pre: a
+/// post ends its own session's open call of that id, never another session's nor an ended one, and a batch closes its
+/// own session's calls only.
+#[test]
+fn a_call_id_names_one_open_call_of_its_session() {
+    let sb = sandbox();
+    let alice = Generic::new(&sb, "alice", sb.wt("a"));
+    let bob = Generic::new(&sb, "bob", sb.wt("b"));
+    alice.event("start", json!({}));
+    bob.event("start", json!({}));
+    let ev = |g: &Generic, e: &str, call: &str, path: &str| {
+        g.event(e, json!({"call": call, "tool": "read", "paths": [path], "lines": [[1, 1]]}));
+    };
+    ev(&alice, "pre", "c-1", "src/app.py");
+    ev(&alice, "post", "c-1", "src/app.py");
+    // Bob's c-1 and c-2, Alice's c-2 open at the same time as Bob's.
+    ev(&bob, "pre", "c-1", "src/util.py");
+    ev(&bob, "post", "c-1", "src/util.py");
+    ev(&alice, "pre", "c-2", "README.md");
+    ev(&bob, "pre", "c-2", "src/app.py");
+    ev(&bob, "post", "c-2", "src/app.py");
+    ev(&alice, "post", "c-2", "README.md");
+    // Alice's session starts its count again.
+    alice.event("start", json!({}));
+    ev(&alice, "pre", "c-1", "src/util.py");
+    ev(&alice, "post", "c-1", "src/util.py");
+    // Alice's c-3 is open; Bob's batch of his c-3 is not hers.
+    ev(&alice, "pre", "c-3", "src/app.py");
+    bob.event("batch", json!({"calls": ["c-3"]}));
+    let calls = sb.sql(
+        "SELECT c.session_id, c.tool_use_id, c.status, r.path FROM call c LEFT JOIN access a ON a.call_id = c.id LEFT JOIN resource r ON r.id = a.resource_id ORDER BY c.id",
+        &[],
+    );
+    let row = |s: &str, id: &str, status: &str, path: Option<&str>| json!({"session_id": s, "tool_use_id": id, "status": status, "path": path});
+    assert_eq!(
+        calls,
+        vec![
+            row("alice", "c-1", "ok", Some("src/app.py")),
+            row("bob", "c-1", "ok", Some("src/util.py")),
+            row("alice", "c-2", "ok", Some("README.md")),
+            row("bob", "c-2", "ok", Some("src/app.py")),
+            row("alice", "c-1", "ok", Some("src/util.py")),
+            row("alice", "c-3", "pending", None),
+        ],
+        "one call per pre, each with its own read"
+    );
+    let keys: Vec<Value> = sb.sql("SELECT call_key FROM call ORDER BY id", &[]).into_iter().map(|r| r["call_key"].clone()).collect();
+    assert_eq!(keys, vec![json!("c-1"), json!("bob::c-1"), json!("c-2"), json!("bob::c-2"), json!("alice::c-1"), json!("c-3")], "the store's keys");
+}
+
 #[test]
 fn unknown_fields_are_ignored() {
     let sb = sandbox();

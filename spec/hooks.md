@@ -61,7 +61,7 @@ One JSON object. Every field is optional; a missing or wrongly typed field never
 | `tool_name` | string | tool events | The tool. |
 | `tool_input` | object | tool events | What the tool will do. Strings over 4096 characters are truncated before storage. |
 | `tool_response` | any | `PostToolUse`, `PostToolUseFailure` | What the tool returned (read text, search hits, shell output, test result). Shapes are undocumented by the harnesses; mascc parses them leniently. |
-| `tool_use_id` | string | tool events | Pairs Pre with Post. Without it, a key from session, tool and a hash of `tool_input` is used. |
+| `tool_use_id` | string | tool events | Pairs Pre with Post within the session (below, "A call's id"). Without it, a key from session, tool and a hash of `tool_input` is used. |
 | `prompt_id` | string | tool events (Claude Code) | Groups calls of one user turn. |
 | `turn_id` | string | Codex tool events | Mapped to `prompt_id`. |
 | `model` | string | Codex (all) | Stored on the session. |
@@ -71,6 +71,17 @@ One JSON object. Every field is optional; a missing or wrongly typed field never
 | `task_id`, `task_subject` | string | `TaskCompleted` | A boundary's task name. |
 | `name` | string | `WorktreeCreate` | Workspace name. |
 | `worktree_path` | string | `WorktreeRemove` | The git worktree to remove (Claude Code's name for the field). |
+
+**A call's id.** A `tool_use_id` names a call of its session, and only while that call is open (its Pre seen, its Post
+not yet). A Pre whose session has an open call of that id is the same call again (its pre-state replaced); any other Pre
+begins a new call: another session's call of the same id (of this store, or applied from another host's log,
+[distributed.md](distributed.md) §2 "Applied before touched") is never it, nor is an ended call of its own session (a
+host may number its calls per session, `c-1`, `c-2`, …, and start again when a session resumes). A Post ends its
+session's open call of that id; with none, its session's newest call of that id that the end of its turn abandoned (a
+late Post); with none, it is a call of its own, with no Pre. A `PostToolBatch` closes the listed calls of its session
+and its subagents only. The store keeps a call under its id when no call has that key, else `<session>::<id>` (then
+`<session>::<id>::<n>`); `call.tool_use_id` is the id as given. Before, a call was kept under its bare id: a second
+session's Pre of an id took the first session's call over.
 
 Lifecycle rows keep the other fields (each string cut to 512 characters), except `session_id`, `hook_event_name`, `transcript_path`, `tool_input`, `tool_response`.
 
@@ -497,7 +508,7 @@ A host that runs agents under several harnesses (Codex, Cursor, OpenCode, …) o
 | `harness` | all | The harness the host runs the session under, as people know it (`Cursor`, `OpenCode`, `Codex`): 1 to 40 characters, no control characters. Stored on the session (`session.harness`, the latest sent); status and the shared-checkout note show it in place of `generic`. |
 | `cwd` | all | The agent's directory, as `cwd` of section 2; relative paths are taken from it. |
 | `turn` | all | The user turn (`prompt_id`). |
-| `call` | `pre`, `post` | The call's id (`tool_use_id`): the same at its pre and post. Without it, pre and post are paired by session, tool and input (section 2). |
+| `call` | `pre`, `post` | The call's id (`tool_use_id`): the same at its pre and post. It names an open call of the session only (section 2, "A call's id"): ids numbered per session (`c-1`, `c-2`, …), the same in other sessions or on other hosts, or again in a resumed session, are fine. Without it, pre and post are paired by session, tool and input (section 2). |
 | `tool` (required for `pre`, `post`) | `pre`, `post` | `read`, `write`, `exec`, `search` or `other`. |
 | `name` | `pre`, `post` | The tool's own name: kept in the call's input (`tool_input.name`); for `other`, the call's tool name (default `other`; a name a Claude Code tool has, `apply_patch` or `Write`, means nothing more). |
 | `paths` | `pre`, `post` | `read`, `write` (required, one or more): the files. `search`: where it searched (default `cwd`). |

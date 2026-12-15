@@ -266,7 +266,13 @@ impl<'a> StoreHost<'a> {
     /// The agent's checkout, attached for `task`: with `no_dir`, a clone of the remote at `base` mascc is never told of
     /// (a remote sandbox), attached with `--no-dir`, whose events carry its state.
     fn attach(&self, remote: &Path, base: &str, task: &str, agent: &str, content: &str, no_dir: bool) -> (PathBuf, String) {
-        let d = self.sb.base.join(format!("store-host-{}", self.name)).join("checkout");
+        self.attach_in("checkout", remote, base, task, agent, content, no_dir)
+    }
+
+    /// [`StoreHost::attach`] in the checkout `name` (two on one host).
+    #[allow(clippy::too_many_arguments)]
+    fn attach_in(&self, name: &str, remote: &Path, base: &str, task: &str, agent: &str, content: &str, no_dir: bool) -> (PathBuf, String) {
+        let d = self.sb.base.join(format!("store-host-{}", self.name)).join(name);
         if no_dir {
             git(&self.sb.base, &["clone", "-q", remote.s(), d.s()]);
             git(&d, &["checkout", "-q", base]);
@@ -335,7 +341,7 @@ fn sandbox_state(dir: &Path, base: &str) -> Value {
 
 /// SuperTag's two-host journey: each host's agent reads lines 10–20 of x and replaces them (Bob's first), then stops;
 /// ha syncs, hb syncs, and Bob's next event tells him. `content`: the works' policy; `no_dir`: remote sandboxes.
-fn generic_two_hosts(content: &str, no_dir: bool) -> (Value, String) {
+fn generic_two_hosts(content: &str, no_dir: bool, calls: Calls) -> (Value, String) {
     let (sb, remote, base) = world();
     let (ha, hb) = (StoreHost::new(&sb, &remote, "ha"), StoreHost::new(&sb, &remote, "hb"));
     let (sa, sbob) = ("9f2c1d0e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d", "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b");
@@ -345,10 +351,10 @@ fn generic_two_hosts(content: &str, no_dir: bool) -> (Value, String) {
     let journey = |h: &StoreHost, d: &Path, id: &str, task: &str, agent: &str, session: &str, who: &str| {
         let ev = |v: Value| h.event(d, no_dir, id, task, agent, v);
         ev(json!({"event": "start", "session": session}));
-        let read = json!({"session": session, "call": format!("{session}-1"), "tool": "read", "name": "view", "paths": ["src/x.txt"], "lines": [[10, 20]]});
+        let read = json!({"session": session, "call": calls.id(session, 1), "tool": "read", "name": "view", "paths": ["src/x.txt"], "lines": [[10, 20]]});
         ev(json!({"event": "pre"}).as_object().unwrap().clone().into_iter().chain(read.as_object().unwrap().clone()).collect());
         ev(json!({"event": "post"}).as_object().unwrap().clone().into_iter().chain(read.as_object().unwrap().clone()).collect());
-        let write = json!({"session": session, "call": format!("{session}-2"), "tool": "write", "name": "edit", "paths": ["src/x.txt"]});
+        let write = json!({"session": session, "call": calls.id(session, 2), "tool": "write", "name": "edit", "paths": ["src/x.txt"]});
         ev(json!({"event": "pre"}).as_object().unwrap().clone().into_iter().chain(write.as_object().unwrap().clone()).collect());
         let p = d.join("src/x.txt");
         fs::write(&p, fs::read_to_string(&p).unwrap().replace(&x_10_20(), &replacement(who))).unwrap();
@@ -379,7 +385,7 @@ fn generic_two_hosts(content: &str, no_dir: bool) -> (Value, String) {
 fn a_same_lines_conflict_through_the_generic_hook_and_shared_stores_names_the_other_task() {
     let mut ids = vec![];
     for (content, no_dir) in [("full", false), ("metadata", false), ("full", true), ("metadata", true)] {
-        let (w, ta) = generic_two_hosts(content, no_dir);
+        let (w, ta) = generic_two_hosts(content, no_dir, Calls::PerSession);
         let content = format!("{content}{}", if no_dir { ", no directory" } else { "" });
         assert_eq!((w["kind"].as_str(), w["severity"].as_str(), w["rank"].as_str()), (Some("ww"), Some("conflict"), Some("high")), "{content}: {w:#}");
         let text = w["text"].as_str().unwrap_or_default();
@@ -391,4 +397,198 @@ fn a_same_lines_conflict_through_the_generic_hook_and_shared_stores_names_the_ot
         ids.push(w["id"].clone());
     }
     assert!(ids.iter().all(|i| *i == ids[0]), "one id in every mode: {ids:?}");
+}
+
+/// The `call` ids of a host's generic events.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Calls {
+    /// Unique to the session (`<session>-1`, …).
+    PerSession,
+    /// Numbered per session, as SuperTag's are (`c-1`, `c-2`, …): every session has a `c-1`.
+    Numbered,
+}
+
+impl Calls {
+    fn id(self, session: &str, n: u32) -> String {
+        match self {
+            Calls::PerSession => format!("{session}-{n}"),
+            Calls::Numbered => format!("c-{n}"),
+        }
+    }
+}
+
+/// How hb gets ha's log.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Refs {
+    /// `mascc sync --once` fetches it.
+    Sync,
+    /// As SuperTag's host does: Alice's work was delivered (committed on her session's branch and pushed, not landed);
+    /// the host fetches the remote's `refs/heads/*` and `refs/mascc/*` into hb's state repository and runs `mascc sync
+    /// --once --refs-in` from it, so hb's repository has Alice's commit too.
+    Delivered,
+}
+
+/// What Bob's agent was told about x when it first touched it, after Alice's change: at its read of lines 10–20 (pre
+/// and post), and at its replacement of them.
+#[derive(Debug)]
+struct Touch {
+    read: Vec<Value>,
+    write: Vec<Value>,
+}
+
+/// The x warnings of a generic hook answer.
+fn x_warnings(a: &Value) -> Vec<Value> {
+    a["warnings"].as_array().cloned().unwrap_or_default().into_iter().filter(|w| w["path"] == "src/x.txt").collect()
+}
+
+/// One generic tool event `e` (`pre`, `post`) of `call`.
+fn with(e: &str, call: &Value) -> Value {
+    let mut v = call.clone();
+    v["event"] = json!(e);
+    v
+}
+
+/// The other order (spec/distributed.md §2 "Applied before touched"): Alice reads lines 10–20 of x and replaces them,
+/// and (`content`: two hosts) ha syncs and hb applies ha's log, all BEFORE Bob's agent reads or writes anything. Then
+/// Bob reads lines 10–20 and replaces them differently. `content`: None for one machine (both works on ha's store);
+/// `attach_late`: Bob's work is attached after hb applied ha's log (else before, as SuperTag's host does).
+fn apply_before_touch(content: Option<&str>, no_dir: bool, attach_late: bool, calls: Calls, refs: Refs) -> (Touch, String) {
+    let (sb, remote, base) = world();
+    let ha = StoreHost::new(&sb, &remote, "ha");
+    let hb = match content {
+        Some(_) => StoreHost::new(&sb, &remote, "hb"),
+        None => StoreHost { sb: &sb, name: "ha", home: ha.home.clone(), store: ha.store.clone(), repo: ha.repo.clone(), remote_id: ha.remote_id.clone() },
+    };
+    let c = content.unwrap_or("full");
+    let (sa, sbob) = ("9f2c1d0e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d", "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b");
+    let (ta, tb) = (format!("alpha/{sa}"), format!("beta/{sbob}"));
+    let (da, ida) = ha.attach_in("checkout-a", &remote, &base, &ta, "alice", c, no_dir);
+    let attach_b = || hb.attach_in("checkout-b", &remote, &base, &tb, "bob", c, no_dir);
+    let early = (!attach_late).then(attach_b);
+    let read = |session: &str| json!({"session": session, "call": calls.id(session, 1), "tool": "read", "name": "view", "paths": ["src/x.txt"], "lines": [[10, 20]]});
+    let write = |session: &str| json!({"session": session, "call": calls.id(session, 2), "tool": "write", "name": "edit", "paths": ["src/x.txt"]});
+    let replace = |d: &Path, who: &str| {
+        let p = d.join("src/x.txt");
+        fs::write(&p, fs::read_to_string(&p).unwrap().replace(&x_10_20(), &replacement(who))).unwrap();
+    };
+    let post_write = |d: &Path, session: &str| {
+        let mut p = with("post", &write(session));
+        if no_dir {
+            p["state"] = sandbox_state(d, &base);
+        }
+        p
+    };
+    let alice = |v: Value| ha.event(&da, no_dir, &ida, &ta, "alice", v);
+    alice(json!({"event": "start", "session": sa}));
+    alice(with("pre", &read(sa)));
+    alice(with("post", &read(sa)));
+    alice(with("pre", &write(sa)));
+    replace(&da, "alice");
+    alice(post_write(&da, sa));
+    alice(json!({"event": "stop", "session": sa}));
+    if refs == Refs::Delivered {
+        let clone = sb.base.join("deliver-a");
+        git(&sb.base, &["clone", "-q", remote.s(), clone.s()]);
+        git(&clone, &["checkout", "-q", "-b", &ta, &base]);
+        replace(&clone, "alice");
+        git(&clone, &["-c", "user.name=alice", "-c", "user.email=alice@example.com", "commit", "-q", "-am", "alice's change"]);
+        git(&clone, &["push", "-q", "origin", &ta]);
+    }
+    if content.is_some() {
+        ha.sync();
+        let r = match refs {
+            Refs::Sync => hb.sync(),
+            Refs::Delivered => {
+                git(&hb.repo, &["fetch", "-q", remote.s(), "+refs/heads/*:refs/heads/*", "+refs/mascc/*:refs/mascc/*"]);
+                let out = sb.base.join("hb-refs-out");
+                let r = hb.mascc(&["sync", "--once", "--json", "--refs-in", hb.repo.s(), "--refs-out", out.s()]);
+                assert_eq!(r.code, 0, "sync --refs-in on hb: {}{}", r.stdout, r.stderr);
+                serde_json::from_str(&r.stdout).unwrap()
+            }
+        };
+        assert_eq!(r["applied"][0]["host"], "ha", "hb: {r:#}");
+    }
+    let (db_, idb) = early.unwrap_or_else(attach_b);
+    let bob = |v: Value| hb.event(&db_, no_dir, &idb, &tb, "bob", v);
+    bob(json!({"event": "start", "session": sbob}));
+    let r = [x_warnings(&bob(with("pre", &read(sbob)))), x_warnings(&bob(with("post", &read(sbob))))].concat();
+    let pre = bob(with("pre", &write(sbob)));
+    replace(&db_, "bob");
+    let w = [x_warnings(&pre), x_warnings(&bob(post_write(&db_, sbob)))].concat();
+    (Touch { read: r, write: w }, ta)
+}
+
+/// Bob's warnings about x, checked against one machine's: one per touch, the same kind, severity, rank, tier, lines
+/// and id; never "You changed" at his read; Alice's task key, host and global id; and his replacement told as the
+/// same-lines conflict.
+fn assert_as_one_machine(what: &str, two: &Touch, one: &Touch, ta: &str) {
+    for (label, got, want) in [("read", &two.read, &one.read), ("write", &two.write, &one.write)] {
+        assert_eq!(got.len(), want.len(), "{what}: {label}: two hosts {got:#?}\none machine {want:#?}");
+        for (g, w) in got.iter().zip(want) {
+            for k in ["id", "kind", "severity", "rank", "tier", "lines"] {
+                assert_eq!(g[k], w[k], "{what}: {label}: {k}: two hosts {g:#}\none machine {w:#}");
+            }
+            assert_eq!(g["other"]["task"].as_str(), Some(ta), "{what}: {label}: other.task: {g:#}");
+            assert_eq!(g["other"]["host"], "ha", "{what}: {label}: {g:#}");
+            assert!(g["other"]["work"].as_str().is_some_and(|x| x.starts_with("ha:")), "{what}: {label}: {g:#}");
+        }
+    }
+    let read = &two.read[0];
+    assert_eq!((read["kind"].as_str(), read["severity"].as_str(), read["lines"].clone()), (Some("stale_read"), Some("awareness"), json!([10, 20])), "{what}: read: {read:#}");
+    assert!(!read["text"].as_str().unwrap_or_default().contains("You changed"), "{what}: read: {read:#}");
+    let w = &two.write[0];
+    assert_eq!((w["kind"].as_str(), w["severity"].as_str(), w["rank"].as_str()), (Some("ww"), Some("conflict"), Some("high")), "{what}: write: {w:#}");
+    assert!(w["text"].as_str().unwrap_or_default().contains("Whoever integrates second will have to resolve a conflict there"), "{what}: write: {w:#}");
+}
+
+/// The one machine's answers, checked on their own.
+fn one_machine(attach_late: bool, calls: Calls) -> (Touch, String) {
+    let (one, ta) = apply_before_touch(None, false, attach_late, calls, Refs::Sync);
+    assert_eq!(one.read.len(), 1, "one machine ({calls:?}): one warning at the read: {one:#?}");
+    assert_eq!(one.write.len(), 1, "one machine ({calls:?}): one warning at the write: {one:#?}");
+    assert_eq!(one.read[0]["other"]["task"].as_str(), Some(ta.as_str()), "{one:#?}");
+    assert_eq!(one.write[0]["severity"], "conflict", "one machine ({calls:?}): {one:#?}");
+    (one, ta)
+}
+
+/// spec/distributed.md §2 "Applied before touched", as SuperTag's host runs it: hb applies ha's log (fetched with the
+/// remote's branches, Alice's delivered one among them, through `--refs-in`) before Bob's agent reads or writes x, and
+/// both agents number their calls `c-1`, `c-2` (spec/hooks.md §2 "A call's id"). Bob's read of the lines Alice changed
+/// is told as on one machine (naming Alice's work, not "You changed"), and his replacement of them is the same-lines
+/// conflict, with Alice's task key, host and global id, under `full` and `metadata`, with a directory and without.
+#[test]
+fn a_log_applied_before_the_agent_touches_the_lines_warns_as_on_one_machine() {
+    let (one, ta) = one_machine(false, Calls::Numbered);
+    for content in ["full", "metadata"] {
+        for no_dir in [false, true] {
+            let (two, _) = apply_before_touch(Some(content), no_dir, false, Calls::Numbered, Refs::Delivered);
+            assert_as_one_machine(&format!("{content}{}", if no_dir { ", no directory" } else { "" }), &two, &one, &ta);
+        }
+    }
+}
+
+/// The same with call ids unique to their sessions, ha's log fetched by `mascc sync`, and Bob's work attached before or
+/// after hb applied it.
+#[test]
+fn a_log_applied_before_the_agent_touches_the_lines_warns_as_on_one_machine_however_it_arrives() {
+    for calls in [Calls::PerSession, Calls::Numbered] {
+        for attach_late in [false, true] {
+            let (one, ta) = one_machine(attach_late, calls);
+            for content in ["full", "metadata"] {
+                let (two, _) = apply_before_touch(Some(content), false, attach_late, calls, Refs::Sync);
+                assert_as_one_machine(&format!("{content}, {calls:?}, attached {}", if attach_late { "after" } else { "before" }), &two, &one, &ta);
+            }
+        }
+    }
+}
+
+/// spec/hooks.md §2 "A call's id": the earlier order (Bob replaces the lines, then hb applies ha's log) with both
+/// agents numbering their calls `c-1`, `c-2`: Alice's applied calls are hers, not Bob's, and Bob is told the conflict.
+#[test]
+fn numbered_call_ids_on_two_hosts_are_two_calls() {
+    for (content, no_dir) in [("full", false), ("metadata", false), ("full", true)] {
+        let (w, ta) = generic_two_hosts(content, no_dir, Calls::Numbered);
+        assert_eq!((w["kind"].as_str(), w["severity"].as_str(), w["rank"].as_str()), (Some("ww"), Some("conflict"), Some("high")), "{content}: {w:#}");
+        assert_eq!(w["other"]["task"].as_str(), Some(ta.as_str()), "{content}: {w:#}");
+    }
 }

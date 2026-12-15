@@ -628,6 +628,12 @@ struct Post {
     state: Option<mascc_stig_git::hoststate::WorkState>,
 }
 
+/// The key of a new call `id` of session `sid` when another call has the key `id` ([`Hook::call_key`]); a later one is
+/// `<sid>::<id>::<n>`.
+fn session_key(sid: &str, id: &str) -> String {
+    format!("{sid}::{id}")
+}
+
 impl<'a> Hook<'a> {
     fn new(db: &'a SqliteStore, ctx: &'a RepoContext, p: &'a Value, agent: &'static str, _explicit: bool, default_cwd: &Path, started: &'a Started) -> StoreResult<Hook<'a>> {
         let event = s_of(p, "hook_event_name").unwrap_or("unknown").to_string();
@@ -1165,7 +1171,7 @@ impl<'a> Hook<'a> {
             match event {
                 "PreToolUse" => {
                     let txn_id = self.open_txn(now)?;
-                    let id = db.insert_call_pre(&self.call_pre(txn_id, now, pre_state.as_ref().map(|s| mascc_stig_core::json::stringify(&serde_json::to_value(s).unwrap_or(Value::Null)))))?;
+                    let id = db.insert_call_pre(&self.call_pre(txn_id, now, pre_state.as_ref().map(|s| mascc_stig_core::json::stringify(&serde_json::to_value(s).unwrap_or(Value::Null))))?)?;
                     call_id = Some(id);
                     pre_call.set(Some(id));
                     if let (Some(w), Some(policy)) = (&work, &self.policy) {
@@ -1737,9 +1743,9 @@ impl<'a> Hook<'a> {
         self.input().filter(|v| js_truthy(v)).map(|v| js_json(&truncate_strings(v, MAX_INPUT_STRING)))
     }
 
-    fn call_pre(&self, txn_id: Option<i64>, now: i64, pre_state_json: Option<String>) -> CallPre {
-        CallPre {
-            call_key: self.call_key(now),
+    fn call_pre(&self, txn_id: Option<i64>, now: i64, pre_state_json: Option<String>) -> StoreResult<CallPre> {
+        Ok(CallPre {
+            call_key: self.call_key(now)?,
             tool_use_id: s_of(self.p, "tool_use_id").map(str::to_string),
             session_id: self.session_id.clone(),
             txn_id,
@@ -1752,22 +1758,51 @@ impl<'a> Hook<'a> {
             input_json: self.input_json(),
             pre_state_json,
             prompt_id: s_of(self.p, "prompt_id").map(str::to_string),
-        }
+        })
     }
 
     /// Post without a matching Pre (hooks installed mid-call, or Pre failed): record what we can.
     fn create_call_without_pre(&self, now: i64) -> StoreResult<i64> {
         let txn_id = self.open_txn(now)?;
-        let id = self.db.insert_call_pre(&self.call_pre(txn_id, now, None))?;
+        let id = self.db.insert_call_pre(&self.call_pre(txn_id, now, None)?)?;
         self.db.conn().execute("UPDATE call SET ts_pre = NULL WHERE id = ?", [id])?;
         Ok(id)
     }
 
-    /// tool_use_id when present (documented for Pre/Post); otherwise a time-suffixed key matched by prefix.
-    fn call_key(&self, now: i64) -> String {
-        match s_of(self.p, "tool_use_id").filter(|s| !s.is_empty()) {
-            Some(id) => id.to_string(),
-            None => format!("{}:{now}", self.fallback_prefix()),
+    /// The key of the call this event begins or continues: its open call's (see [`Hook::open_call`]), else a new key;
+    /// with no tool_use_id, a time-suffixed key matched by prefix.
+    fn call_key(&self, now: i64) -> StoreResult<String> {
+        let Some(id) = s_of(self.p, "tool_use_id").filter(|s| !s.is_empty()) else { return Ok(format!("{}:{now}", self.fallback_prefix())) };
+        if let Some(key) = self.open_call(id)? {
+            return Ok(key);
+        }
+        // A new call: its id as key when no call has it, else this session's (spec/hooks.md §2 "A call's id").
+        let free = |k: &str| -> StoreResult<bool> { Ok(self.db.one::<i64>("SELECT 1 FROM call WHERE call_key = ?", [k])?.is_none()) };
+        if free(id)? {
+            return Ok(id.to_string());
+        }
+        let key = session_key(self.session_id.as_deref().unwrap_or("-"), id);
+        let mut n = 1;
+        let mut k = key.clone();
+        while !free(&k)? {
+            n += 1;
+            k = format!("{key}::{n}");
+        }
+        Ok(k)
+    }
+
+    /// The open call `id` of this session (spec/hooks.md §2 "A call's id"): its pre seen, its post not yet. A call id
+    /// names a call within its session, and only while it is open: a host may number its calls per session (`c-1`,
+    /// `c-2`, …) and start again in a resumed session, so another session's call with the same id (of this store, or
+    /// applied from another host's log) is never this one, nor is an ended call of this session. Without a session, the
+    /// call whose key is the id, pending.
+    fn open_call(&self, id: &str) -> StoreResult<Option<String>> {
+        match self.session_id.as_deref() {
+            Some(sid) => self.db.one::<String>(
+                "SELECT call_key FROM call WHERE session_id = ? AND tool_use_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1",
+                params![sid, id],
+            ),
+            None => self.db.one::<String>("SELECT call_key FROM call WHERE call_key = ? AND status = 'pending'", [id]),
         }
     }
 
@@ -1782,7 +1817,14 @@ impl<'a> Hook<'a> {
     fn find_pending(&self) -> StoreResult<Option<(i64, mascc_stig_core::types::FoundCall, Option<String>)>> {
         let db = self.db;
         let key = match s_of(self.p, "tool_use_id").filter(|s| !s.is_empty()) {
-            Some(id) => Some(id.to_string()),
+            // Its open call; else a late post of this session's call that its turn's end abandoned.
+            Some(id) => match self.open_call(id)? {
+                Some(k) => Some(k),
+                None => db.one::<String>(
+                    "SELECT call_key FROM call WHERE session_id IS ? AND tool_use_id = ? AND status = 'abandoned' ORDER BY id DESC LIMIT 1",
+                    params![self.session_id, id],
+                )?,
+            },
             None => {
                 let prefix = format!("{}:", self.fallback_prefix());
                 db.one::<String>(
@@ -1922,10 +1964,13 @@ impl<'a> Hook<'a> {
         if event == "PostToolBatch" {
             if let Some(calls) = self.p.get("tool_calls").and_then(Value::as_array) {
                 // The generic adapter's call with several paths is one call per path, `<call>#<n>` (crate::generic).
-                let parts = if self.agent == crate::generic::KIND { format!(" OR substr(call_key, 1, length(?4) + 1) = ?4 || '{}'", crate::generic::PART) } else { String::new() };
-                let mut st = db.conn().prepare(&format!("UPDATE call SET {set} WHERE (call_key = ?4{parts}) AND status = 'pending'"))?;
+                // A call id names a call of this session (and its subagents) only (Hook::open_call).
+                let parts = if self.agent == crate::generic::KIND { format!(" OR substr(tool_use_id, 1, length(?4) + 1) = ?4 || '{}'", crate::generic::PART) } else { String::new() };
+                let mut st = db.conn().prepare(&format!(
+                    "UPDATE call SET {set} WHERE (tool_use_id = ?4{parts}) AND (session_id = ?5 OR substr(session_id, 1, length(?5) + 1) = ?5 || '/') AND status = 'pending'"
+                ))?;
                 for id in calls.iter().filter_map(|c| c.get("tool_use_id").and_then(Value::as_str)) {
-                    st.execute(params![now, now, error, id])?;
+                    st.execute(params![now, now, error, id, sid])?;
                 }
                 return Ok(());
             }
@@ -2305,7 +2350,7 @@ impl<'a> Hook<'a> {
                 "PreToolUse" => {
                     let txn_id = self.open_txn(now)?;
                     let pre = f.pre_state.as_ref().map(|s| mascc_stig_core::json::stringify(&serde_json::to_value(s).unwrap_or(Value::Null)));
-                    let id = db.insert_call_pre(&self.call_pre(txn_id, now, pre))?;
+                    let id = db.insert_call_pre(&self.call_pre(txn_id, now, pre)?)?;
                     if let Some(reason) = &f.denied {
                         db.complete_call(id, &CallEnd { status: "denied".into(), ts_post: now, duration_ms: Some(0), error: Some(reason.clone()) })?;
                     }
