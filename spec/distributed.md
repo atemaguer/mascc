@@ -24,6 +24,7 @@ backend. All analysis, warnings and delivery stay the local code they are.
 | The log format: `hook` and `txn` entries, batches (`events.jsonl`), `mascc sync export` / `apply` as files | **built** |
 | Warning ids from task keys, else global ids | **built** |
 | Another host's work in a warning: the one-machine verdict in `full` and `metadata`, `other.task`/`host`/`work` | **built** (§2) |
+| The same verdict when a host applies another's log before its agent touches the lines; a call id is its session's | **built** (§2 "Applied before touched") |
 | `mascc sync --once` and the daemon over git refs (transports `git`, `command`, the host's `--refs-in`/`--refs-out`); the store's object database; a store shared by several bare repositories of one remote | **built** (git-sync) |
 | Locks and reservations as compare-and-swap refs | *(planned: cas-locks)* |
 | Landing across hosts: pull before the check, CAS on the target | *(planned: distributed-landing)* |
@@ -218,6 +219,32 @@ attach gave are kept on its host only. The SDKs' `Warning` (from the gRPC `Envel
 `a_same_lines_conflict_through_the_generic_hook_and_shared_stores_names_the_other_task`: SuperTag's setup, shared stores,
 the generic hook run from the state repository, with a directory and with none), `signals.rs`, `warning_claims.rs`;
 mascc-stig-live `names.rs` and `envelope.rs` unit tests; the SDKs' envelope text tests.
+
+### Applied before touched (built)
+
+The order of the steps does not change what an agent is told (M11 follow-up, SuperTag's two-host test). Host a's agent
+reads and replaces lines 10–20 of a file, and a syncs; host b attaches its own work (before or after) and applies a's
+log (`mascc sync --once`, or `--refs-in` from a state repository that has fetched the remote's `refs/heads/*` with
+`refs/mascc/*`, a's delivered branch among them); only then does b's agent read those lines and replace them. b's read
+is told what one machine tells: a `stale_read` (awareness) naming a's work, `other.task` a's key, never "You changed"
+(b changed nothing); b's replacement is the same-lines `ww` conflict, with the one-machine kind, severity, rank and id
+and "Whoever integrates second will have to resolve a conflict there". The earlier order (b writes, then applies a's
+log) is told as before.
+
+**A call is its session's.** The cause was a call id shared by two sessions. A host may number its agents' calls per
+session (`c-1`, `c-2`, …: SuperTag does), so a's and b's read are both `c-1`. A store kept a call under its bare id, so
+b's pre took a's applied call for its own (the store's call of that key, any session), and b's read and write were
+recorded as a's calls: b's read then found "its own" write of lines 10–20 (awareness, "You changed"), and b's write was
+a's. Now a pre and a post pair only with an open call of their own session and id ([hooks.md](hooks.md) §2 "A call's
+id"): another session's call, of this host or applied from another host's log, is never theirs, nor is a call that
+ended. The same holds on one machine, where two sessions numbering their calls alike collided the same way.
+
+*Tests:* conformance `distributed_conflict.rs`
+(`a_log_applied_before_the_agent_touches_the_lines_warns_as_on_one_machine`: SuperTag's order and ids, the delivered
+branch and `--refs-in`, `full` and `metadata`, with a directory and none;
+`a_log_applied_before_the_agent_touches_the_lines_warns_as_on_one_machine_however_it_arrives`: per-session ids, `sync`,
+b attached before or after the apply; `numbered_call_ids_on_two_hosts_are_two_calls`: the earlier order),
+`generic_hook.rs` (`a_call_id_names_one_open_call_of_its_session`).
 
 ## 3. The log format (built)
 
