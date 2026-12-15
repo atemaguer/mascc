@@ -115,8 +115,16 @@ fn a_sandbox_and_a_local_clone_work_on_one_repository() {
     let report = git(&w.sb.main, &["show", &format!("{tip}:pkg/report.py")]);
     assert!(report.contains("geo.area(w, h, 1) * 2") && report.contains("str(geo.area(w, h, 1))"), "{report}");
 
-    // The sandbox fetches the target through its gateway and has both landings.
-    let r = w.git_in(&s, &["fetch", "-q", "origin", "main"], &a_dir);
+    // The sandbox fetches the target through its gateway and has both landings. Its forwarding process fetches the
+    // target after each landing too: the two may meet on the remote-tracking ref's lock, and git refuses one.
+    let mut r = w.git_in(&s, &["fetch", "-q", "origin", "main"], &a_dir);
+    for _ in 0..20 {
+        if r.code == 0 || !r.stderr.contains("cannot lock ref") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        r = w.git_in(&s, &["fetch", "-q", "origin", "main"], &a_dir);
+    }
     assert_eq!(r.code, 0, "{}", r.stderr);
     assert_eq!(git(&a_dir, &["rev-parse", "origin/main"]), tip);
 
