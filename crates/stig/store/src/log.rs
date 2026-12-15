@@ -45,7 +45,7 @@ pub struct Entry {
     pub hlc: i64,
     /// Its wall time on its host (ms).
     pub ts: i64,
-    /// [`KIND_HOOK`], [`KIND_TXN`] or [`KIND_STATE`].
+    /// [`KIND_HOOK`], [`KIND_TXN`], [`KIND_STATE`], or a kind this build doesn't know (skipped).
     pub kind: String,
     /// The global id of the work it is about, when known.
     pub work: Option<String>,
@@ -66,10 +66,20 @@ impl Entry {
         let seq = i("seq").filter(|n| *n > 0).ok_or("`seq` is missing or not a positive integer")?;
         let hlc = i("hlc").filter(|n| *n >= 0).ok_or("`hlc` is missing or not an integer")?;
         let ts = i("ts").ok_or("`ts` is missing")?;
-        let kind = s("kind").filter(|k| k == KIND_HOOK || k == KIND_TXN || k == KIND_STATE).ok_or("`kind` is not `hook`, `txn` or `state`")?;
+        // A kind this build doesn't know is read (a newer host's, under a format this build reads: spec/distributed.md
+        // §3 "Versions"); applying skips it.
+        let kind = s("kind").filter(|k| valid_kind(k)).ok_or("`kind` is missing or not a kind's name")?;
         let body = v.get("body").filter(|b| b.is_object()).cloned().ok_or("`body` is not an object")?;
         Ok(Entry { host, seq, hlc, ts, kind, work: s("work"), body })
     }
+}
+
+/// The kinds this build applies; an entry of another kind is skipped, and counted (spec/distributed.md §3 "Versions").
+pub const KNOWN_KINDS: [&str; 3] = [KIND_HOOK, KIND_TXN, KIND_STATE];
+
+/// Is `k` an entry kind's name: 1–32 of `[a-z0-9_-]`, starting with a letter (the known ones and any a later format adds).
+pub fn valid_kind(k: &str) -> bool {
+    (1..=32).contains(&k.len()) && k.starts_with(|c: char| c.is_ascii_lowercase()) && k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
 /// Is `h` a host name: 1–64 of `[A-Za-z0-9._-]`, starting with a letter or digit, not ending in `.lock`, without `..`

@@ -254,6 +254,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     let mut raw_meta = false;
     let mut begun_by_harness = false;
     let mut db_error: Option<String> = None;
+    let mut newer_logs: Vec<mascc_stig_hooks::log::Newer> = vec![];
     let mut transactions: Vec<Value> = vec![];
     let mut tx_text: Vec<(i64, Option<String>, bool, Option<Map<String, Value>>, Option<(i64, String)>)> = vec![];
     let mut gathered = Gathered { working: vec![], landed: vec![], waiting: vec![], waiting_text: vec![], attached: ctx.attached.len() };
@@ -261,6 +262,10 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         let res = (|| -> crate::Result<()> {
             let db = crate::context::open_store(&ctx.db_path)?;
             schema_version = Some(db.user_version()?);
+            // The hosts whose logs the sync stopped at a newer log format than this build reads (spec/distributed.md
+            // §3 "Versions"); a build that reads it now applies it at its next sync.
+            let reads = mascc_stig_hooks::log::log_format();
+            newer_logs = mascc_stig_hooks::sync::stopped_logs(&db).into_iter().filter(|n| n.format > reads).map(|n| mascc_stig_hooks::log::Newer { reads, ..n }).collect();
             expire_leases(&db, now)?;
             revision = Some(db.current_revision()?);
             for t in db.list_txns(Some("open"), None)? {
@@ -405,6 +410,10 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     if let Some(why) = hooks_by_harness {
         report["hooks_by_harness"] = json!(why);
     }
+    // Only when a host's log waits for an upgrade: unset otherwise, as above.
+    if !newer_logs.is_empty() {
+        report["newerLogs"] = json!(newer_logs.iter().map(|n| n.to_json()).collect::<Vec<_>>());
+    }
 
     // The outer level: the other branches' news from the last `mascc branch fetch` (only once there was one).
     if let Some(b) = super::branch::status_section(&ctx.data_dir) {
@@ -437,6 +446,10 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         };
         kv(&mut o, "db", format!("{}  {}", ctx.db_path.display(), c.dim(&size)));
         kv(&mut o, "schema", schema_version.map(|v| format!("v{v}")).unwrap_or_else(|| "-".into()));
+        kv(&mut o, "log format", format!("{} (reads up to {})", mascc_stig_hooks::log::format_name(mascc_stig_hooks::log::log_format()), mascc_stig_hooks::log::log_format()));
+        for n in &newer_logs {
+            kv(&mut o, "sync", c.yellow(&n.to_string()));
+        }
         if let Some(e) = &db_error {
             kv(&mut o, "db error", c.red(e));
         }
@@ -839,6 +852,14 @@ fn brief(report: &Value, g: &Gathered, hooks: &[HookFile], hooks_by_harness: Opt
     } else {
         format!("landing {}, boundaries {}, shared checkouts {}", a["landing"].as_str().unwrap_or(""), a["boundaries"].as_str().unwrap_or(""), report["shared"].as_str().unwrap_or("null"))
     }));
+    for n in report["newerLogs"].as_array().into_iter().flatten() {
+        o.push(c.yellow(&format!(
+            "host {} writes log format {}; this mascc reads up to {}: upgrade",
+            n["host"].as_str().unwrap_or_default(),
+            n["format"].as_i64().unwrap_or(0),
+            n["reads"].as_i64().unwrap_or(0)
+        )));
+    }
     o.push(String::new());
     o.push(c.bold("Working now"));
     if g.working.is_empty() {

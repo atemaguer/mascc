@@ -22,6 +22,21 @@
         "fetched": { "type": "boolean" },
         "applied": { "type": "array", "items": { "$ref": "#/$defs/applied" } },
         "errors": { "type": "array", "items": { "type": "string" } },
+        "newerLogs": {
+          "type": "array",
+          "description": "The hosts whose log stopped at a batch of a log format newer than this build reads (spec/distributed.md §3 \"Versions\"): nothing of it applied; upgrade mascc. The exchange exits 1.",
+          "items": {
+            "type": "object",
+            "required": ["host", "format", "reads", "from"],
+            "additionalProperties": false,
+            "properties": {
+              "host": { "type": "string" },
+              "format": { "type": "integer", "minimum": 1 },
+              "reads": { "type": "integer", "minimum": 1 },
+              "from": { "type": "integer", "minimum": 0, "description": "The first entry of the batch it stopped at." }
+            }
+          }
+        },
         "batch": {
           "oneOf": [
             { "type": "null" },
@@ -108,7 +123,8 @@
         "host": { "type": "string" },
         "applied": { "type": "integer", "minimum": 0 },
         "skipped": { "type": "integer", "minimum": 0 },
-        "last": { "type": "integer", "minimum": 0 }
+        "last": { "type": "integer", "minimum": 0 },
+        "unknown": { "type": "integer", "minimum": 0, "description": "Entries of a kind this build doesn't know (a newer host's, in a format it reads): skipped, counted as applied in the host's order." }
       }
     }
   }

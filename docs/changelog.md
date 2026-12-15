@@ -33,6 +33,12 @@ systems. This page lists what changes from one release to the next.
   reads, writes, landings and the warnings they make, as one machine would ([spec/distributed.md](../spec/distributed.md),
   store schema 17). A warning's id names a work without a task key by its global id, so every host names a clash the
   same.
+- **Hosts of different releases on one remote** (stig): each log batch (and each `state` entry) carries the log
+  format (`mascc-log/<n>`), apart from the store's schema. A host whose mascc reads an older format stops that host's
+  log at the newer batch, applies nothing of it, keeps syncing with the others, and says `host <id> writes log format
+  <n>; this mascc reads up to <m>: upgrade` in `mascc sync --once` (exit 1) and `mascc status`; after the upgrade it
+  goes on from that batch. An entry of a kind it doesn't know is skipped and counted (`unknown`). A store written by a
+  newer schema is refused, as before ([spec/distributed.md](../spec/distributed.md#versions-built)).
 - **Agents in sandboxes mascc can't read** (stig): `mascc workspace attach --no-dir` attaches a task with no directory;
   the host's adapter sends the agent's generic hook events with paths relative to the sandbox's checkout, each writing
   `post` with the work's `state` (each changed file's blob ids and hunks against the base, from one `git diff` in the

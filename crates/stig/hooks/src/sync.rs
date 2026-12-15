@@ -18,7 +18,7 @@
 //! always builds on them, so an export that was never pushed is built again, bigger, by the next one.
 
 use crate::context::RepoContext;
-use crate::log::Applied;
+use crate::log::{Applied, ApplyError, Newer};
 use mascc_stig_git::clone::background::Flock;
 use mascc_stig_git::git::{run as git_run, RunOpts};
 use mascc_stig_store::log as slog;
@@ -106,6 +106,10 @@ pub struct Report {
     pub applied: Vec<Applied>,
     /// Hosts whose batches failed to apply, with why (the others were applied).
     pub errors: Vec<String>,
+    /// Hosts whose log stopped at a batch of a newer format than this build reads (upgrade mascc): one per host.
+    pub newer: Vec<Newer>,
+    /// Of `newer`, the hosts that were not stopped at the last exchange (the daemon reports these only).
+    pub newly_stopped: Vec<String>,
     /// The ref updates pushed (or written to `--refs-out`): `{ref, old, new}`.
     pub updates: Vec<Update>,
     /// The log batch pushed: its first and last sequence numbers and its number of entries.
@@ -128,6 +132,7 @@ impl Report {
             "fetched": self.fetched,
             "applied": self.applied.iter().map(Applied::to_json).collect::<Vec<_>>(),
             "errors": self.errors,
+            "newerLogs": self.newer.iter().map(Newer::to_json).collect::<Vec<_>>(),
             "batch": self.batch.map(|(from, to, n)| json!({"from": from, "to": to, "entries": n})),
             "updates": self.updates.iter().map(Update::to_json).collect::<Vec<_>>(),
             "push": self.outcome,
@@ -710,24 +715,61 @@ fn rename_ids(v: &mut Value, renamed: &std::collections::HashMap<String, String>
     }
 }
 
+/// The meta key under which a host whose log stopped at a newer format is kept (its [`Newer`], as JSON), for
+/// `mascc status`; removed once its log applies again.
+pub const NEWER_LOG_META: &str = "log-newer:";
+
+/// The hosts whose logs this store stopped applying at a batch of a newer log format (the last exchange's word).
+pub fn stopped_logs(db: &SqliteStore) -> Vec<Newer> {
+    let Ok(mut st) = db.conn().prepare("SELECT key, value FROM meta WHERE key LIKE 'log-newer:%' ORDER BY key") else { return vec![] };
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)));
+    let Ok(rows) = rows else { return vec![] };
+    rows.flatten()
+        .filter_map(|(k, v)| {
+            let v: Value = serde_json::from_str(v.as_deref()?).ok()?;
+            let host = k.strip_prefix(NEWER_LOG_META)?.to_string();
+            Some(Newer { host, format: v.get("format")?.as_i64()?, reads: v.get("reads")?.as_i64()?, from: v.get("from").and_then(Value::as_i64).unwrap_or(0) })
+        })
+        .collect()
+}
+
 /// Apply every other host's new batches, each host in its log's order. A host whose batch fails is reported; the others
-/// go on.
+/// go on. A host whose log reached a batch of a newer format stops there (nothing of it applied) and is reported, once
+/// per exchange, and kept for `mascc status` until its log applies again.
 fn apply_all(ctx: &RepoContext, db: &SqliteStore, odb: &Path, own: &str, rep: &mut Report) {
     for (name, tip) in list_refs(odb, &["refs/mascc/hosts/"]) {
         let Some(h) = name.strip_prefix("refs/mascc/hosts/").and_then(|r| r.strip_suffix("/log")) else { continue };
         if h == own || !slog::valid_host(h) {
             continue;
         }
+        let key = format!("{NEWER_LOG_META}{h}");
+        let was = db.get_meta(&key).ok().flatten();
+        let mut newer = None;
         match apply_host(ctx, db, odb, h, &tip) {
-            Ok(Some(a)) => rep.applied.push(a),
-            Ok(None) => {}
+            Ok((a, n)) => {
+                rep.applied.extend(a);
+                newer = n;
+            }
             Err(e) => rep.errors.push(format!("host {h}: {e}")),
+        }
+        let now = newer.as_ref().map(|n| json!({ "format": n.format, "reads": n.reads, "from": n.from }).to_string());
+        if now != was && (now.is_some() || was.is_some()) {
+            if let Err(e) = db.with_tx(|db| db.set_meta(&key, now.as_deref())) {
+                rep.errors.push(format!("host {h}: {e}"));
+            }
+        }
+        if let Some(n) = newer {
+            if was.is_none() {
+                rep.newly_stopped.push(n.host.clone());
+            }
+            rep.newer.push(n);
         }
     }
 }
 
-/// The batches of host `h` after the last entry this store applied, oldest first, applied.
-fn apply_host(ctx: &RepoContext, db: &SqliteStore, odb: &Path, h: &str, tip: &str) -> Result<Option<Applied>, String> {
+/// The batches of host `h` after the last entry this store applied, oldest first, applied; with the batch of a newer
+/// format the apply stopped at (nothing of it applied, nothing after it tried).
+fn apply_host(ctx: &RepoContext, db: &SqliteStore, odb: &Path, h: &str, tip: &str) -> Result<(Option<Applied>, Option<Newer>), String> {
     let last = slog::last_seq(db, h).map_err(|e| e.to_string())?;
     let log = g(odb, &["log", "--first-parent", "--format=%H %s", tip]).map_err(|e| e.to_string())?;
     if log.code != 0 {
@@ -743,20 +785,30 @@ fn apply_host(ctx: &RepoContext, db: &SqliteStore, odb: &Path, h: &str, tip: &st
         todo.push(c.to_string());
     }
     if todo.is_empty() {
-        return Ok(None);
+        return Ok((None, None));
     }
-    let mut total = Applied { host: h.to_string(), ..Default::default() };
+    let mut total = Applied { host: h.to_string(), last, ..Default::default() };
+    let mut newer = None;
     for c in todo.iter().rev() {
         let text = g(odb, &["cat-file", "blob", &format!("{c}:events.jsonl")]).map_err(|e| e.to_string())?;
         if text.code != 0 {
             return Err(format!("batch {c}: {}", text.err));
         }
-        let a = crate::log::apply(ctx, db, &text.out).map_err(|e| format!("batch {c}: {e}"))?;
+        let a = match crate::log::apply(ctx, db, &text.out) {
+            Ok(a) => a,
+            Err(ApplyError::Newer(n)) => {
+                newer = Some(n);
+                break;
+            }
+            Err(e) => return Err(format!("batch {c}: {e}")),
+        };
         total.applied += a.applied;
         total.skipped += a.skipped;
+        total.unknown += a.unknown;
         total.last = a.last;
     }
-    Ok(Some(total))
+    let any = total.applied + total.skipped + total.unknown > 0;
+    Ok((any.then_some(total), newer))
 }
 
 /// A batch commit's subject: `mascc log <host> to <seq> (<n> entries)`; its `<seq>`.
