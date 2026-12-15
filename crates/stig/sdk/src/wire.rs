@@ -170,7 +170,7 @@ fn to_warning(w: &Warning) -> pb::Warning {
         }),
         as_of: w.as_of,
         envelope: w.envelope.as_ref().map(|e| pb::Envelope {
-            who: Some(pb::EnvelopeWho { agent: e.who.agent.clone(), user: e.who.user.clone(), workspace: e.who.workspace.clone(), branch: e.who.branch.clone() }),
+            who: Some(pb::EnvelopeWho { agent: e.who.agent.clone(), user: e.who.user.clone(), workspace: e.who.workspace.clone(), branch: e.who.branch.clone(), host: e.who.host.clone(), work: e.who.work.clone() }),
             why: Some(pb::EnvelopeWhy { task: e.why.task.clone(), commit_message: e.why.commit_message.clone() }),
             state: e.state.clone(),
             active: e.active,
@@ -213,7 +213,7 @@ fn from_warning(w: &pb::Warning) -> Warning {
             let who = e.who.clone().unwrap_or_default();
             let why = e.why.clone().unwrap_or_default();
             Envelope {
-                who: EnvelopeWho { agent: who.agent, user: who.user, workspace: who.workspace, branch: who.branch },
+                who: EnvelopeWho { agent: who.agent, user: who.user, workspace: who.workspace, branch: who.branch, host: who.host, work: who.work },
                 why: EnvelopeWhy { task: why.task, commit_message: why.commit_message },
                 state: e.state.clone(),
                 active: e.active,
@@ -754,7 +754,7 @@ mod tests {
             read: Some(InvalidatedRead { path: "a".into(), symbol: None, via: "read".into(), lines: Some((1, 2)), use_path: None, version_read: Some("v".into()), version_now: None }),
             as_of: Some(9),
             envelope: Some(Envelope {
-                who: EnvelopeWho { agent: Some("bob".into()), user: Some("ann".into()), workspace: Some("wt-b".into()), branch: Some("b".into()) },
+                who: EnvelopeWho { agent: Some("bob".into()), user: Some("ann".into()), workspace: Some("wt-b".into()), branch: Some("b".into()), host: Some("ha".into()), work: Some("ha:7".into()) },
                 why: EnvelopeWhy { task: Some("docs".into()), commit_message: None },
                 state: Some("uncommitted".into()),
                 active: Some(true),
