@@ -1,7 +1,7 @@
 //! Conformance: the store. Where it lives ($MASCC_HOME/repos/<repo>-<key>/, one per repository,
 //! shared by all its workspaces; `mascc store path` prints it), and what a tool call leaves in it (the prompt id; a
 //! `begin` event when work opens).
-//! Old stores (spec/gaps.md U9): stores of schema versions 1, 10 and 11 (fixtures/store-v*.sql, an older build's store
+//! Old stores (spec/gaps.md U9): stores of schema versions 1, 10, 11 and 19 (fixtures/store-v*.sql, an older build's store
 //! as `sqlite3 .dump` prints it) migrated by the next command: data kept, the finding ids of before 2026-11-17
 //! rewritten, revisions in time order.
 //!
@@ -354,4 +354,17 @@ fn an_event_whose_detail_cant_be_read_is_skipped_by_status_and_logged() {
     let errors = sb.errors_log().unwrap_or_default();
     assert!(is_match(&format!(r"txn_event \d+ \(auto\) of txn #{txn}: its detail is not JSON"), &errors), "{errors}");
     assert_eq!(sb.mascc(cmd::STATUS, sb.wt("a")).code, 0);
+}
+
+#[test]
+fn release_0_1_0_keeps_the_recorded_read_when_reopened() {
+    let sb = Sandbox::new();
+    sb.load_store(&fixture_sql(19));
+    for _ in 0..2 {
+        let log = sb.mascc(&["log", "--json"], &sb.main);
+        assert_eq!(log.code, 0, "{}", log.stderr);
+        assert!(log.stdout.contains("release-fixture") && log.stdout.contains("README.md"), "{}", log.stdout);
+        assert_eq!(calls(&sb.store_path()), 1);
+        assert_eq!(sb.sql("PRAGMA integrity_check", &[])[0]["integrity_check"], "ok");
+    }
 }

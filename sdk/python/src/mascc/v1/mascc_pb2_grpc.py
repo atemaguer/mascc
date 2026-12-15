@@ -311,6 +311,8 @@ class MasccServicer(object):
         """Tell the server about a workspace a harness made itself (its kind and where it is), and get its id. Errors:
         unsupported (a kind this server can't register yet: in this version every kind but git-worktree), not-a-workspace
         (the locator names no workspace of the kind), invalid.
+        Keep the published Workspace response type for existing clients.
+        buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

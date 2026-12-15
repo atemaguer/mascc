@@ -652,15 +652,15 @@ export interface StateOptions {
 
 /** A commit's author. */
 export interface StateAuthor {
-  name: string;
-  email: string;
+  name: string | null;
+  email: string | null;
 }
 
 /** The work a state is of: at the inner level a transaction (as an event's `work`), at the outer level a branch. */
 export type StateWork = InnerStateWork | OuterStateWork;
 
 export interface InnerStateWork {
-  txn: number;
+  txn: number | null;
   session: string | null;
   /** The session's label, else its harness. */
   agent: string | null;
@@ -743,12 +743,12 @@ export interface StateFits {
 
 /** Where the work's landing stands. */
 export interface StateLanding {
-  status: 'none' | 'in-progress' | 'landed' | 'rejected' | 'deferred' | 'partial';
+  status: 'none' | 'in-progress' | 'landed' | 'rejected' | 'deferred' | 'partial' | (string & {});
   by?: string;
   since?: number;
-  commit?: string;
-  at?: number;
-  sentence?: string;
+  commit?: string | null;
+  at?: number | null;
+  sentence?: string | null;
   findings?: unknown[];
   target?: string;
   [field: string]: unknown;
@@ -763,7 +763,7 @@ export interface StateLander {
   when?: string;
   else?: string;
   policy?: unknown;
-  who?: string | null;
+  who?: StateAuthor | null;
   how?: string;
   [field: string]: unknown;
 }
@@ -771,7 +771,7 @@ export interface StateLander {
 /** As of when: the store's revision (inner), or the refs read and when they were fetched (outer; ms, null: never). */
 export interface StateAsOf {
   revision?: number;
-  refs?: Record<string, string>;
+  refs?: Record<string, string | null>;
   fetchedAt?: number | null;
 }
 
@@ -790,7 +790,7 @@ export interface WorkState {
   /** The work's commit, and the target's. */
   head: string | null;
   targetTip: string | null;
-  behind: StateBehind;
+  behind: StateBehind | null;
   /** null when left out (`private`). */
   ahead: StateAhead | null;
   /** null: not worked out, or left out (`private`). */

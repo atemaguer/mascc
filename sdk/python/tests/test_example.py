@@ -12,7 +12,7 @@ import pytest
 from conftest import CHECKOUT
 
 HERE = Path(__file__).resolve().parents[1]
-RUST_EXAMPLE = CHECKOUT / "target" / "release" / "examples" / "two_agents"
+RUST_EXAMPLE = Path(os.environ.get("MASCC_EXAMPLE_BIN", CHECKOUT / "target" / "release" / "examples" / "two_agents"))
 
 
 def run(argv: list[str], env: dict[str, str], cwd: Path) -> str:

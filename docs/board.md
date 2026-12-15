@@ -14,6 +14,8 @@ Python clients ([sdk.md](sdk.md)). The contract is [spec/board.md](../spec/board
 [proto/mascc/board/v1](../proto/mascc/board/v1). Not built yet: a hosted service of many tenants, and the integrations
 around the board (an MCP server, sync with other tools, bridges, a viewer).
 
+For startup, capacity limits, backup and recovery see [operating mascc](operations.md).
+
 ## You can use either alone
 
 The two are separate. Each has its own service, its own store and its own commands, and neither needs the other:

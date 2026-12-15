@@ -6,6 +6,16 @@ If you write the harness yourself, you don't need the hooks or the command line.
 
 Add it to your harness's `Cargo.toml` as a path or git dependency (`mascc-stig-sdk = { path = "…/mascc/crates/stig/sdk" }`). The calls are synchronous; `Mascc` and `Transaction` can be shared between threads.
 
+## Choose a lifecycle
+
+For the board, create a task, claim it, renew the claim while working and settle it with the current token. For stig, begin a transaction in a workspace, observe accesses, validate, optionally prepare and then commit or abort. An SDK `commit` corresponds to `mascc land`. Commit the files in git first. A host that integrates elsewhere follows [the external landing protocol](host-managed-checkouts.md).
+
+For example, a host can map board task `dev-42` to a stable stig task key. Keep that key when a replacement agent starts a new session. A workspace identifies the checkout or attachment. A transaction identifies the work. A claim token belongs to one claim and changes on reassignment. Check the current holder before acting on a delayed result. Neither service settles the other service's work.
+
+### Reading state
+
+TypeScript returns `WorkState[]`. Python's synchronous and asynchronous `state()` return dictionaries annotated with `mascc.state.WorkState`. In Rust use `m.typed_state(&StateOptions::default())?` for typed rows, or `m.state(...)` for raw JSON. Treat a missing distance as unknown. When `private` includes `ahead` or `fits`, access was withheld. Check `landing.status` and `lander.by` separately. Accept future status strings and additional fields. See the [wire schema](../spec/schemas/state.json).
+
 ## Example
 
 The example in [examples/two_agents.rs](../examples/two_agents.rs) runs two scripted "agents" in two workspaces of a temporary repository. The refactorer changes the signature of `area()`. The reporter has read `area()` and calls it. This is the part that uses mascc (the full file also creates the repository and makes the git commits):
@@ -129,7 +139,7 @@ async with board.connect("unix:/path/to/board.sock", profile="fx") as b:
 
 ## TypeScript
 
-[sdk/typescript](../sdk/typescript/README.md) is the TypeScript package `mascc`, for Node 20 or later. It is a client of the gRPC service of `mascc serve` ([spec/grpc.md](../spec/grpc.md)): it has the same operations, as promises, and it finds the server of the repository or starts one (`mascc serve --exit-with <pid>`). You need the `mascc` program installed. Install it from the repository path (`npm install /path/to/mascc/sdk/typescript`); this also installs its two dependencies, `@grpc/grpc-js` and `@bufbuild/protobuf` (pure JavaScript, no native code). It finds the server's socket with `mascc store path --json`, calls `Open` (which checks the policy at once), and connects again by itself if the server restarts: transaction handles stay valid, so it needs no new `begin`. `m.on('invalidate', fn)` is pushed by the server, not polled. Each session gets a server lease, kept alive while the `Mascc` is open and revoked by `close()`, as in the Python SDK; the two SDKs retry the same calls after a lost connection. `commit({ expect })` is a compare-and-swap. The README says how to install it, how it connects and reconnects, the whole API, and where it differs from the Python SDK and from the Rust SDK.
+[sdk/typescript](../sdk/typescript/README.md) is the TypeScript package `mascc`, for Node 20 or later. It is a client of the gRPC service of `mascc serve` ([spec/grpc.md](../spec/grpc.md)): it has the same operations, as promises, and it finds the server of the repository or starts one (`mascc serve --exit-with <pid>`). You need the `mascc` program installed. Run `npm ci` in `sdk/typescript` to build it first. From your application, run `npm install /path/to/mascc/sdk/typescript`. See the [package instructions](../sdk/typescript/README.md#install). Its two runtime dependencies are `@grpc/grpc-js` and `@bufbuild/protobuf` (pure JavaScript, no native code). It finds the server's socket with `mascc store path --json`, calls `Open` (which checks the policy at once), and connects again by itself if the server restarts: transaction handles stay valid, so it needs no new `begin`. `m.on('invalidate', fn)` is pushed by the server, not polled. Each session gets a server lease, kept alive while the `Mascc` is open and revoked by `close()`, as in the Python SDK; the two SDKs retry the same calls after a lost connection. `commit({ expect })` is a compare-and-swap. The README says how to install it, how it connects and reconnects, the whole API, and where it differs from the Python SDK and from the Rust SDK.
 
 ```ts
 import { open } from 'mascc';

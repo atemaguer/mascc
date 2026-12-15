@@ -2244,8 +2244,10 @@ pub fn apply_forwarded(ctx: &RepoContext, db: &SqliteStore, ws: &mascc_stig_core
         }
     };
     let mut payload = payload;
-    let mut agent = harness.kind.unwrap_or("claude-code");
-    if harness.kind.is_none() {
+    // Only replicated calls can carry the internal SDK label.
+    let sdk = harness.unknown.as_deref() == Some("sdk") && mascc_stig_store::log::applying().is_some();
+    let mut agent = if sdk { "sdk" } else { harness.kind.unwrap_or("claude-code") };
+    if !sdk && harness.kind.is_none() {
         agent = agent_from_payload(&payload, agent);
     }
     normalize_payload(&mut payload, agent);

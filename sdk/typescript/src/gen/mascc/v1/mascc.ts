@@ -6679,6 +6679,8 @@ export const MasccService = {
    * Tell the server about a workspace a harness made itself (its kind and where it is), and get its id. Errors:
    * unsupported (a kind this server can't register yet: in this version every kind but git-worktree), not-a-workspace
    * (the locator names no workspace of the kind), invalid.
+   * Keep the published Workspace response type for existing clients.
+   * buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
    */
   registerWorkspace: {
     path: "/mascc.v1.Mascc/RegisterWorkspace" as const,
@@ -6831,6 +6833,8 @@ export interface MasccServer extends UntypedServiceImplementation {
    * Tell the server about a workspace a harness made itself (its kind and where it is), and get its id. Errors:
    * unsupported (a kind this server can't register yet: in this version every kind but git-worktree), not-a-workspace
    * (the locator names no workspace of the kind), invalid.
+   * Keep the published Workspace response type for existing clients.
+   * buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
    */
   registerWorkspace: handleUnaryCall<RegisterWorkspaceRequest, Workspace>;
   /** The workspaces the store knows. */
@@ -7159,6 +7163,8 @@ export interface MasccClient extends Client {
    * Tell the server about a workspace a harness made itself (its kind and where it is), and get its id. Errors:
    * unsupported (a kind this server can't register yet: in this version every kind but git-worktree), not-a-workspace
    * (the locator names no workspace of the kind), invalid.
+   * Keep the published Workspace response type for existing clients.
+   * buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
    */
   registerWorkspace(
     request: RegisterWorkspaceRequest,

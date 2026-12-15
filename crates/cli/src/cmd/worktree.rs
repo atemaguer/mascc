@@ -103,10 +103,14 @@ fn adopt(rest: &[String]) -> crate::Result<i32> {
         }
         return Ok(if quiet { 0 } else { 1 });
     };
+    let root = ctx.repo.workspace_root.clone();
+    let policy = match load_policy(Some(&root), &ctx.repo.common_dir) {
+        Ok(p) => p,
+        Err(_) if quiet => default_policy(), // post-checkout hook remains non-blocking
+        Err(e) => return Err(e.into()),
+    };
     let r = (|| -> Result<(), String> {
         let db = SqliteStore::open(&ctx.db_path, StoreOptions::default()).map_err(|e| e.to_string())?;
-        let root = ctx.repo.workspace_root.clone();
-        let policy = load_policy(Some(&root), &ctx.repo.common_dir).unwrap_or_else(|_| default_policy());
         let a = adopt_workspace(&ctx, &db, &policy, &root, None, mascc_stig_core::clock::now_ms(), true)?;
         let root_s = root.to_string_lossy().into_owned();
         if p.flag("json") {

@@ -211,8 +211,7 @@ under `sync.content: full` and `metadata` alike (M11, SuperTag's two-host test):
 
 **What this does not do.** The text names an attached work of another host by its agent and its workspace's directory
 name (`alice (workspace attempt-a)`), where one machine says `alice (an attached work)` with its labels: the labels an
-attach gave are kept on its host only. The SDKs' `Warning` (from the gRPC `Envelope`) has no `host` or `work` yet; their envelope's `why.task` leaves out an attached work's key, as the text does.
-`status --warnings` runs in a git workspace only, not in an attached work's directory.
+attach gave are kept on its host only. The SDK envelope carries `host` and `work` on `who`. Use `status --warnings --task` when the attachment has no directory.
 
 *Tests:* conformance `distributed_conflict.rs`
 (`a_same_lines_replacement_on_two_hosts_is_the_one_machine_conflict_in_full_and_metadata_mode`,
@@ -276,6 +275,8 @@ host needs to record it as this one did, never reading its workspace):
   (the session told, the finding id, the path, and the two works by global id);
 - `workspace`: `{id, kind, machine, locator}` (`locator`: in the store only; an export drops it, §7 "Machine-local
   identifiers").
+
+An SDK `observe` (including over gRPC) uses this same entry with `--agent sdk` and a completed `PostToolUse` call. Its captured accesses, session and work identity travel together. The synthetic payload omits tool inputs, source text and responses. Older readers can apply the accesses but may display the default harness label. A direct SDK `read` of another work's uncommitted version is a separate local dependency.
 
 Every hook event recorded in a workspace is logged: of a harness's hook, a generic host's, one a server ran, and a
 clone's event a coordinator applied (the coordinator is the host that recorded it).

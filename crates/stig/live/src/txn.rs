@@ -666,6 +666,12 @@ impl<'a> Work<'a> {
 
     /// The SDK's observe(): record an observation as a completed call, then (automation.sync auto) consider a sync.
     pub fn observe(&self, o: &Observation, policy: &Policy, now: i64) -> StoreResult<Option<SyncResult>> {
+        self.observe_with(o, policy, now, |_, _, _, _| Ok(()))
+    }
+
+    /// Record an adapter's replication entry atomically with the locally derived accesses.
+    pub fn observe_with(&self, o: &Observation, policy: &Policy, now: i64,
+        append: impl FnOnce(&Where, i64, &str, &[AccessRecord]) -> StoreResult<()>) -> StoreResult<Option<SyncResult>> {
         let db = self.db;
         let w = self.where_now();
         let (accesses, texts, tool, input) = self.to_accesses(o);
@@ -695,6 +701,7 @@ impl<'a> Work<'a> {
             db.complete_call(call_id, &CallEnd { status: "ok".into(), ts_post: now, duration_ms: Some(0), error: None })?;
             self.record(call_id, &accesses, Some(policy), &w, now, texts.clone())?;
             self.renew(policy.lease_ttl_ms, now)?;
+            append(&w, call_id, &tool, &accesses)?;
             self.last_call.set(Some(call_id));
             Ok(())
         })?;

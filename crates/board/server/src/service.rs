@@ -607,7 +607,9 @@ impl BoardRpc for Svc {
                 no_direct(c.trim_end_matches('/'), "Events")?;
             }
             // Poll for cancellation even when the requested progress interval is an hour.
-            let progress = progress.min(Duration::from_secs(1));
+            // Split evenly so a 1.1 s interval takes two 550 ms waits, not two full seconds.
+            let polls = progress.as_millis().div_ceil(1000);
+            let progress = Duration::from_millis(progress.as_millis().div_ceil(polls) as u64);
             let from_current = r.cursor.is_none();
             let events = board.events(&caller, r.cursor.as_deref(), filter, mascc_board::EventsOptions { progress }).map_err(|e| fill_revision(&board, e))?;
             Ok((events, from_current, board))

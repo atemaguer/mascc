@@ -21,6 +21,7 @@ export const PKG = path.resolve(here, '..', '..');
 const CHECKOUT = path.resolve(PKG, '..', '..');
 
 /** The mascc program: MASCC_BIN, else this checkout's target/release/mascc. */
+export const RUST_EXAMPLE = process.env.MASCC_EXAMPLE_BIN ?? path.join(CHECKOUT, 'target', 'release', 'examples', 'two_agents');
 export const MASCC = process.env.MASCC_BIN ?? path.join(CHECKOUT, 'target', 'release', 'mascc');
 if (!fs.existsSync(MASCC)) throw new Error(`no mascc at ${MASCC}: run \`cargo build --release -p mascc-cli\`, or set MASCC_BIN`);
 

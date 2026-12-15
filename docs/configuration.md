@@ -6,7 +6,9 @@ mascc needs git 2.38 or newer. Every command, `mascc serve` and the hook check i
 
 ## Where the policy is
 
-The policy is in `.mascc/policy.json`, committed with the repository. `mascc setup` writes this file with the default settings if the repository has no policy, and keeps it out of `git status` through the local exclude file (as the hook files: [commands.md](commands.md#setup)); every workspace reads it in the main checkout, and to share it with other clones, commit it with `git add -f .mascc/policy.json`. You can also add a local policy that is not committed, at `~/.mascc/repos/<repo>/policy.json` (`mascc policy init --local` creates it). Its settings override the committed policy.
+The policy is in `.mascc/policy.json`, committed with the repository. `mascc setup` writes this file with the default settings if the repository has no policy, and keeps it out of `git status` through the local exclude file (as the hook files: [commands.md](commands.md#setup)); to activate its landing checks, commit it on the integration branch with `git add -f .mascc/policy.json`. You can also add a local policy that is not committed, at `~/.mascc/repos/<repo>/policy.json` (`mascc policy init --local` creates it). Its settings override the committed policy.
+
+Use `mascc policy show --target main --json` to inspect the effective landing policy for main. Plain `policy show` describes the current checkout. The resolved JSON is [output](../spec/schemas/policy-effective.json), not an input policy. See [a failing check](operations.md#verify-a-first-landing).
 
 For a landing, mascc reads the committed policy from the integration branch, then applies the local policy overrides. The landing output names the policy source; an older agent branch cannot bring back a policy removed from the integration branch.
 

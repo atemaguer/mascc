@@ -34,7 +34,7 @@ Contract: as today; a trace may start from a store snapshot only after the store
 Contract: as today.
 
 ### Old stores
-The conformance suite upgrades committed fixture stores of schema versions 1, 10 and 11
+The conformance suite upgrades committed fixture stores of schema versions 1, 10, 11 and 19
 (crates/conformance/fixtures/store-v*.sql) and checks the result with SQL. There is no fixture for the other old
 versions, and the upgraded store is not checked through `log`, `check` or `history`.
 Contract: a fixture per old schema version; a test checks what `log`, `check` and `history` show after the upgrade.
@@ -45,7 +45,7 @@ Contract: a fixture per old schema version; a test checks what `log`, `check` an
 
 | Case | Today | Contract |
 |---|---|---|
-| An invalid policy | `policy show/test/validate`, `diff`, `land`, `prepare`, `check`, `test-status`, `worktree new`, `workspace new` 2; `branch`, `workspace` list and prune, and `worktree adopt` use the defaults; the hook uses the defaults and logs | 2 for every command; the hook keeps its fallback |
+| An invalid policy | `policy show/test/validate`, `diff`, `land`, `prepare`, `check`, `test-status`, `worktree new`, `workspace new`, `branch`, `workspace` list and prune, and explicit `worktree adopt` exit 2. The hook and quiet post-checkout adoption retain fallback behavior | 2 for every command; the hook keeps its fallback |
 | A repository where mascc is not enabled | `status` and `policy` 0; commands with a yes/no answer (`check`, `land`, `prepare`, `abort`) 2; others 1 | as today |
 | An internal error in `check` or `prepare`: 2; elsewhere 1 | — | as today |
 
@@ -149,9 +149,7 @@ Contract: every delivery checks, as the SDK does.
   step delivers): another host keeps them undelivered. Contract: every delivery is in its host's log.
 - **A delivered warning's sizes (`detail_json.delivered`) are not logged**, and a warning is matched on another host
   by its session, kind, path and the two works (the first undelivered match). Contract: the same, with sizes.
-- **An SDK's observations are not logged** (`Transaction.observe`, its `read`, and the gRPC calls behind them): their
-  works' events are (`txn` entries), their sessions, calls and accesses are not. Contract: logged as entries another
-  host applies as their store records them.
+- **SDK observations** replicate through the hook log. An SDK `read` of another work's uncommitted version still records its dirty-read dependency locally only.
 - **Hook events outside a workspace are not logged** (an event `MASCC_REPO` names no workspace for; such events record
   little: a session's lifecycle). Contract: logged, applied as the session's.
 - **A command on another host's work changes nothing and says nothing** (`abort --txn` of a work of another host):

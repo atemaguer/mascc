@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { twoAgents } from '../examples/two-agents.js';
-import { PKG, ROOT } from './helpers.js';
+import { PKG, ROOT, RUST_EXAMPLE } from './helpers.js';
 
 const CHECKOUT = path.resolve(PKG, '..', '..');
 
@@ -28,7 +28,6 @@ test('the example says what docs/sdk.md shows the Rust example saying', async ()
   assert.deepEqual(await tsLines(), m[1]!.split('\n'));
 });
 
-const RUST_EXAMPLE = process.env.MASCC_EXAMPLE_BIN ?? path.join(CHECKOUT, 'target', 'release', 'examples', 'two_agents');
 // Skipped with test.skip, decided up front: Bun's node:test has neither TestContext.skip() nor the `skip` option.
 const withRustExample = fs.existsSync(RUST_EXAMPLE) ? test : test.skip;
 

@@ -336,8 +336,8 @@ fn describe(ctx: &RepoContext, db: &SqliteStore, ws: &Workspace, rec: Option<&Wo
 
 fn configured(ctx: &RepoContext, db: &SqliteStore) -> crate::Result<Option<String>> {
     let here = locate(cwd(), &ctx.workspaces).map(|l| l.workspace_root).unwrap_or_else(|| ctx.repo.workspace_root.clone());
-    let policy = load_policy(Some(&here), &ctx.repo.common_dir).ok();
-    Ok(match policy.and_then(|p| p.target) {
+    let policy = load_policy(Some(&here), &ctx.repo.common_dir)?;
+    Ok(match policy.target {
         Some(t) => Some(t),
         None => db.get_meta("target")?,
     })
@@ -848,7 +848,7 @@ fn join(p: &crate::args::Parsed) -> crate::Result<i32> {
 /// clones share (made now when it has none: by default a bare repository in the state directory, with the target
 /// pushed to it). What a machine without the coordinator clones (`mascc workspace join --remote`).
 fn remote(ctx: &RepoContext, db: &SqliteStore, p: &crate::args::Parsed) -> crate::Result<i32> {
-    let policy = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).unwrap_or_else(|_| mascc_stig_core::policy::default_policy());
+    let policy = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir)?;
     let configured = policy.target.clone().or(db.get_meta("target")?);
     let Some(target) = p.str("target").map(str::to_string).or_else(|| integration_target(&ctx.repo, &TargetHints { configured: configured.as_deref(), ..Default::default() })) else {
         eprintln!("mascc workspace remote: no integration branch found (pass --target <branch>)");

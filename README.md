@@ -59,7 +59,7 @@ stig serves two settings, chosen in the project's policy and switchable while wo
 - **Concurrent multi-agent work** (the `awareness` profile). A fleet of agents, on one machine or many, splits up a piece of work. Each hears about the others' changes as they happen, so that nobody builds on stale work, and their results are combined continuously through the check.
 - **Real-time multiplayer** (the `isolation` profile). A product where several people work at the same moment, each with their own agent, and their changes meet on one shared, live version: a collaborative editor, a design tool, an app builder. A multiplayer editor for people merges every keystroke into one copy; with agents making large changes, that copy would be half-finished most of the time. So each person and their agent get their own copy, work undisturbed, and decide when to combine into the live version. Meanwhile stig keeps the product informed, through an event stream it can show in its interface, of who is working on what (private to its owner if the project wants), when the live version moves ahead of someone's copy and whether their changes would still combine cleanly or exactly where they would not, and the result of every combination. People can switch between working privately and together without losing what they have open.
 
-Both settings work on one machine, across several machines joined to one coordinator, in sandboxes that reach the outside only through a gateway, and between people on separate branches whose machines learn about each other through git alone ([docs/several-machines.md](docs/several-machines.md), [docs/sandboxes.md](docs/sandboxes.md), [docs/several-people.md](docs/several-people.md)).
+Start with one repository or [one coordinator](docs/several-machines.md). [Sandbox gateways](docs/sandboxes.md) connect to that coordinator. Independent stores exchanging logs and [people exchanging branch summaries](docs/several-people.md) have different guarantees. See [deployment choices and recovery](docs/operations.md) before relying on cross-host warnings.
 
 ### Get started with stig
 
@@ -69,17 +69,17 @@ Both settings work on one machine, across several machines joined to one coordin
 curl -fsSL https://supertag.sh/mascc/install | sh   # into ~/.local/bin; --dir, --version: docs/install.md
 ```
 
-Or build it from source with Rust 1.90 or later: `git clone https://github.com/atemaguer/mascc.git && cargo install --path mascc/crates/cli`.
+You can also download the installer and checksums from [GitHub Releases](https://github.com/atemaguer/mascc/releases/latest). Or build it from source with Rust 1.90 or later: `git clone https://github.com/atemaguer/mascc.git && cargo install --path mascc/crates/cli`.
 
 ```bash
-
 cd /path/to/your/repository
-mascc setup          # once: hooks for the harnesses it finds, and a default policy
-# now start your agents as you always do: subagents, several sessions, Claude Code and Codex together
-mascc status         # any time: who is working where, what was combined, what is waiting and why
+mascc setup --landing manual
+mascc status
 ```
 
-Workspaces your harness creates are recorded as they appear, agents get warnings in their own context, and finished work is combined when its session ends, if the check passes. (Codex runs new hooks only after you trust them: use `/hooks` in Codex once.)
+Start Claude Code or Codex in a separate worktree. In Codex, trust the new hooks with `/hooks`. Commit the agent's changes there. From that worktree, run `mascc land --dry-run` and inspect the target, policy and checks. Run `mascc land` when ready.
+
+**Before enabling automatic landing**, configure the test commands you want to run. The generated policy starts with zero test commands and is ignored by git. Landing reads the target's committed policy plus local overrides. Follow the [first landing walkthrough](docs/operations.md#verify-a-first-landing) to prove a failing check blocks a change. Bare `mascc setup` defaults to automatic landing on session end in a new repository.
 
 **Your own multi-agent system or multiplayer product.** Use stig as a library from Rust, TypeScript (Node and Bun) or Python: begin a piece of work per agent or person, report what it reads and writes, show it the warnings, and combine through the check ([docs/sdk.md](docs/sdk.md)). Follow everything from your interface as an ordered, resumable event stream ([docs/events.md](docs/events.md)), and ask where any piece of work stands: behind the live version, ahead, whether it would still combine cleanly ([spec/grpc.md](spec/grpc.md)).
 
@@ -98,12 +98,23 @@ It needs no git repository and no stig, and knows nothing of either.
 **Get started with the board:**
 
 ```bash
-export MASCC_BOARD_PROJECT=demo          # the project whose board the commands below serve and talk to
-mascc board serve &                      # a local board for project "demo"; no git repository needed
-mascc board post dev "who takes the billing refactor?"
-mascc task create dev "move charge() to the new currency type"
-mascc task run --ready dev -- ./my-agent.sh   # claim the next ready task, keep the claim while it runs, settle by exit code
-mascc task list dev                      # …: done (the command exited 0)
+(
+  set -eu
+  export MASCC_BOARD_PROJECT="demo-$$"
+  mascc board serve &
+  server=$!
+  trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
+  for i in {1..50}; do
+    mascc board open >/dev/null 2>&1 && break
+    kill -0 "$server" || exit 1
+    sleep 0.1
+  done
+  mascc board open >/dev/null
+  mascc board post dev "who takes the billing refactor?"
+  mascc task create dev "move charge() to the new currency type"
+  mascc task run --ready dev -- sh -c 'echo "task ran"'
+  mascc task list dev
+)
 ```
 
 From code: the TypeScript and Python clients ([docs/sdk.md](docs/sdk.md)). Everything else: [docs/board.md](docs/board.md), and the contract, [spec/board.md](spec/board.md).
@@ -119,6 +130,7 @@ Two seconds later the agent looked at the other's uncommitted change with `mascc
 ## Learn more
 
 The suite:
+- [Operating mascc](docs/operations.md) covers first landing, deployment choices, recovery, upgrades and capacity.
 - [docs/changelog.md](docs/changelog.md): what each release brings.
 - [crates/README.md](crates/README.md): the code, laid out by tool.
 - [spec/](spec/README.md): the contracts of both tools (normative).
@@ -141,7 +153,7 @@ The board:
 
 - **Version 0.1.0**, the first public release: names and formats can still change before 1.0 ([docs/changelog.md](docs/changelog.md)).
 - **stig works on git repositories.** Hooks exist for Claude Code and Codex; any other agent or product uses the SDKs. Its check before combining is a backstop, not CI: it runs the checks you configure. Keep your CI.
-- **The board** runs on one machine (SQLite) or shared by a team (Postgres), with tokens and grants. Not built yet: a hosted service of many tenants, and the integrations around it (an MCP server, sync with other tools, bridges, a viewer) ([spec/board.md](spec/board.md) §1.3 lists what is built).
+- **The board** runs on one machine (SQLite) or shared by a team ([separate Postgres build](docs/install.md#a-build-with-postgres)), with tokens and grants. Not built yet: a hosted service of many tenants, and the integrations around it (an MCP server, sync with other tools, bridges, a viewer) ([spec/board.md](spec/board.md) §1.3 lists what is built).
 
 ## Development
 

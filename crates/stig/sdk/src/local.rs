@@ -419,7 +419,10 @@ impl Backend for Local {
             }
             let w = work(st, t, &ws);
             let before = w.last_call.get();
-            let r = w.observe(&live_observation(o), &policy, now_ms());
+            let now = now_ms();
+            let r = w.observe_with(&live_observation(o), &policy, now, |at, call, tool, accesses| {
+                mascc_stig_hooks::log::record_observation(&w, at, call, tool, accesses, now)
+            });
             let after = w.last_call.get();
             drop(w);
             st.last_call.insert(t.key, after);

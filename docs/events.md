@@ -58,7 +58,7 @@ A `state` event comes for every open work after each landing, so "you are now be
 ```ts
 m.on('state', (e) => {
   const s = e.state;
-  if (s.behind.count > 0) show(e.work.agent, `behind by ${s.behind.count}: ${s.behind.commits[0]?.landing?.sentence ?? ''}`);
+  if (s.behind && s.behind.count > 0) show(e.work.agent, `behind by ${s.behind.count}: ${s.behind.commits[0]?.landing?.sentence ?? ''}`);
   if (s.fits && !s.fits.clean) show(e.work.agent, `syncing would not fit: ${s.fits.units.map((u) => u.path).join(', ')}`);
 });
 ```
@@ -76,7 +76,7 @@ Reads and writes are **coalesced**: a burst of tool calls of one agent is one `r
 
 The stream is ordered by revision. Keep the revision of the last event you handled; subscribe again with `since` set to it after a restart, and you get every later event once. There is nothing to compact: any revision can be replayed from the store.
 
-mascc never waits for a subscriber. Each one is read for on its own into a bounded buffer (`buffer`, default 1000 events); if a subscriber falls that far behind, mascc stops reading for it and sends a `gap` with `resumeFrom`, and the stream ends. Every event up to `resumeFrom` was sent. The SDKs subscribe again from there by themselves (they yield the gap so that you know), unless you pass `resume: false`. A dropped connection is resumed the same way. Hooks and landings are never slowed by a subscriber: the conformance suite measures the hook's latency with a stalled one. Before its gap, a subscriber that stopped reading may get a few more events than its buffer holds: the ones that fit in its connection's HTTP/2 window, which were on their way before the server could tell that it had stopped. A stalled subscriber costs the server its buffer and that window, however long it stays stalled.
+mascc never waits for a subscriber. Each one is read for on its own into a bounded buffer (`buffer`, default 1000 events); if a subscriber falls that far behind, mascc stops reading for it and sends a `gap` with `resumeFrom`, and the stream ends. Every event up to `resumeFrom` was sent. The SDKs subscribe again from there by themselves (they yield the gap so that you know), unless you pass `resume: false`. A dropped connection is resumed the same way. Hooks and landings do not wait for a subscriber to drain its queue. They still share CPU, storage and memory with subscribers. A coordinator accepts up to 256 concurrent Watch and Events subscriptions combined. On `RESOURCE_EXHAUSTED`, close unused streams and retry with backoff. See [operations](operations.md). Before its gap, a subscriber that stopped reading may get a few more events than its buffer holds: the ones that fit in its connection's HTTP/2 window, which were on their way before the server could tell that it had stopped. A stalled subscriber costs the server its buffer and that window, however long it stays stalled.
 
 ## Privacy: who sees whose attention
 

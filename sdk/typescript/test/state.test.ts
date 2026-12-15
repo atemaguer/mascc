@@ -2,6 +2,8 @@
 // landing each commit came from; m.on('state', fn) hears bob's state event (an opt-in kind), m.on('target-moved', fn)
 // the move with the landing's sentence; a bad level is refused.
 
+import { readFileSync } from 'node:fs';
+import { StateResponse } from '../src/gen/mascc/v1/mascc.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { MasccError, open, type Mascc, type MasccEvent, type WorkState } from '../src/index.js';
@@ -37,7 +39,7 @@ test("state(): bob behind after alice's work landed, with the landing's sentence
   assert.equal(before.length, 1, JSON.stringify(before));
   assert.equal(before[0]!.level, 'inner');
   assert.equal((before[0]!.work as { agent: string | null }).agent, 'bob');
-  assert.equal(before[0]!.behind.count, 0, JSON.stringify(before));
+  assert.equal(before[0]!.behind?.count, 0, JSON.stringify(before));
 
   const { before: b, after: a } = changeFoo(sb, sb.wt('a'), 'def foo(a, b=0):');
   await alice.observe({ kind: 'write', path: 'src/app.py', before: b, after: a });
@@ -47,7 +49,7 @@ test("state(): bob behind after alice's work landed, with the landing's sentence
 
   const [s] = await m.state({ work: 'b' });
   assert.ok(s, 'a state of bob');
-  assert.ok(s.behind.count >= 1, JSON.stringify(s));
+  assert.ok(s.behind && s.behind.count >= 1, JSON.stringify(s));
   assert.equal(s.behind.commits[0]?.landing?.sentence, 'The changes landed in main.', JSON.stringify(s));
   assert.equal(s.target, 'main');
 
@@ -57,7 +59,7 @@ test("state(): bob behind after alice's work landed, with the landing's sentence
 
   await assert.rejects(m.state({ level: 'sideways' as never }), (e: unknown) => e instanceof MasccError && e.code === 'invalid');
 
-  const bobs = () => heard.find((e) => e.work?.agent === 'bob' && ((e.state as WorkState).behind.count ?? 0) >= 1);
+  const bobs = () => heard.find((e) => e.work?.agent === 'bob' && ((e.state as WorkState).behind?.count ?? 0) >= 1);
   assert.ok(await until(() => Boolean(bobs()), 10000), `bob's state event after alice's landing: ${JSON.stringify(heard)}`);
   const e = bobs()!;
   assert.equal(e.kind, 'state');
@@ -72,4 +74,17 @@ test("state(): bob behind after alice's work landed, with the landing's sentence
   assert.equal(moves[0]!.sentence, 'The changes landed in main.');
   assert.ok(!kindsSeen.includes('target-moved'), JSON.stringify(kindsSeen));
   all.close();
+});
+
+test('state preserves an older revision and future fields', () => {
+  const fixture = new URL('../../../../crates/conformance/fixtures/state-forward.json', import.meta.url);
+  const bytes = StateResponse.encode({ header: undefined, states: [JSON.parse(readFileSync(fixture, 'utf8'))] }).finish();
+  const [row] = StateResponse.decode(bytes).states as WorkState[];
+  assert.equal(row.asOf.revision, 7);
+  assert.equal(row.behind, null);
+  assert.ok('txn' in row.work && row.work.txn === null);
+  assert.deepEqual(row.private, ['ahead', 'fits']);
+  assert.equal(row.landing.status, 'future-status');
+  assert.equal(row.landing.futureDetail, true);
+  assert.equal(row.futureField, 'preserved');
 });

@@ -225,6 +225,7 @@ A server **lease** is a session's time-limited claim, as in etcd: `LeaseGrant` w
 - **The first response is `created`**: `watch` (an id), `from` (the revision the watch starts after) and `fromCurrent`.
 - **No `from`**: the watch starts at the store's revision when the request arrives. The server reads the store's new events before it answers, so an event written just before the request is never sent and one written just after always is. `created.from` is that revision and `created.fromCurrent` is true.
 - `from` below the server's **compact revision**: the call fails with `compacted` (`OUT_OF_RANGE`) and `MasccError.compactRevision`, the lowest `from` it can serve; read the state again (`Invalidations`, `Status`) and watch from there.
+- The server admits 256 combined Watch and Events producers. A full 256-message Watch queue pauses the producer. Excess subscriptions receive `RESOURCE_EXHAUSTED`.
 - A watch that reads too slowly for the history gets one response `compacted { compactRevision }` and the stream ends.
 - Filters: `txns` (transaction ids) and `events` (kinds); empty means all.
 - A watch ends when the client cancels the stream, or when the server exits.

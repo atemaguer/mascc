@@ -74,7 +74,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
             if let Some(target) = p.str("target").filter(|_| !json) {
                 out(&landing_summary(&ctx, target, &policy));
             }
-            out(&if json { format!("{}\n", pretty(&policy.to_json())) } else { show_text(&policy) });
+            out(&if json { format!("{}\n", pretty(&policy.to_json())) } else { show_text(&policy, p.str("target")) });
             Ok(0)
         }
         _ => Ok(test(&policy, root, &rest, json)),
@@ -169,11 +169,11 @@ fn reads_source(p: &Policy) -> String {
     }
 }
 
-pub fn show_text(p: &Policy) -> String {
+fn show_text(p: &Policy, target: Option<&str>) -> String {
     let a = &p.automation;
     let mut lines = vec![
         format!("source:         {}", p.source.as_deref().unwrap_or("built-in defaults")),
-        format!("target:         {}", p.target.as_deref().unwrap_or("(auto: main or master)")),
+        format!("target:         {}", target.or(p.target.as_deref()).unwrap_or("(auto: main or master)")),
         format!(
             "warn:           {}, at most {} per delivery, uncommitted {}",
             if p.warn.enabled { "enabled" } else { "disabled" },

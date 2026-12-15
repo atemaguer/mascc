@@ -36,9 +36,13 @@ fn command_help() {
 }
 
 #[test]
-fn hook_help_reads_stdin_as_an_event() {
-    // `hook --help` reads stdin as an event (native since R2): empty stdin is no event, and a hook never fails
-    assert_eq!(mascc(&["hook", "--help"]), (0, String::new(), String::new()));
+fn hook_help_describes_stdin_and_an_empty_event_stays_silent() {
+    for flag in ["-h", "--help"] {
+        let (code, out, err) = mascc(&["hook", flag]);
+        assert_eq!((code, err), (0, String::new()));
+        assert!(out.starts_with("usage: mascc hook") && out.contains("--agent") && out.contains("stdin"));
+    }
+    assert_eq!(mascc(&["hook"]), (0, String::new(), String::new()));
 }
 
 #[test]

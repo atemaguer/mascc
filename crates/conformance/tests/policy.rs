@@ -462,3 +462,14 @@ fn outside_a_git_repository_exit_1() {
     assert_eq!(out.code, 1);
     assert_match(&out.stderr, r"not inside a git repository");
 }
+
+#[test]
+fn invalid_policy_stops_explicit_commands_before_using_defaults() {
+    let sb = Sandbox::new();
+    sb.write_file(&sb.main, ".mascc/policy.json", "{ invalid");
+    for args in [["policy", "validate"], ["worktree", "adopt"], ["workspace", "list"], ["branch", "show"]] {
+        let r = sb.mascc(&args, &sb.main);
+        assert_eq!(r.code, 2, "{args:?} {r:?}");
+        assert!(r.stderr.contains("policy.json"), "{args:?} {r:?}");
+    }
+}

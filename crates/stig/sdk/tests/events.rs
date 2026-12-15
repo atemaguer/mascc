@@ -243,3 +243,44 @@ fn through_a_server_state_and_its_event() {
     let (r, _s, m) = served();
     state_and_its_event(&r, &m);
 }
+
+#[test]
+fn sdk_observations_replay_once_on_another_store() {
+    use mascc_stig_hooks::log::{apply, export};
+    use mascc_stig_store::{SqliteStore, Store, StoreOptions};
+    let source = Repo::new(&[], &["a", "b"]);
+    let dest = Repo::new(&[], &[]);
+    let m = open(&source.main, OpenOptions::default()).unwrap();
+    let peer = open(&dest.main, OpenOptions::default()).unwrap();
+    let a = m.begin(BeginOptions::new(source.wt("a")).agent("alice")).unwrap();
+    a.observe(ReadObservation { content: Some("private source text".into()), ..ReadObservation::new("README.md") }).unwrap();
+    let db = SqliteStore::open(&source.ctx().db_path, StoreOptions::default()).unwrap();
+    let other = SqliteStore::open(&dest.ctx().db_path, StoreOptions::default()).unwrap();
+    other.set_meta("host", Some("peer")).unwrap();
+    let (batch, _) = export(&source.ctx(), &db, None, 0, "metadata").unwrap();
+    assert!(!batch.contains("private source text"));
+    a.observe(WriteObservation { before: Some("old".into()), after: Some("private edit".into()), ..WriteObservation::new("src/app.py") }).unwrap();
+    let first = apply(&dest.ctx(), &other, &batch).unwrap();
+    let (next, _) = export(&source.ctx(), &db, None, first.last, "metadata").unwrap();
+    assert!(!next.contains("private edit"));
+    assert!(apply(&dest.ctx(), &other, &next).unwrap().applied > 0);
+    for replay in [&batch, &next] {
+        assert_eq!(apply(&dest.ctx(), &other, replay).unwrap().applied, 0);
+    }
+    let mut stream = peer.events(&EventsOptions::default().since(0).kinds(["read", "wrote"])).unwrap();
+    let got = take(&mut stream, 2, Duration::from_secs(10));
+    assert_eq!(kinds(&got), ["read", "wrote"], "{batch} {got:?}");
+    assert_eq!(got[1]["files"][0]["path"], "src/app.py");
+    assert_eq!(got[0]["files"][0]["path"], "README.md");
+}
+
+#[test]
+fn typed_state_preserves_an_older_revision_and_future_fields() {
+    let s: WorkState = serde_json::from_str(include_str!("../../../conformance/fixtures/state-forward.json")).unwrap();
+    assert_eq!(s.as_of.revision, Some(7));
+    assert!(s.behind.is_none() && s.work.txn.is_none());
+    assert_eq!(s.private, ["ahead", "fits"]);
+    assert_eq!(s.landing.status, "future-status");
+    assert_eq!(s.landing.extra["futureDetail"], true);
+    assert_eq!(s.extra["futureField"], "preserved");
+}

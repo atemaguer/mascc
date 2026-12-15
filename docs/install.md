@@ -5,6 +5,8 @@ source runs `cargo install --path crates/cli` ([README.md](../README.md#get-star
 builds nothing (a host system's Worker Host, a container image) installs a release binary instead. This page says what
 a release contains, how to verify and pin one, what a host needs, and how a release is made.
 
+The [GitHub release page](https://github.com/atemaguer/mascc/releases/latest) also carries `install.sh` if the short URL is unavailable. For persistent deployments record the commit and capabilities from `mascc version --json` and follow the [upgrade checklist](operations.md#upgrade-and-restore).
+
 ## What a release contains
 
 A release is the GitHub Release `v<version>` of [atemaguer/mascc](https://github.com/atemaguer/mascc/releases), made

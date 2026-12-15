@@ -100,3 +100,22 @@ def test_async_state(sb: Sandbox) -> None:
             assert e.value.code == "invalid"
 
     asyncio.run(main())
+
+
+def test_state_preserves_an_older_revision_and_future_fields() -> None:
+    from pathlib import Path
+
+    from google.protobuf.json_format import Parse
+    from mascc._protocol import decode_state
+    from mascc.v1.mascc_pb2 import StateResponse
+
+    fixture = Path(__file__).resolve().parents[3] / "crates/conformance/fixtures/state-forward.json"
+    response = StateResponse()
+    Parse(fixture.read_text(), response.states.add())
+    row, = decode_state(response)
+    assert row["asOf"]["revision"] == 7
+    assert row["behind"] is None and row["work"]["txn"] is None
+    assert row["private"] == ["ahead", "fits"]
+    assert row["landing"]["status"] == "future-status"
+    assert dict(row["landing"])["futureDetail"] is True
+    assert dict(row)["futureField"] == "preserved"

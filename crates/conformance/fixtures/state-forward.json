@@ -1,0 +1,14 @@
+{
+  "level": "inner",
+  "work": {
+    "txn": null, "agent": null, "session": null, "owner": "alice",
+    "workspace": "a", "workspaceName": null, "branch": "feature", "task": null
+  },
+  "status": null, "target": "main", "head": null, "targetTip": null,
+  "behind": null, "ahead": null, "fits": null,
+  "landing": {"status": "future-status", "futureDetail": true},
+  "lander": {"by": "agent"},
+  "asOf": {"revision": 7},
+  "unknown": ["behind"], "private": ["ahead", "fits"],
+  "futureField": "preserved"
+}

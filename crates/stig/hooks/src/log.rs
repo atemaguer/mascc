@@ -123,6 +123,20 @@ pub(crate) struct HookEvent<'a> {
     pub ts: i64,
 }
 
+/// An SDK observation is already a completed call. Reuse the forwarded post format and
+/// content filters. Omit source text, command inputs and responses from the payload.
+pub fn record_observation(work: &mascc_stig_live::Work<'_>, at: &mascc_stig_live::Where, call: i64, tool: &str, accesses: &[AccessRecord], ts: i64) -> StoreResult<()> {
+    let payload = json!({
+        "session_id": work.session, "hook_event_name": "PostToolUse", "tool_name": tool,
+        "tool_use_id": format!("sdk:{call}"), "tool_input": {}
+    });
+    record_hook(work.db, &HookEvent {
+        agent: "sdk", payload: &payload, workspace: &work.workspace, head: at.head.as_deref(),
+        branch: at.branch.as_deref(), pre_state: None, accesses: Some(accesses), denied: None,
+        label: work.agent.as_deref(), task: work.task.as_deref(), call: Some(call), ts,
+    })
+}
+
 /// Log a hook event, in the store transaction that recorded it: this host's entry; or, while another host's entry is
 /// applied, that entry, as applied (its sequence number and clock).
 pub(crate) fn record_hook(db: &SqliteStore, ev: &HookEvent) -> StoreResult<()> {

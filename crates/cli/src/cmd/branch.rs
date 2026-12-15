@@ -30,16 +30,15 @@ struct Here {
     ctx: Option<mascc_stig_git::RepoContext>,
 }
 
-fn here() -> Option<Here> {
+fn here() -> crate::Result<Option<Here>> {
     let c = cwd();
     if let Some(ctx) = resolve_context(&c) {
-        let policy = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).unwrap_or_else(|_| default_policy());
+        let policy = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir)?;
         let dir = mascc_stig_git::find_repo(&c).map(|r| r.workspace_root).unwrap_or_else(|| ctx.repo.workspace_root.clone());
-        return Some(Here { dir, policy, ctx: Some(ctx) });
+        return Ok(Some(Here { dir, policy, ctx: Some(ctx) }));
     }
     // A bare repository (a git host's pre-receive hook): git works in it, there is no workspace and no store.
-    git_maybe(&c, &["rev-parse", "--git-dir"])?;
-    Some(Here { dir: c, policy: default_policy(), ctx: None })
+    Ok(git_maybe(&c, &["rev-parse", "--git-dir"]).map(|_| Here { dir: c, policy: default_policy(), ctx: None }))
 }
 
 fn remote_of(p: &Parsed, h: &Here) -> String {
@@ -66,7 +65,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         Cli::Run(p) => p,
     };
     let sub = p.positionals.first().map(String::as_str).unwrap_or("");
-    let Some(h) = here() else {
+    let Some(h) = here()? else {
         eprintln!("mascc branch: not inside a git repository");
         return Ok(2);
     };
@@ -406,7 +405,7 @@ fn fetch_text(rep: &FetchReport) -> String {
 /// The background runner's step (`mascc daemon --branches`): fetch and analyse once, when due. Never in a hook.
 pub fn background() -> i32 {
     let Some(ctx) = resolve_context(&cwd()).filter(|c| c.is_enabled()) else { return 1 };
-    let policy = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).unwrap_or_else(|_| default_policy());
+    let Ok(policy) = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir) else { return 2 };
     if policy.branches.fetch_interval_ms <= 0 {
         return 0;
     }

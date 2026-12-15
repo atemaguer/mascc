@@ -38,7 +38,9 @@ jobs:
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build
-        run: cargo build --release --locked --workspace
+        run: |
+          cargo build --release --locked --workspace
+          cargo build --release --locked -p mascc-stig-sdk --example two_agents
       - name: First run and offline recovery
         run: scripts/first-run.sh "$PWD/target/release/mascc"
       - name: Unit tests
@@ -54,7 +56,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mascc-linux-x86_64
-          path: target/release/mascc
+          path: |
+            target/release/mascc
+            target/release/examples/two_agents
           retention-days: 3
 
   clippy:
@@ -96,6 +100,13 @@ jobs:
       # heavy load with more threads in parallel (they passed every time with two).
       - name: The kernel and the board on Postgres
         run: cargo test --release --locked -p mascc-kernel -p mascc-board -p mascc-board-server --features postgres -- --test-threads 2
+      - name: Recover a Postgres board from a logical backup
+        run: |
+          if ! test -x /usr/lib/postgresql/16/bin/initdb; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-16
+          fi
+          cargo build --locked -p mascc-cli --features postgres
+          PATH="/usr/lib/postgresql/16/bin:$PATH" scripts/first-run.sh "$PWD/target/debug/mascc" --postgres
 
   sdk:
     name: Python and TypeScript SDKs
@@ -110,7 +121,7 @@ jobs:
         with:
           name: mascc-linux-x86_64
           path: target/release
-      - run: chmod +x target/release/mascc && target/release/mascc version
+      - run: chmod +x target/release/mascc target/release/examples/two_agents && target/release/mascc version
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Python SDK
         run: |
