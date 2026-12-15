@@ -95,6 +95,21 @@
       "enum": [null, "lander", "begun"],
       "description": "Whether a harness passes the hooks itself, so that no hook settings file is needed: `lander` (the policy's automation.lander is harness, for the repository or an owner), `begun` (work was begun with a harness: a session the SDK began, or one a harness named an owner for), null (neither)."
     },
+    "newerLogs": {
+      "type": "array",
+      "description": "Absent unless the last `mascc sync` stopped another host's log at a batch of a log format newer than this build reads (spec/distributed.md §3 \"Versions\"): one per such host, until a build that reads it runs.",
+      "items": {
+        "type": "object",
+        "required": ["host", "format", "reads", "from"],
+        "additionalProperties": false,
+        "properties": {
+          "host": { "type": "string" },
+          "format": { "type": "integer", "minimum": 1, "description": "The log format of the batch the host's log stopped at." },
+          "reads": { "type": "integer", "minimum": 1, "description": "The newest log format this build reads." },
+          "from": { "type": "integer", "minimum": 0, "description": "The first entry of that batch." }
+        }
+      }
+    },
     "errors": {
       "description": "The state directory's errors.log; null when it does not exist.",
       "anyOf": [

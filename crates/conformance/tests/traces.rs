@@ -91,6 +91,11 @@ fn normalization_of_times_durations_and_the_state_directory_key() {
         normalize_output(r#"{"revision": 41, "asOf": 41, "began_rev": 3, "rev_pre": 7, "lease_rev": null, "revisions": 2}"#),
         json!({"revision": "<rev>", "asOf": "<rev>", "began_rev": "<rev>", "rev_pre": "<rev>", "lease_rev": null, "revisions": 2})
     );
+    // The store's schema and the log's format are the build's, not its answer: a schema bump breaks no trace.
+    assert_eq!(
+        normalize_output(r#"{"db": {"schema_version": 19}, "store_schema": 19, "log_format": "mascc-log/1", "logFormat": 1, "schemaVersion": null, "version": 3}"#),
+        json!({"db": {"schema_version": "<version>"}, "store_schema": "<version>", "log_format": "<version>", "logFormat": "<version>", "schemaVersion": null, "version": 3})
+    );
 }
 
 // TS: 'the recorder wraps hook settings: env for the shim, the shim in place of the CLI'. The Rust build's hook command

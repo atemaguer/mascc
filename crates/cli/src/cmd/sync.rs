@@ -200,8 +200,8 @@ fn exchange(p: &crate::args::Parsed, content: Option<&'static str>) -> crate::Re
     if p.flag("once") {
         return match s::exchange(&ctx, &db, &o) {
             Ok(r) => {
-                report(p, &r);
-                Ok(if r.errors.is_empty() { 0 } else { 1 })
+                report(p, &r, true);
+                Ok(if r.errors.is_empty() && r.newer.is_empty() { 0 } else { 1 })
             }
             Err(e) => fail(&e),
         };
@@ -209,8 +209,9 @@ fn exchange(p: &crate::args::Parsed, content: Option<&'static str>) -> crate::Re
     loop {
         let wait = match s::exchange(&ctx, &db, &o) {
             Ok(r) => {
-                if r.busy() || !r.errors.is_empty() {
-                    report(p, &r);
+                // A host's log stopped at a newer format is said when it stops, not at every exchange after.
+                if r.busy() || !r.errors.is_empty() || !r.newly_stopped.is_empty() {
+                    report(p, &r, false);
                 }
                 if r.busy() {
                     policy.sync.interval_ms
@@ -281,7 +282,9 @@ fn options(p: &crate::args::Parsed, policy: &mascc_stig_core::Policy, content: O
     Some(Options { transport, remote_id, idle_ms: policy.sync.idle_interval_ms, push_only: false, lock_wait: std::time::Duration::ZERO, content })
 }
 
-fn report(p: &crate::args::Parsed, r: &mascc_stig_hooks::sync::Report) {
+/// An exchange's report: the JSON, or a line on stdout and its errors on stderr, with one line per host whose log
+/// stopped at a newer format (`all_newer`: every such host; else those that stopped in this exchange).
+fn report(p: &crate::args::Parsed, r: &mascc_stig_hooks::sync::Report, all_newer: bool) {
     if p.flag("json") {
         out(&format!("{}\n", pretty(&r.to_json())));
         return;
@@ -291,6 +294,10 @@ fn report(p: &crate::args::Parsed, r: &mascc_stig_hooks::sync::Report) {
     let mut line = format!("host {}: {applied} entries applied", r.host);
     if !hosts.is_empty() {
         line.push_str(&format!(" (of {})", hosts.join(", ")));
+    }
+    let unknown: i64 = r.applied.iter().map(|a| a.unknown).sum();
+    if unknown > 0 {
+        line.push_str(&format!(", {unknown} of a kind this mascc doesn't know skipped"));
     }
     match r.batch {
         Some((_, to, n)) => line.push_str(&format!("; batch of {n} entries (to {to})")),
@@ -310,6 +317,9 @@ fn report(p: &crate::args::Parsed, r: &mascc_stig_hooks::sync::Report) {
     for e in &r.errors {
         eprintln!("mascc sync: {e}");
     }
+    for n in r.newer.iter().filter(|n| all_newer || r.newly_stopped.contains(&n.host)) {
+        eprintln!("mascc sync: {n}");
+    }
 }
 
 fn apply(p: &crate::args::Parsed, files: &[String]) -> crate::Result<i32> {
@@ -326,7 +336,8 @@ fn apply(p: &crate::args::Parsed, files: &[String]) -> crate::Result<i32> {
         match mascc_stig_hooks::log::apply(&ctx, &db, &text) {
             Ok(a) => {
                 if !p.flag("json") {
-                    out(&format!("{file}: host {}: {} applied, {} applied before; last applied {}\n", a.host, a.applied, a.skipped, a.last));
+                    let unknown = if a.unknown > 0 { format!(", {} of a kind this mascc doesn't know skipped", a.unknown) } else { String::new() };
+                    out(&format!("{file}: host {}: {} applied, {} applied before{unknown}; last applied {}\n", a.host, a.applied, a.skipped, a.last));
                 }
                 done.push(a.to_json());
             }

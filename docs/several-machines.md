@@ -164,6 +164,16 @@ their ids. The first host learns it at its next sync and stops recording the wor
 task's works on two hosts never warn each other. To hand a work over on purpose, run `mascc workspace release --task <key>` on the host that has it: its
 sessions there end, and the next attach of the task, on any host, continues it.
 
+Hosts may run different mascc releases. `mascc version` names the two versions that matter: the store's schema
+(`store schema`, the host's own: a store a newer mascc wrote is refused by an older one, which says to use that
+version) and the log format (`log format`, `mascc-log/<n>`: what the hosts exchange). A release that changes the
+log format only in ways an older reader understands keeps the number. When a host's log reaches a batch of a newer
+format than this host's mascc reads, this host applies none of it and nothing after it, keeps syncing with every
+other host, and says so in `mascc sync --once` (exit 1) and `mascc status`: `host <id> writes log format <n>; this
+mascc reads up to <m>: upgrade`. Upgrade mascc on this host and the next sync applies that host's log from where it
+stopped. Upgrade the readers first: a host of the newer release reads the older format
+([spec/distributed.md](../spec/distributed.md#versions-built)).
+
 ## 7. What does not work yet across machines
 
 - Boundary commits and readiness probes (`automation.boundaries`, `automation.landing: auto`) are not done for clones

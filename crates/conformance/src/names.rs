@@ -90,6 +90,9 @@ pub mod env {
     /// Test only: `mascc serve`'s handler of this call (e.g. `Commit`) panics, as a bug would (spec/grpc.md "A call
     /// the server cannot finish").
     pub const TEST_SERVE_PANIC: &str = "MASCC_TEST_SERVE_PANIC";
+    /// Test only: the process's log format: it writes and reads that format, as a release of it would
+    /// (spec/distributed.md §3 "Versions").
+    pub const TEST_LOG_FORMAT: &str = "MASCC_TEST_LOG_FORMAT";
     /// The workspace a hook event is in, by id, when a harness sets it (spec/hooks.md "Which workspace").
     pub const WORKSPACE: &str = "MASCC_WORKSPACE";
     /// The trace directory of a workspace whose shell commands run under `mascc trace exec` (spec/hooks.md §11): traced
@@ -118,6 +121,7 @@ pub mod env {
         TEST_HOOK_TIMEOUT_MS,
         TEST_PUBLISH_INTERVAL_MS,
         TEST_SERVE_PANIC,
+        TEST_LOG_FORMAT,
         WORKSPACE,
         STORE,
         REMOTE_ID,

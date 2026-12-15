@@ -314,6 +314,7 @@ struct Patterns {
     time_key: Regex,
     rev_key: Regex,
     size_key: Regex,
+    version_key: Regex,
 }
 
 fn patterns() -> &'static Patterns {
@@ -335,6 +336,12 @@ fn patterns() -> &'static Patterns {
             rev_key: r(r"^(revision|asOf)$|(^|_)rev(_|$)"),
             // JSON keys whose values are storage sizes.
             size_key: r(r"^(size|bytes)$|_bytes$"),
+            // JSON keys whose values are the build's format versions: the store's schema (`status --json`'s
+            // `db.schema_version`) and the host log's format. A trace records what a build answered, not which schema
+            // it wrote: a schema bump changes no answer, and must not break every trace that ran `status --json`
+            // (claude-warn-sync-land broke at 17 and at 18). What a schema or format means is tested where it is
+            // (conformance store.rs, log_format.rs).
+            version_key: r(r"^(schema_version|schemaVersion|store_schema|log_format|logFormat)$"),
         }
     })
 }
@@ -376,6 +383,12 @@ pub fn normalize_json(v: &Value) -> Value {
                         }
                     } else if scalar && p.size_key.is_match(k) {
                         Value::String("<size>".into())
+                    } else if scalar && p.version_key.is_match(k) {
+                        if x.is_null() {
+                            Value::Null
+                        } else {
+                            Value::String("<version>".into())
+                        }
                     } else {
                         normalize_json(x)
                     };
