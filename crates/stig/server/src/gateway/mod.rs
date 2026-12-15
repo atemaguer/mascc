@@ -19,7 +19,8 @@ pub mod helper;
 pub mod log;
 
 use std::convert::Infallible;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use mascc_stig_core::fsid::{self, FileId};
+use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -71,7 +72,7 @@ pub fn run(config_path: &Path) -> i32 {
 }
 
 /// A relay for each sandbox and its bound socket.
-fn prepare(cfg: &config::Config, log: &Arc<Log>) -> Result<Vec<(Arc<Relay>, tokio::net::UnixListener, u64)>, String> {
+fn prepare(cfg: &config::Config, log: &Arc<Log>) -> Result<Vec<(Arc<Relay>, tokio::net::UnixListener, FileId)>, String> {
     let mut out = Vec::new();
     for sb in &cfg.sandboxes {
         let token = config::read_token(&sb.token_file)?;
@@ -89,8 +90,8 @@ fn prepare(cfg: &config::Config, log: &Arc<Log>) -> Result<Vec<(Arc<Relay>, toki
         let header = |v: &str| http::HeaderValue::from_str(v).map_err(|_| format!("the sandbox {}: {v:?} can't go in a header", sb.id));
         let identity = vec![(mascc_proto::IDENTITY_USER, header(&sb.user)?), (mascc_proto::IDENTITY_AGENT, header(&sb.agent)?), (mascc_proto::IDENTITY_SANDBOX, header(&sb.id)?)];
         let token = http::HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| format!("the token file {} holds no token", sb.token_file.display()))?;
-        let (listener, ino) = bind(&sb.socket, sb.socket_mode).map_err(|e| format!("the socket of the sandbox {}, {}: {e}", sb.id, sb.socket.display()))?;
-        out.push((Arc::new(Relay { sb: sb.clone(), channel, token, identity, log: log.clone() }), listener, ino));
+        let (listener, id) = bind(&sb.socket, sb.socket_mode).map_err(|e| format!("the socket of the sandbox {}, {}: {e}", sb.id, sb.socket.display()))?;
+        out.push((Arc::new(Relay { sb: sb.clone(), channel, token, identity, log: log.clone() }), listener, id));
     }
     Ok(out)
 }
@@ -110,12 +111,12 @@ async fn serve(cfg: config::Config) -> i32 {
             return 1;
         }
     };
-    let mut sockets: Vec<(PathBuf, u64)> = Vec::new();
-    for (relay, listener, ino) in relays {
+    let mut sockets: Vec<(PathBuf, FileId)> = Vec::new();
+    for (relay, listener, id) in relays {
         let sb = &relay.sb;
         let git = sb.remote.as_ref().map(|r| r.display().to_string()).unwrap_or_else(|| "none".into());
         eprintln!("mascc gateway: sandbox {} ({}, agent {}) on {} to {}; git: {git}", sb.id, sb.user, sb.agent, sb.socket.display(), sb.coordinator);
-        sockets.push((sb.socket.clone(), ino));
+        sockets.push((sb.socket.clone(), id));
         tokio::spawn(accept(relay, listener));
     }
     eprintln!("mascc gateway: relaying for {} sandbox{}; log: {}", sockets.len(), if sockets.len() == 1 { "" } else { "es" }, log.path().display());
@@ -124,8 +125,8 @@ async fn serve(cfg: config::Config) -> i32 {
         _ = tokio::signal::ctrl_c() => {}
         _ = async { match term.as_mut() { Some(t) => { t.recv().await; } None => std::future::pending::<()>().await } } => {}
     }
-    for (path, ino) in sockets {
-        if std::fs::symlink_metadata(&path).map(|m| m.ino()).ok() == Some(ino) {
+    for (path, id) in sockets {
+        if fsid::path_nofollow(&path).is_some_and(|now| now.same(&id)) {
             let _ = std::fs::remove_file(&path);
         }
     }
@@ -133,7 +134,7 @@ async fn serve(cfg: config::Config) -> i32 {
 }
 
 /// Bind a sandbox's socket (a stale socket file there replaced; any other file refused) with its mode.
-fn bind(path: &Path, mode: u32) -> std::io::Result<(tokio::net::UnixListener, u64)> {
+fn bind(path: &Path, mode: u32) -> std::io::Result<(tokio::net::UnixListener, FileId)> {
     match std::fs::symlink_metadata(path) {
         Ok(m) if m.file_type().is_socket() => {
             if mascc_stig_hooks::serve::connect(path).is_ok() {
@@ -146,9 +147,9 @@ fn bind(path: &Path, mode: u32) -> std::io::Result<(tokio::net::UnixListener, u6
     }
     let l = mascc_stig_hooks::serve::bind(path)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
-    let ino = std::fs::symlink_metadata(path)?.ino();
+    let id = fsid::of(path, &std::fs::symlink_metadata(path)?);
     l.set_nonblocking(true)?;
-    Ok((tokio::net::UnixListener::from_std(l)?, ino))
+    Ok((tokio::net::UnixListener::from_std(l)?, id))
 }
 
 async fn accept(relay: Arc<Relay>, listener: tokio::net::UnixListener) {

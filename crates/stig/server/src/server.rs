@@ -10,7 +10,7 @@ use mascc_stig_sdk::local::Local;
 use mascc_stig_sdk::{AbortOptions, Backend, BeginOptions, WorkspaceRef, Error as SdkError, LandOptions, OpenOptions, PrepareOptions, ReadOptions, TxnHandle, ValidateOptions};
 use mascc_stig_store::{SqliteStore, Store, StoreOptions};
 use std::collections::HashMap;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -106,7 +106,7 @@ struct Shared {
     tcp: Option<std::net::SocketAddr>,
     /// The socket and its inode.
     sock: PathBuf,
-    sock_ino: u64,
+    sock_id: mascc_stig_core::fsid::FileId,
     /// The service's in-process backends, idle, by connection options (the `mascc-options-bin` bytes).
     locals: Mutex<HashMap<Vec<u8>, Vec<Arc<Local>>>>,
     /// Calls served.
@@ -239,7 +239,7 @@ pub fn start(ctx: RepoContext, o: &ServeOptions) -> std::io::Result<i32> {
             Some((l.into_std()?, at, acceptor, tokens))
         }
     };
-    let (listener, sock_ino) = bind(&sock)?;
+    let (listener, sock_id) = bind(&sock)?;
     let (tcp_listener, tcp_at, acceptor, tokens) = match tcp {
         None => (None, None, None, None),
         Some((l, at, acceptor, tokens)) => (Some(l), Some(at), Some(acceptor), Some(Mutex::new(tokens))),
@@ -251,7 +251,7 @@ pub fn start(ctx: RepoContext, o: &ServeOptions) -> std::io::Result<i32> {
         tcp: tcp_at,
         ctx,
         sock: sock.clone(),
-        sock_ino,
+        sock_id,
         locals: Mutex::new(HashMap::new()),
         calls: AtomicU64::new(0),
         connections: AtomicU64::new(0),
@@ -282,34 +282,34 @@ pub fn start(ctx: RepoContext, o: &ServeOptions) -> std::io::Result<i32> {
     // Let a new server start at once: the lock released, then the socket removed (if it is still ours), before the
     // connections still open get their grace period. A client that sees the socket gone can start a server.
     drop(lock);
-    remove_if_ours(&sock, sock_ino);
+    remove_if_ours(&sock, &sock_id);
     rt.shutdown_timeout(Duration::from_millis(500));
     Ok(code)
 }
 
 /// Bind the socket at `path` (0600 in the 0700 state directory; a stale socket file there replaced): the listener and
-/// the socket file's inode.
-fn bind(path: &Path) -> std::io::Result<(std::os::unix::net::UnixListener, u64)> {
+/// the socket file's identity.
+fn bind(path: &Path) -> std::io::Result<(std::os::unix::net::UnixListener, mascc_stig_core::fsid::FileId)> {
     use std::os::unix::fs::FileTypeExt;
     // This server holds the store's lock and nobody answers there: a socket file at its path is a dead server's.
     if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_socket()) {
         let _ = std::fs::remove_file(path);
     }
     let l = mascc_stig_hooks::serve::bind(path)?;
-    let ino = std::fs::symlink_metadata(path)?.ino();
+    let id = mascc_stig_core::fsid::of(path, &std::fs::symlink_metadata(path)?);
     let ready = (|| {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
         l.set_nonblocking(true)
     })();
     if let Err(e) = ready {
-        remove_if_ours(path, ino);
+        remove_if_ours(path, &id);
         return Err(e);
     }
-    Ok((l, ino))
+    Ok((l, id))
 }
 
-fn remove_if_ours(sock: &Path, ino: u64) {
-    if std::fs::symlink_metadata(sock).map(|m| m.ino()).ok() == Some(ino) {
+fn remove_if_ours(sock: &Path, id: &mascc_stig_core::fsid::FileId) {
+    if mascc_stig_core::fsid::path_nofollow(sock).is_some_and(|now| now.same(id)) {
         let _ = std::fs::remove_file(sock);
     }
 }
@@ -376,7 +376,7 @@ async fn ticker(sh: Arc<Shared>) {
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         every.tick().await;
-        let ours = std::fs::symlink_metadata(&sh.sock).map(|m| m.ino()).ok() == Some(sh.sock_ino);
+        let ours = mascc_stig_core::fsid::path_nofollow(&sh.sock).is_some_and(|now| now.same(&sh.sock_id));
         // SAFETY: kill with signal 0 only checks that the process exists.
         let parent_gone = sh.exit_with.is_some_and(|pid| unsafe { libc::kill(pid, 0) } != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH));
         if !ours || parent_gone {
