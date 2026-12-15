@@ -763,15 +763,22 @@ class Mascc:
     def _keepalive(self) -> None:
         with self._leases_lock:
             leases = list(self._leases.items())
-        for session, lease in leases:
+        for session, _ in leases:
+            with self._leases_lock:
+                sent = self._leases.get(session)
+            if sent is None:
+                continue  # revoked meanwhile
             try:
-                self._call("lease_keepalive", lambda: pb.LeaseKeepAliveRequest(lease=self._leases.get(session, lease)))
+                self._call("lease_keepalive", lambda: pb.LeaseKeepAliveRequest(lease=sent))
             except MasccError as e:
                 if self._closed:
                     return
                 if e.code == ErrorCode.LEASE_EXPIRED:
-                    # Expired (a pause longer than the TTL) or unknown (a new server): grant it again.
+                    # Expired (a pause longer than the TTL) or unknown (a new server): grant it again, unless the
+                    # session's lease was revoked or replaced while the keepalive was on its way.
                     with self._leases_lock:
+                        if self._leases.get(session) != sent:
+                            continue
                         self._leases.pop(session, None)
                     try:
                         self._ensure_lease(session)

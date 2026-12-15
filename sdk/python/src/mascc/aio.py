@@ -569,13 +569,20 @@ class AsyncMascc:
         self._wake.set()
 
     async def _keepalive(self) -> None:
-        for session, lease in list(self._leases.items()):
+        for session in list(self._leases):
+            sent = self._leases.get(session)
+            if sent is None:
+                continue  # revoked meanwhile
             try:
-                await self._call("lease_keepalive", lambda: pb.LeaseKeepAliveRequest(lease=self._leases.get(session, lease)))
+                await self._call("lease_keepalive", lambda: pb.LeaseKeepAliveRequest(lease=sent))
             except MasccError as e:
                 if self._closed:
                     return
                 if e.code == ErrorCode.LEASE_EXPIRED:
+                    # Grant it again, unless the session's lease was revoked or replaced while the keepalive was on
+                    # its way.
+                    if self._leases.get(session) != sent:
+                        continue
                     self._leases.pop(session, None)
                     try:
                         await self._ensure_lease(session)
