@@ -46,15 +46,15 @@ pub fn effective(ctx: &RepoContext) -> Result<Policy, String> {
     mascc_stig_core::load_policy(Some(&root(ctx)), &ctx.repo.common_dir).map_err(|e| e.to_string())
 }
 
-/// The two policy files' modification time (ns), size and inode (None: no file).
-pub type Stamp = Vec<Option<(i128, u64, u64)>>;
+/// The two policy files' modification time (ns), size and identity (None: no file).
+pub type Stamp = Vec<Option<(i128, u64, mascc_stig_core::fsid::FileId)>>;
 
 /// The policy files' [`Stamp`]: what the server compares at each tick.
 pub fn stamp(ctx: &RepoContext) -> Stamp {
     use std::os::unix::fs::MetadataExt;
     [repo_policy_path(&root(ctx)), local_policy_path(&ctx.repo.common_dir)]
         .iter()
-        .map(|f| std::fs::metadata(f).ok().map(|m| (i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec()), m.len(), m.ino())))
+        .map(|f| std::fs::metadata(f).ok().map(|m| (i128::from(m.mtime()) * 1_000_000_000 + i128::from(m.mtime_nsec()), m.len(), mascc_stig_core::fsid::of(f, &m))))
         .collect()
 }
 

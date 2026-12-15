@@ -1083,6 +1083,7 @@ name = "mascc-stig-core"
 version = "0.1.0"
 dependencies = [
  "indexmap",
+ "libc",
  "regex",
  "serde",
  "serde_json",

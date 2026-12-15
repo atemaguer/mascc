@@ -6,12 +6,12 @@
 //! Each one registers itself (`<state dir>/procs/<pid>.json`: what it is, where it runs, since when), so that `mascc
 //! status` lists them, and holds a lifeline ([`Detached::gone`]): the directories and files it works for (its
 //! workspace's git directory, the repository, the store), as they were when it started. It looks at them every few
-//! seconds and exits when one is gone or replaced by another (a new inode: a worktree removed and made again at the
-//! same path), instead of serving a workspace that no longer exists (a publisher ran for 1 day 22 hours after its
+//! seconds and exits when one is gone or replaced by another (a worktree removed and made again at the same path:
+//! another file, though Linux may give it the same inode; see `mascc_stig_core::fsid`), instead of serving a workspace that no longer exists (a publisher ran for 1 day 22 hours after its
 //! worktree was removed). The registration goes when it ends; one of a process that was killed is dropped by the
 //! next listing.
 
-use std::os::unix::fs::MetadataExt;
+use mascc_stig_core::fsid::{self, FileId};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -31,9 +31,9 @@ pub fn procs_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("procs")
 }
 
-/// A path's identity: its device and inode (None: it doesn't exist).
-fn identity(p: &Path) -> Option<(u64, u64)> {
-    std::fs::metadata(p).ok().map(|m| (m.dev(), m.ino()))
+/// A path's identity (None: it doesn't exist).
+fn identity(p: &Path) -> Option<FileId> {
+    fsid::path(p)
 }
 
 fn alive(pid: i64) -> bool {
@@ -44,11 +44,11 @@ fn alive(pid: i64) -> bool {
 }
 
 /// Look now at what is watched: why it is gone, if it is.
-fn check(watch: &[(PathBuf, Option<(u64, u64)>)]) -> Option<String> {
+fn check(watch: &[(PathBuf, FileId)]) -> Option<String> {
     for (p, was) in watch {
         match identity(p) {
             None => return Some(format!("{} is gone", p.display())),
-            now if now != *was => return Some(format!("{} was replaced by another", p.display())),
+            Some(now) if !now.same(was) => return Some(format!("{} was replaced by another", p.display())),
             _ => {}
         }
     }
@@ -59,7 +59,7 @@ fn check(watch: &[(PathBuf, Option<(u64, u64)>)]) -> Option<String> {
 pub struct Detached {
     file: Option<PathBuf>,
     data_dir: Option<PathBuf>,
-    watch: Vec<(PathBuf, Option<(u64, u64)>)>,
+    watch: Vec<(PathBuf, FileId)>,
     last: Instant,
     every: Duration,
     gone: Option<String>,
@@ -71,7 +71,7 @@ impl Detached {
     /// Register this process as `kind` in `data_dir` (None: not registered, only watching), watching `paths` as they
     /// are now (a path that doesn't exist now is not watched).
     pub fn start(data_dir: Option<&Path>, kind: &str, paths: &[&Path]) -> Detached {
-        let watch: Vec<(PathBuf, Option<(u64, u64)>)> = paths.iter().map(|p| (p.to_path_buf(), identity(p))).filter(|(_, id)| id.is_some()).collect();
+        let watch: Vec<(PathBuf, FileId)> = paths.iter().filter_map(|p| Some((p.to_path_buf(), identity(p)?))).collect();
         let file = data_dir.and_then(|d| {
             let dir = procs_dir(d);
             std::fs::create_dir_all(&dir).ok()?;
@@ -227,9 +227,14 @@ mod tests {
         assert_eq!(listed.len(), 1);
         assert_eq!((listed[0]["kind"].as_str(), listed[0]["pid"].as_u64()), (Some("test"), Some(u64::from(std::process::id()))));
         assert!(me.gone().is_none());
-        // Removed and made again at the same path: another directory.
+        // Removed and made again at the same path: another directory (on Linux, often with the same inode). Where the
+        // filesystem can't tell (see fsid), removed only.
         std::fs::remove_dir(&ws).unwrap();
-        std::fs::create_dir(&ws).unwrap();
+        if fsid::tells_rebirth(d.path()) {
+            std::fs::create_dir(&ws).unwrap();
+        } else {
+            eprintln!("this filesystem doesn't tell a directory made again from the one that was there: removed only");
+        }
         let why = me.gone().map(str::to_string);
         assert!(why.as_deref().is_some_and(|w| w.contains("ws")), "{why:?}");
         assert!(!me.sleep(Duration::from_secs(60)), "it doesn't sleep on");

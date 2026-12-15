@@ -15,10 +15,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 /// A file's identity and version as the cache sees it (None: it doesn't exist).
-type Stamp = Option<(i64, i64, u64, u64)>;
+type Stamp = Option<(i64, i64, u64, mascc_stig_core::fsid::FileId)>;
 
 fn stamp(p: &Path) -> Stamp {
-    fs::metadata(p).ok().map(|m| (m.mtime(), m.mtime_nsec(), m.len(), m.ino()))
+    fs::metadata(p).ok().map(|m| (m.mtime(), m.mtime_nsec(), m.len(), mascc_stig_core::fsid::of(p, &m)))
 }
 
 /// Paths kept per workspace before the cache of that workspace starts over.

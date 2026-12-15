@@ -167,7 +167,7 @@ pub fn serve(o: &ServeOptions) -> std::io::Result<i32> {
 
 /// [`serve`], also stopping (exit 0) when `stop` fires or its sender is dropped: for embedding and tests.
 pub fn serve_until(o: &ServeOptions, stop: Option<tokio::sync::oneshot::Receiver<()>>) -> std::io::Result<i32> {
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    use std::os::unix::fs::PermissionsExt;
     if !project_ok(&o.project) {
         eprintln!("mascc board serve: project {:?}: a name of [a-z0-9][a-z0-9._-]*, at most 64 bytes", o.project);
         return Ok(EXIT_USAGE);
@@ -240,7 +240,9 @@ pub fn serve_until(o: &ServeOptions, stop: Option<tokio::sync::oneshot::Receiver
         tokio::net::UnixListener::bind(&sock)?
     };
     std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600))?;
-    let ino = std::fs::symlink_metadata(&sock)?.ino();
+    // The socket file's identity, to remove it at the end only if it is still ours: its inode and birth time (Linux
+    // may give a file made after ours was removed the same inode).
+    let ours = sock_id(&std::fs::symlink_metadata(&sock)?);
     let rev = main.store().head(main.tenant()).unwrap_or(0);
     let on = match &store_name {
         Some(n) => format!(", {n}"),
@@ -268,11 +270,17 @@ pub fn serve_until(o: &ServeOptions, stop: Option<tokio::sync::oneshot::Receiver
     }
     let code = rt.block_on(run(sh, listener, tcp, stop));
     drop(lock);
-    if std::fs::symlink_metadata(&sock).map(|m| m.ino()).ok() == Some(ino) {
+    if std::fs::symlink_metadata(&sock).map(|m| sock_id(&m)).ok() == Some(ours) {
         let _ = std::fs::remove_file(&sock);
     }
     rt.shutdown_timeout(Duration::from_millis(300));
     Ok(code)
+}
+
+/// A socket file's inode and birth time (None where the filesystem keeps none).
+fn sock_id(m: &std::fs::Metadata) -> (u64, Option<std::time::SystemTime>) {
+    use std::os::unix::fs::MetadataExt;
+    (m.ino(), m.created().ok())
 }
 
 /// The main board on the Postgres database `url`, and how the start line names it (the password hidden). Time is the
