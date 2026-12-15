@@ -16,6 +16,7 @@ mod context;
 mod format;
 #[cfg(feature = "awareness")]
 mod git;
+mod version;
 
 use std::io::Write;
 
@@ -119,8 +120,11 @@ const BOARD_COMMANDS: &[(&str, &str)] = &[
 #[cfg(not(feature = "board"))]
 const BOARD_COMMANDS: &[(&str, &str)] = &[];
 
+/// The commands of every build.
+const ALWAYS: &[(&str, &str)] = &[("version", "This build: its version, commit, target, the git it needs and finds, and its features (--json)")];
+
 fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    COMMANDS.iter().chain(BOARD_COMMANDS.iter())
+    COMMANDS.iter().chain(BOARD_COMMANDS.iter()).chain(ALWAYS.iter())
 }
 
 fn usage() -> String {
@@ -210,6 +214,10 @@ fn run(argv: &[String]) -> i32 {
     if matches!(cmd, "--version" | "-V") {
         println!("mascc {} ({})", env!("CARGO_PKG_VERSION"), env!("MASCC_BUILD_REV"));
         return 0;
+    }
+    // Needs no git, and reports the one it finds.
+    if cmd == "version" {
+        return version::run(&argv[1..]);
     }
     if cmd == "board" || cmd == "task" {
         eprintln!("mascc: this mascc was built without the board (cargo feature `board`)");

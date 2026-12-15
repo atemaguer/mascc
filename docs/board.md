@@ -149,9 +149,9 @@ Postgres support is a build option, so an ordinary build carries no database cli
 cargo build --release -p mascc-cli --features postgres
 ```
 
-For a Linux machine or an image that builds nothing, `FEATURES=postgres scripts/release-linux.sh` makes
-`mascc-<version>-linux-<arch>-postgres.tar.gz` for x86_64 and aarch64 (glibc 2.34 or newer, no libpq or OpenSSL
-needed; docs/release.md, "With Postgres").
+For a Linux machine or an image that builds nothing, `scripts/release.sh <version> --features postgres` makes
+`mascc-<version>-<target>-postgres.tar.gz` for macOS and static Linux, x86_64 and aarch64 (no libpq or OpenSSL
+needed; docs/install.md, "A build with Postgres").
 
 Then give the server a database URL, with `--database` or, to keep the password off the command line, the
 environment variable `MASCC_BOARD_DATABASE`:
@@ -220,7 +220,7 @@ services:
     environment: { POSTGRES_USER: board, POSTGRES_PASSWORD: secret, POSTGRES_DB: mascc }
     healthcheck: { test: ["CMD", "pg_isready", "-U", "board", "-d", "mascc"], interval: 2s, retries: 30 }
   board:
-    image: my-image-with-mascc-postgres   # the -postgres release archive installed in it (docs/release.md)
+    image: my-image-with-mascc-postgres   # the -postgres archive installed in it (docs/install.md)
     environment:
       MASCC_BOARD_DATABASE: postgres://board:secret@postgres:5432/mascc?schema=board&sslmode=disable
       MASCC_HOME: /var/lib/mascc

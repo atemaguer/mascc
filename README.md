@@ -67,7 +67,7 @@ Both settings work on one machine, across several machines joined to one coordin
 
 ```bash
 git clone https://github.com/atemaguer/mascc.git && cd mascc
-cargo install --path crates/cli   # puts `mascc` in ~/.cargo/bin
+cargo install --path crates/cli   # puts `mascc` in ~/.cargo/bin (or a release binary: docs/install.md)
 
 cd /path/to/your/repository
 mascc setup          # once: hooks for the harnesses it finds, and a default policy
@@ -119,7 +119,7 @@ The suite:
 - [crates/README.md](crates/README.md): the code, laid out by tool.
 - [spec/](spec/README.md): the contracts of both tools (normative).
 - [docs/sdk.md](docs/sdk.md): mascc from code: stig as a library (Rust, TypeScript, Python) and the board's clients (TypeScript, Python).
-- [docs/release.md](docs/release.md): Linux binaries of `mascc` for machines that build nothing.
+- [docs/install.md](docs/install.md): release binaries of `mascc` (macOS, static Linux): what a release holds, verifying and pinning one, what a host needs, `mascc version --json`.
 
 stig:
 - [docs/concepts.md](docs/concepts.md): how stig works and the words it uses.

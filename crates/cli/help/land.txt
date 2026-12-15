@@ -50,6 +50,7 @@ options:
   --poll <ms>         how often --wait tries again (default 2000)
   --no-defer          never defer: reject dirty reads, ignore reservations
   --record <commit>   record that the task's work landed in <commit> (with --task)
+                      (a commit not here yet: its full id, with --target)
   --task <key>        the task whose work --record records
   --repo <dir>        with --record: the repository (default MASCC_REPO, else this directory's)
   --json              machine-readable output

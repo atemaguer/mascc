@@ -1080,6 +1080,8 @@ fn the_json_output_of_the_reporting_commands_fits_their_schemas() {
     check("test-status.json", argv![cmd::TEST_STATUS, "--json", "npm test | tail"], main(), &[1]);
     check("setup-print.json", argv![cmd::SETUP, "--print", "--agent", "claude-code"], main(), &[0]);
     check("setup-print.json", argv![cmd::SETUP, "--print", "--agent", "codex"], main(), &[0]);
+    let version = check("version.json", argv!["version", "--json"], main(), &[0]);
+    assert_eq!(version["git"]["ok"], json!(true), "{version}");
 }
 
 // TS: 'status --json fits its schema in a repository where mascc is not enabled'

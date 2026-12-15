@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "version.json",
+  "title": "mascc version --json",
+  "description": "This build of mascc (spec/cli.md \"mascc version\"). The keys are a contract: a host reads them at start (docs/install.md).",
+  "type": "object",
+  "required": ["version", "commit", "built", "target", "store_schema", "log_format", "min_git", "git", "features"],
+  "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+", "description": "The workspace's version (Cargo.toml)." },
+    "commit": { "type": "string", "minLength": 1, "description": "The commit it was built from: the full id (with -dirty for uncommitted changes), or unknown outside a git checkout." },
+    "built": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", "description": "When: SOURCE_DATE_EPOCH of the build, else the commit's time (UTC); null when neither was known." },
+    "target": { "type": "string", "minLength": 1, "description": "The Rust target triple (aarch64-apple-darwin, x86_64-unknown-linux-musl, ...)." },
+    "store_schema": { "type": ["integer", "null"], "description": "The store's schema version (state.db's user_version); null in a build without awareness." },
+    "log_format": { "type": ["string", "null"], "description": "The format of the host logs `mascc sync` exchanges (mascc-log/1); null in a build without awareness." },
+    "min_git": { "type": ["string", "null"], "pattern": "^[0-9]+\\.[0-9]+$", "description": "The oldest git mascc runs with; null in a build without awareness (it runs no git)." },
+    "git": {
+      "type": "object",
+      "required": ["found", "version", "ok"],
+      "properties": {
+        "found": { "type": "boolean", "description": "There is a git on PATH." },
+        "version": { "type": ["string", "null"], "description": "Its version (2.39.5); null when none was found or it could not be read." },
+        "ok": { "type": "boolean", "description": "It is min_git or newer." }
+      },
+      "additionalProperties": false
+    },
+    "features": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+      "description": "The capabilities a host may depend on, sorted; each a stable name (docs/install.md \"Features\")."
+    }
+  },
+  "additionalProperties": false
+}

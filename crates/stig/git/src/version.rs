@@ -58,8 +58,8 @@ impl std::fmt::Display for TooOld {
     }
 }
 
-/// The first `git` on PATH, as `Command::new("git")` finds it.
-fn git_on_path() -> Option<PathBuf> {
+/// The first `git` on PATH, as `Command::new("git")` finds it (`mascc version` reports whether there is one).
+pub fn git_on_path() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join("git")).find(|p| {
         use std::os::unix::fs::PermissionsExt;
