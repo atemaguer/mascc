@@ -1214,6 +1214,7 @@ dependencies = [
 name = "mascc-stig-store"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "mascc-kernel",
  "mascc-stig-core",
  "rusqlite",

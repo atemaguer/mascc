@@ -11,7 +11,7 @@
 //! 3. **push** in one push: this host's new log batch (a commit on `refs/mascc/hosts/<host>/log`, its parent the last
 //!    batch the remote has; an empty batch is the heartbeat, at most once per `sync.idle_interval` when nothing is new)
 //!    and the work-in-progress commits of its open attached works (`refs/mascc/wip/<workspace id>`, each a commit on the
-//!    one before, so every update is a create or a fast-forward; deleted at the work's end). No push is forced.
+//!    one before, so every update is a create or a fast-forward; deleted at the work's end). Normal exchange only fast-forwards. Explicit maintenance uses a lease.
 //!
 //! The objects database's refs are the remote's as last seen: a fetch, a push that succeeded, or the host's
 //! acknowledgement of a `--refs-out` (`--ack`, or a later `--refs-in` that shows the new values) move them. An export
@@ -364,7 +364,7 @@ fn fetch(ctx: &RepoContext, odb: &Path, t: &Transport) -> R<bool> {
     match t {
         Transport::Git { remote } => {
             let url = remote_url(ctx, remote).ok_or_else(|| SyncError::Msg(format!("the repository has no remote {remote:?} (sync.remote) to sync with")))?;
-            let mut args = vec!["fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", url.as_str()];
+            let mut args = vec!["fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", "--", url.as_str()];
             args.extend(FETCH_REFSPECS);
             let r = g_net(odb, &args, &[])?;
             if r.code != 0 {
@@ -643,8 +643,8 @@ pub fn adopt(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Adopted> {
             let min_hlc: i64 = db.one("SELECT COALESCE(MIN(hlc), 0) FROM event_log WHERE host = ?", [&host])?.unwrap_or(0);
             let shift = (max_hlc + 1 - min_hlc).max(0);
             let rows: Vec<(i64, Option<String>, String)> = {
-                let mut st = c.prepare("SELECT seq, work, body_json FROM event_log WHERE host = ? ORDER BY seq")?;
-                let v = st.query_map([&host], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
+                let mut st = c.prepare("SELECT seq, work, body_json, body_zlib FROM event_log WHERE host = ? ORDER BY seq")?;
+                let v = st.query_map([&host], |r| Ok((r.get(0)?, r.get(1)?, slog::read_body(r, 2)?)))?.collect::<Result<Vec<_>, _>>()?;
                 v
             };
             c.execute("UPDATE event_log SET seq = -seq WHERE host = ?", [&host])?;
@@ -653,7 +653,7 @@ pub fn adopt(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Adopted> {
                 let mut b: Value = serde_json::from_str(body).unwrap_or(Value::Null);
                 rename_ids(&mut b, &renamed);
                 c.execute(
-                    "UPDATE event_log SET seq = ?1, hlc = hlc + ?2, work = ?3, body_json = ?4 WHERE host = ?5 AND seq = ?6",
+                    "UPDATE event_log SET seq = ?1, hlc = hlc + ?2, work = ?3, body_json = ?4, body_zlib = NULL WHERE host = ?5 AND seq = ?6",
                     mascc_stig_store::rusqlite::params![seq + after, shift, work, mascc_stig_core::json::stringify(&b), host, -seq],
                 )?;
             }
@@ -1239,6 +1239,95 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
     fs::write(&tmp, bytes)?;
     fs::rename(&tmp, path)
+}
+
+/// Explicit maintenance only. Normal exchange never rewrites a published ref.
+pub fn compact(ctx: &RepoContext, db: &SqliteStore, remote: Option<&str>, identity: Option<&str>) -> R<Value> {
+    let _lock = Flock::try_take(&ctx.data_dir.join(LOCK_FILE)).ok_or(SyncError::Busy)?;
+    let host = checked_host(db)?;
+    let (rows, saved) = slog::compact(db, &host).map_err(|e| e.to_string())?;
+    let mut result = json!({"host": host, "packed": rows, "payloadBytesSaved": saved, "commitsRemoved": 0});
+    let Some(remote) = remote else { return Ok(result) };
+    check_identity(ctx, identity, remote, &host)?;
+    let odb = objects_dir(&ctx.data_dir)?;
+    let sid = store_id(db)?;
+    fetch(ctx, &odb, &Transport::Git { remote: remote.to_string() })?;
+    let reference = format!("refs/mascc/hosts/{host}/log");
+    let tip = rev(&odb, &reference).ok_or_else(|| SyncError::Msg("sync this host before compacting its remote log".into()))?;
+    if trailer(&odb, &tip, "Mascc-Store").as_deref() != Some(&sid) {
+        return Err("only the current publishing store can compact its remote log".to_string().into());
+    }
+    let history = g(&odb, &["log", "--first-parent", "--format=%H%x09%P%x09%(trailers:key=Mascc-Checkpoint,valueonly,separator=%x2C)%x09%s", &tip])?;
+    if history.code != 0 { return Err(history.err.into()); }
+    let mut pending = Vec::new();
+    let mut parent = None;
+    let mut to = 0i64;
+    for line in history.out.lines() {
+        let mut fields = line.splitn(4, '\t');
+        let c = fields.next().unwrap_or_default();
+        let parents = fields.next().unwrap_or_default();
+        if parents.contains(' ') { return Err("unexpected merge in host log".to_string().into()); }
+        let checkpoint = fields.next().unwrap_or_default();
+        let end = fields.next().and_then(batch_to).filter(|n| *n >= 0).ok_or_else(|| format!("invalid log subject at {c}"))?;
+        if checkpoint == "1" {
+            parent = Some(c.to_string());
+            to = end;
+            break;
+        }
+        pending.push((c, end));
+    }
+    if pending.len() < 2 { return Ok(result); }
+    // Pack the published bytes, never the local unfiltered log. Each segment
+    // stays a normal batch, readable by old clients and by sync adopt.
+    let mut lines = String::new();
+    let mut from = to;
+    let mut hlc = 0;
+    let mut written = 0;
+    for (i, &(c, end)) in pending.iter().rev().enumerate() {
+        let blob = g(&odb, &["cat-file", "blob", &format!("{c}:events.jsonl")])?;
+        if blob.code != 0 { return Err(blob.err.into()); }
+        let (owner, entries) = crate::log::parse_batch(&blob.out).map_err(|e| e.to_string())?;
+        let mut raw = blob.out.lines().filter(|l| !l.trim().is_empty());
+        let header: Value = serde_json::from_str(raw.next().unwrap_or_default()).map_err(|e| e.to_string())?;
+        if owner != host || header["format"] != crate::log::FORMAT || header["entries"] != entries.len() {
+            return Err(format!("unexpected host, count or format in {c}").into());
+        }
+        for (entry, line) in entries.iter().zip(raw) {
+            if to.checked_add(1) != Some(entry.seq) { return Err(format!("gap in {c} after {to}").into()); }
+            to = entry.seq;
+            hlc = hlc.max(entry.hlc);
+            lines.push_str(line);
+            lines.push('\n');
+        }
+        if header["to"] != to || end != to {
+            return Err(format!("wrong end sequence in {c}").into());
+        }
+        if lines.len() >= 4 * 1024 * 1024 || i + 1 == pending.len() {
+            let n = to - from;
+            let first = if n == 0 { to } else { from + 1 };
+            let header = json!({"format":crate::log::FORMAT,"host":host,"from":first,"to":to,"hlc":hlc,"entries":n});
+            let body = format!("{header}\n{lines}");
+            crate::log::parse_batch(&body).map_err(|e| e.to_string())?;
+            let id = write_blob(&odb, body.as_bytes())?;
+            let tree = mktree(&odb, &format!("100644 blob {id}\tevents.jsonl\n"))?;
+            let msg = format!("mascc log {host} to {to} ({n} entries)\n\nMascc-Host: {host}\nMascc-Store: {sid}\nMascc-From: {first}\nMascc-To: {to}\nMascc-Hlc: {hlc}\nMascc-Checkpoint: 1\n");
+            parent = Some(commit(&odb, &tree, &parent.as_deref().into_iter().collect::<Vec<_>>(), &msg, mascc_stig_core::clock::wall_ms())?);
+            written += 1;
+            from = to;
+            lines.clear();
+        }
+    }
+    if written >= pending.len() { return Ok(result); }
+    let new = parent.ok_or_else(|| "missing checkpoint".to_string())?;
+    let url = remote_url(ctx, remote).ok_or_else(|| "no git remote".to_string())?;
+    let lease = format!("--force-with-lease={reference}:{tip}");
+    let push = g_net(&odb, &["push", "--no-verify", &lease, "--", &url, &format!("{new}:{reference}")], &[])?;
+    if push.code != 0 { return Err(format!("checkpoint rejected, fetch and retry: {}", push.err).into()); }
+    update_refs(&odb, &format!("update {reference} {new} {tip}\n"))?;
+    result["commitsRemoved"] = json!(pending.len() - written);
+    result["previous"] = json!(tip);
+    result["checkpoint"] = json!(new);
+    Ok(result)
 }
 
 #[cfg(test)]

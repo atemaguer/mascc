@@ -33,7 +33,7 @@ backend. All analysis, warnings and delivery stay the local code they are.
 | Attach with no directory, host-supplied state, read versions (§11 item 6) | **built** |
 | One task key is one work across hosts: another host's attach continues the work, `workspace release --task` (review R9) | **built** (task-handoff) |
 | What a host system needs beyond (SuperTag's M3–M9): `land --record` of a commit not here yet, `--refs-in` as a git directory and bundles without the remote's history (`--have`), the store made at its first use under `MASCC_STORE`, hooks that never sync on their own, `sync adopt`, `sync remote-id`, `findings --all --hosts` | **built** (host-followups) |
-| Compaction, liveness, cleanup of dead hosts | *(planned: compaction-liveness)* |
+| Local packing and Git checkpoints | **built** (explicit maintenance). Liveness and cleanup of dead hosts remain planned. |
 | The database transport | *(later)* |
 
 ## 1. Model: one replicated log, local materialised stores
@@ -399,15 +399,14 @@ hook printed (`detail_json.delivered`) logged.
 
 ## 4. Layout on the git server
 
-All under `refs/mascc/`, which a normal clone doesn't fetch (mirrors and `clone --mirror` do copy it). Every update of
-these refs is a create, a fast-forward or (by its owner) a delete: no push is forced.
+All under `refs/mascc/`, which a normal clone doesn't fetch (mirrors and `clone --mirror` do copy it). Normal exchange creates, fast-forwards or deletes owned refs. Explicit log maintenance (§8) uses a lease.
 
 | Ref | Writer | What | State |
 |---|---|---|---|
 | `refs/mascc/hosts/<host>/log` | that host | commits, each a batch of events: a tree with one file, `events.jsonl` (§3 "Batches"); parent = the previous batch. Subject `mascc log <host> to <seq> (<n> entries)`; trailers `Mascc-Host`, `Mascc-Store` (the store that wrote it), `Mascc-From`, `Mascc-To`, `Mascc-Hlc`. Author and committer `mascc <mascc@localhost>`, dated when it was made: **the heartbeat** (an empty batch, `<n>` 0, when nothing is new and the last batch is older than `sync.idle_interval`) | **built** |
 | `refs/mascc/wip/<workspace id>` | the work's current host | in-progress content: a commit whose first parent is the work-in-progress commit (store.md §7.1's format: the state, its parent the base) and whose second is the ref's previous commit, so each update is a fast-forward. Trailers `Mascc-Host`, `Mascc-Store`. Deleted by its host once the work is over. None for a work under `sync.content: metadata` (§7): one it had is deleted | **built** (attached works) |
 | `refs/mascc/hosts/<host>/snapshot/<seq>` | that host | compaction: the host's state as of entry `<seq>`; its log continues from there in a new ref, never rewritten | *(planned: compaction-liveness)* |
-| `refs/mascc/locks/<hash of path>` | any host, CAS | holder (host, work, session), lease expiry; the only refs updated with `--force-with-lease` | *(planned: cas-locks)* |
+| `refs/mascc/locks/<hash of path>` | any host, CAS | holder (host, work, session), lease expiry; updated with `--force-with-lease` | *(planned: cas-locks)* |
 | `refs/mascc/reservations/<task>` | any host, CAS | as the store's reservation, with expiry | *(planned: cas-locks)* |
 | target branch | landing host, CAS | the landing itself (existing: `--force-with-lease`) | *(planned: distributed-landing)* |
 
@@ -736,13 +735,14 @@ and none is a new version of its files; no wip ref; the other host warns by line
 `a_reported_symbol_list_tells_another_host_of_a_signature_change`; mascc-stig-hooks `content.rs` unit tests (the
 reduction).
 
-## 8. Liveness, upkeep and footprint *(planned)*
+## 8. Liveness, upkeep and footprint
 
-- **Liveness.** A host whose log hasn't moved for `sync.host_timeout` (default 2 min) is down: its locks and
+- **Liveness (planned).** A host whose log hasn't moved for `sync.host_timeout` (default 2 min) is down: its locks and
   reservations can be taken over (they carry their expiry); its works count as paused, not abandoned, until
   `lease.abandon_attached_after` or their explicit end.
-- **Compaction.** A host snapshots its state every N events, or once a day, and rewrites its log ref to start there.
-  Readers that are behind refetch the snapshot.
+- **Lossless compaction.** `mascc sync compact` packs this host’s SQLite payloads in bounded transactions. Sequence numbers, clocks and revisions stay intact. Imported entries remain available to historical warning queries. No events expire.
+- **Git checkpoints.** With `--remote origin`, the same command also reads the already published batches since the last checkpoint, verifies their host, format, count and sequence, then combines them into ordinary `mascc-log/1` batches. Each segment ends at a batch boundary after approximately 4 MiB or at the tip. An input batch can be larger. The last previous checkpoint remains the parent of the first new segment. A first checkpoint starts a new root. The writer keeps each event line as published, including content reductions. It replaces only its own log ref with an explicit lease on the fetched tip and only if fewer commits result. A server that disallows the update can refuse it.
+- **Recovery.** Readers fetch the replacement log through the usual refspec and skip event sequences already applied. A fresh reader starts at the first segment. The log still grows with unique events. State-only snapshots, automatic scheduling and retention limits remain planned. See the [operator procedure](../docs/operations.md#compact-a-host-log).
 
 **Footprint on the shared server:**
 
@@ -751,7 +751,7 @@ reduction).
 | refs per host | a fixed set: `hosts/<host>/log` (and, planned, its `snapshot/<seq>` refs) | by their owner only *(planned: compaction-liveness)* |
 | wip refs | one per open work of the host | deleted at the work's end |
 | lock and reservation refs | one per held lock or reservation | deleted at release or takeover |
-| objects per interval | at most one log commit (one blob of the batch's events) and the changed wip commits (each with one commit on its ref), one push; an idle host one empty batch per `sync.idle_interval` | the log is compacted to a snapshot *(planned)* |
+| objects per interval | at most one log commit (one blob of the batch's events) and the changed wip commits (each with one commit on its ref), one push; an idle host one empty batch per `sync.idle_interval` | explicit checkpoints consolidate the log |
 | batch size | one line per event; a payload's long `tool_response` strings cut to 2048 bytes | — |
 
 Everything lives under `refs/mascc/`. A server that rejects unknown refs (rules, push protection) makes the sync fail
@@ -823,7 +823,7 @@ SQLite SQL), so it is not the first step.
   identity (`--remote-id`, `MASCC_REMOTE_ID`), never one made up; R4 no writes into a repository under `MASCC_STORE`;
   R5 the store's own object database; R7 `--refs-out` as `push.bundle` + `refs.json` `{ref, old, new}`, published only
   once acknowledged; R8 an exclusive sync lock (exit 75) and entry-sized apply transactions; R10 a `MASCC_MACHINE` that
-  is not the store's host is an error, `sync rehost` explicit; R14 no `alive` ref and no forced pushes (the log is the
+  is not the store's host is an error, `sync rehost` explicit; R14 no `alive` ref and no forced pushes during ordinary sync (the log is the
   heartbeat; wip refs are fast-forwarded); R15 turn end plus a slow timer for hosts that mint a credential per
   operation.
 

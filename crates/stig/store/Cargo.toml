@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+flate2 = "1"
 mascc-stig-core = { path = "../core" }
 mascc-kernel = { path = "../../shared/kernel" }
 rusqlite = { version = "0.43", features = ["bundled", "functions"] }

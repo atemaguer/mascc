@@ -38,9 +38,10 @@ class BoardServer:
     """One ``mascc board serve`` in a directory of its own. ``address`` is its socket (``unix:<path>``); ``stop`` and
     ``start`` restart it on the same store."""
 
-    def __init__(self, bin: str, project: str = PROJECT) -> None:
+    def __init__(self, bin: str, project: str = PROJECT, *, test_controls: bool = True) -> None:
         self.bin = bin
         self.project = project
+        self.test_controls = test_controls
         # A socket's path has a limit of about 100 bytes, and macOS's TMPDIR is long: /tmp when there is one.
         self.base = Path(tempfile.mkdtemp(prefix="mbpy-", dir="/tmp" if os.path.isdir("/tmp") else None)).resolve()
         self.home = self.base / "home"
@@ -66,7 +67,7 @@ class BoardServer:
         assert self.proc is None, "already started"
         self.starts += 1
         with open(self.stderr, "ab") as err:
-            self.proc = subprocess.Popen([self.bin, "board", "serve", "--project", self.project, "--test"],
+            self.proc = subprocess.Popen([self.bin, "board", "serve", "--project", self.project] + (["--test"] if self.test_controls else []),
                                          cwd=self.cwd, env=self.env(), stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=err)
         # The server makes its socket after it opened the store and prints one line when it listens.

@@ -9,6 +9,7 @@ usage: mascc sync --once [--transport git|command] [--command <program>] [--remo
        mascc sync adopt --force [--transport git|command] [--command <program>] [--remote <name|url>]
                         [--refs-in <bundle|dir|git dir>] [--remote-id <id>] [--repo <dir>] [--json]
        mascc sync remote-id <url> [--json]
+       mascc sync compact [--remote <name|url> [--remote-id <id>]] [--repo <dir>] [--json]
        mascc sync export [--host <host>] [--since <seq>] [--out <file>] [--content full|metadata] [--repo <dir>] [--json]
        mascc sync apply <batch>... [--repo <dir>] [--json]
 
@@ -31,6 +32,9 @@ travel through refs under refs/mascc/ of the shared remote.
           pushed are lost
   remote-id
           print the remote identity mascc derives from a URL (or a path)
+  compact  pack local log bodies losslessly. With --remote, also replace this
+           host’s published Git batches with replayable checkpoints under
+           a lease. Back up first. All events are retained.
   export  write this host's log (or, with --host, the entries of that host this
           store has) after --since as a batch: events.jsonl, a header line
           then one entry per line. To --out, else to stdout.

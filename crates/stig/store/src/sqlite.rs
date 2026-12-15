@@ -18,10 +18,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// The schema version this build writes.
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 20;
 
 /// Migrations to reach version N from N-1 (index N-1), as src/store.ts MIGRATIONS generates them.
-pub const MIGRATIONS: [&str; 19] = [
+pub const MIGRATIONS: [&str; 20] = [
     include_str!("../sql/v01.sql"),
     include_str!("../sql/v02.sql"),
     include_str!("../sql/v03.sql"),
@@ -41,6 +41,7 @@ pub const MIGRATIONS: [&str; 19] = [
     include_str!("../sql/v17.sql"),
     include_str!("../sql/v18.sql"),
     include_str!("../sql/v19.sql"),
+    include_str!("../sql/v20.sql"),
 ];
 
 /// The awareness schema's name as a kernel component.

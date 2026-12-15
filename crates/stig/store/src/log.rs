@@ -199,10 +199,10 @@ fn insert(db: &SqliteStore, e: &Entry) -> StoreResult<()> {
 
 /// The entries of `host` after `since`, in order, at most `limit`.
 pub fn entries(db: &SqliteStore, host: &str, since: i64, limit: i64) -> StoreResult<Vec<Entry>> {
-    let mut st = db.conn().prepare("SELECT host, seq, hlc, ts, kind, work, body_json FROM event_log WHERE host = ? AND seq > ? ORDER BY seq LIMIT ?")?;
+    let mut st = db.conn().prepare("SELECT host, seq, hlc, ts, kind, work, body_json, body_zlib FROM event_log WHERE host = ? AND seq > ? ORDER BY seq LIMIT ?")?;
     let rows = st
         .query_map(params![host, since, limit], |r| {
-            let body: String = r.get(6)?;
+            let body = read_body(r, 6)?;
             Ok(Entry { host: r.get(0)?, seq: r.get(1)?, hlc: r.get(2)?, ts: r.get(3)?, kind: r.get(4)?, work: r.get(5)?, body: serde_json::from_str(&body).unwrap_or(Value::Null) })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -575,4 +575,70 @@ pub fn import(db: &SqliteStore, e: &Entry) -> StoreResult<Imported> {
     }
     with_mode(Mode::Importing, || db.insert_txn_event(id, &kind, e.ts, detail))?;
     Ok(Imported { id, stale: false, moved_from })
+}
+
+const MAX_BODY: usize = 4 * 1024 * 1024;
+
+/// Read the paired body_json and body_zlib columns, including during adoption.
+pub fn read_body(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<String> {
+    let Some(bytes) = row.get::<_, Option<Vec<u8>>>(index + 1)? else { return row.get(index) };
+    unpack(&bytes).map_err(|e| rusqlite::Error::FromSqlConversionFailure(index + 1, rusqlite::types::Type::Blob, e.into()))
+}
+
+fn unpack(bytes: &[u8]) -> std::io::Result<String> {
+    use std::io::Read;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(bytes).take(MAX_BODY as u64 + 1).read_to_string(&mut text)?;
+    if text.len() > MAX_BODY {
+        return Err(std::io::Error::other("oversized packed log body"));
+    }
+    Ok(text)
+}
+
+/// Lossless local packing. Compress off the write path, then replace only unchanged
+/// rows in short transactions. Imported hooks stay queryable for delivery replay.
+pub fn compact(db: &SqliteStore, host: &str) -> StoreResult<(usize, usize)> {
+    use std::io::Write;
+    if host != store_host(db)? {
+        return Err(StoreError::Other("only the local log can be packed".into()));
+    }
+    let end = last_seq(db, host)?;
+    let (mut since, mut count, mut saved) = (0i64, 0usize, 0usize);
+    loop {
+        let mut page = Vec::new();
+        {
+            let mut st = db.conn().prepare("SELECT seq, body_json FROM event_log WHERE host=?1 AND seq>?2 AND seq<=?3
+                AND body_zlib IS NULL AND length(CAST(body_json AS BLOB)) BETWEEN 256 AND ?4 ORDER BY seq LIMIT 128")?;
+            let mut rows = st.query(params![host, since, end, MAX_BODY as i64])?;
+            let mut bytes = 0;
+            while let Some(row) = rows.next()? {
+                since = row.get(0)?;
+                let text: String = row.get(1)?;
+                bytes += text.len();
+                page.push((since, text));
+                if bytes >= MAX_BODY { break; }
+            }
+        }
+        if page.is_empty() { break; }
+        let mut packed = vec![];
+        for (seq, text) in page {
+            let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            let bytes = encoder.write_all(text.as_bytes()).and_then(|_| encoder.finish()).map_err(|e| StoreError::Other(e.to_string()))?;
+            if bytes.len() + 32 >= text.len() { continue; }
+            if unpack(&bytes).as_ref().ok() != Some(&text) {
+                return Err(StoreError::Other(format!("log verification failed at {host}:{seq}")));
+            }
+            packed.push((seq, text, bytes));
+        }
+        if packed.is_empty() { continue; }
+        let tx = db.conn().unchecked_transaction()?;
+        for (seq, text, bytes) in packed {
+            let n = tx.execute("UPDATE event_log SET body_json='null', body_zlib=?1 WHERE host=?2 AND seq=?3 AND body_json=?4 AND body_zlib IS NULL",
+                params![bytes, host, seq, text])?;
+            count += n;
+            saved += n * (text.len() - bytes.len() - 4);
+        }
+        tx.commit()?;
+    }
+    Ok((count, saved))
 }

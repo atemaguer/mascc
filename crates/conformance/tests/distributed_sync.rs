@@ -469,3 +469,59 @@ fn the_daemon_exchanges_every_interval() {
     let n: usize = git(&remote, &["rev-list", "--count", &format!("{first}..{later}")]).parse().unwrap();
     assert!((1..=6).contains(&n), "about one heartbeat per idle interval: {n}");
 }
+
+#[test]
+fn compact_preserves_export_and_catches_up_offline_and_fresh_hosts() {
+    let (sb, remote, base) = world();
+    let a = Host::new(&sb, &remote, "ha");
+    let b = Host::new(&sb, &remote, "hb");
+    let (dir, id) = a.attach("work", &base, "task");
+    let agent = a.agent("session", &dir, &id, "task");
+    agent.start();
+    agent.read("README.md");
+    a.sync(&[]);
+    b.sync(&[]);
+    for file in ["src/app.py", "docs/notes.txt"] {
+        agent.read(file);
+        a.sync(&[]);
+    }
+    let log = "refs/mascc/hosts/ha/log";
+    let count = || git(&remote, &["rev-list", "--count", log]);
+    let export = || {
+        let r = a.mascc(&["sync", "export"]);
+        assert_eq!(r.code, 0, "{}", r.stderr);
+        r.stdout
+    };
+    let before = export();
+    let local = a.mascc(&["sync", "compact", "--json"]);
+    assert_eq!(local.code, 0, "{}", local.stderr);
+    assert!(serde_json::from_str::<Value>(&local.stdout).unwrap()["packed"].as_i64().unwrap() > 0);
+    assert_eq!(count(), "3");
+    assert_eq!(export(), before);
+    // A remote that forbids replacing history must keep the original chain.
+    git(&remote, &["config", "receive.hideRefs", log]);
+    let refused = a.mascc(&["sync", "compact", "--remote", "origin"]);
+    assert_ne!(refused.code, 0);
+    assert_eq!(count(), "3");
+    git(&remote, &["config", "--unset", "receive.hideRefs"]);
+    for _ in 0..2 {
+        let r = a.mascc(&["sync", "compact", "--remote", "origin", "--json"]);
+        assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
+        assert_eq!(count(), "1");
+    }
+    let fresh = Host::new(&sb, &remote, "hc");
+    for _ in 0..2 {
+        for peer in [&b, &fresh] {
+            peer.sync(&[]);
+            assert_eq!(peer.sql("SELECT COUNT(*) AS n FROM event_log WHERE host='ha'")[0]["n"], a.last_seq());
+        }
+        agent.read("README.md");
+        a.sync(&[]);
+    }
+    let again = a.mascc(&["sync", "compact", "--remote", "origin"]);
+    assert_eq!(again.code, 0, "{}", again.stderr);
+    assert_eq!(count(), "2", "previous checkpoint plus the new one");
+    let late = Host::new(&sb, &remote, "hd");
+    late.sync(&[]);
+    assert_eq!(late.sql("SELECT COUNT(*) AS n FROM event_log WHERE host='ha'")[0]["n"], a.last_seq());
+}

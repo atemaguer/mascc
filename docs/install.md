@@ -224,6 +224,12 @@ tag on the built commit, with the four archives, `SHA256SUMS` and `manifest.json
 on `origin/main`, when the tag or the release exists already, when gh is not logged in, or with `--target`,
 `--features` or `--no-smoke`. `--dry-run` makes the same checks and prints the gh command instead of running it.
 
+### Rehearse without publishing
+
+After the workflow is on the default branch, choose **Actions → Release → Run workflow** on the candidate ref. Manual runs have no publication step, even on a tag. The workflow runs CI, builds four native archives, assembles the manifest and checksums, smoke-tests Linux, installs the assembled candidate with a local download fixture, rejects a damaged update and exercises recovery and a ten-minute board soak. Inspect the `release-evidence` artifact for manifest, checksums and resource samples. Review all jobs before tagging.
+
+On Apple silicon, run `scripts/release.sh 0.1.0 --target aarch64-apple-darwin --no-smoke` from a clean checkout, then `scripts/release/rehearse.sh dist/0.1.0`. Substitute the current workspace version. This covers one archive. Docker smoke tests require Linux archives.
+
 **Cutting a release** (CI does the building): bump `version` in `Cargo.toml`'s `[workspace.package]` (and
 `docs/changelog.md`), land it on `main`, then tag that commit and push the tag:
 
@@ -231,7 +237,7 @@ on `origin/main`, when the tag or the release exists already, when gh is not log
 git tag v0.1.0 <the landed commit> && git push origin v0.1.0
 ```
 
-The tag starts `.github/workflows/release.yml`: one job per target on GitHub's runners (`macos-14`, `macos-13`,
+The tag starts `.github/workflows/release.yml`: one job per target on GitHub's runners (`macos-15`, `macos-15-intel`,
 `ubuntu-24.04`, `ubuntu-24.04-arm`), each running `scripts/release.sh <version> --target <t> --build-only`, then one
 job that runs `scripts/release.sh <version> --assemble --publish --tag-exists`: it checks the archives, writes
 `SHA256SUMS` and `manifest.json`, smoke-runs the Linux binary, checks that the tag is the workspace's version and on

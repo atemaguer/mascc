@@ -71,11 +71,11 @@ fn every_version_migrates() {
 fn newer_store_is_refused() {
     let t = Temp::new();
     let c = old_store(&t.file(), 13);
-    c.execute_batch("PRAGMA user_version = 20").unwrap();
+    c.execute_batch("PRAGMA user_version = 21").unwrap();
     drop(c);
     let e = SqliteStore::open(&t.file(), StoreOptions::default()).err().expect("refused");
-    assert!(matches!(e, StoreError::Newer { version: 20, .. }));
-    assert!(e.to_string().contains("schema version 20, newer than this build's 19"), "{e}");
+    assert!(matches!(e, StoreError::Newer { version: 21, .. }));
+    assert!(e.to_string().contains("schema version 21, newer than this build's 20"), "{e}");
 }
 
 #[test]
@@ -653,4 +653,28 @@ fn works_of_one_task_key_on_two_hosts_are_never_warned_against_each_other() {
     assert!(s.enqueue_notification(&n(two, retry, "k4")).unwrap(), "a retry on one host is still told of its task's earlier work");
     assert!(s.enqueue_notification(&n(one, other, "k2")).unwrap(), "another task's work");
     assert!(s.enqueue_notification(&n(one, one, "k3")).unwrap(), "a work's own sessions (a shared checkout) still are");
+}
+
+#[test]
+fn packing_preserves_sequences_revisions_and_payloads_and_rejects_damage() {
+    let dir = Temp::new();
+    let db = open(&dir.file());
+    let host = log::store_host(&db).unwrap();
+    let body = serde_json::json!({"text": "repeated 🌍".repeat(500)});
+    for i in 1..=135 {
+        log::append(&db, "hook", None, i, &body).unwrap();
+    }
+    let revision = log::clock(&db).unwrap();
+    let (count, saved) = log::compact(&db, &host).unwrap();
+    assert_eq!(count, 135);
+    assert!(saved > 500_000);
+    assert_eq!(log::compact(&db, &host).unwrap(), (0, 0));
+    drop(db);
+    let db = open(&dir.file());
+    assert_eq!(log::clock(&db).unwrap(), revision);
+    assert_eq!(log::entries(&db, &host, 127, 20).unwrap().len(), 8);
+    assert!(log::entries(&db, &host, 0, 135).unwrap().iter().all(|e| e.body == body));
+    assert_eq!(log::append(&db, "hook", None, 136, &body).unwrap().seq, 136);
+    db.conn().execute("UPDATE event_log SET body_zlib=substr(body_zlib,1,12) WHERE seq=1", []).unwrap();
+    assert!(log::entries(&db, &host, 0, 1).is_err());
 }

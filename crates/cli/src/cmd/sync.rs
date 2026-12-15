@@ -47,6 +47,25 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         Ok(1)
     };
     match sub {
+        Some("compact") => {
+            if p.positionals.len() != 1 || p.values.keys().any(|k| !matches!(k.as_str(), "repo" | "json" | "remote" | "remote-id"))
+                || (p.has("remote-id") && !p.has("remote")) || p.str("remote").is_some_and(|r| r.is_empty() || r.starts_with('-')) {
+                return usage_error("compact accepts only --repo, --json and --remote <git remote> [--remote-id <id>]");
+            }
+            let Some((ctx, db)) = crate::context::require_enabled_for_host(p.str("repo"))? else { return Ok(1) };
+            match mascc_stig_hooks::sync::compact(&ctx, &db, p.str("remote"), p.str("remote-id")) {
+                Ok(report) => {
+                    if p.flag("json") {
+                        out(&format!("{}\n", pretty(&report)));
+                    } else {
+                        out(&format!("Packed {} entries, saved {} payload bytes, removed {} remote batch commits.\n",
+                            report["packed"], report["payloadBytesSaved"], report["commitsRemoved"]));
+                    }
+                    Ok(0)
+                }
+                Err(e) => fail(&e),
+            }
+        }
         Some("export") => {
             if p.positionals.len() > 1 {
                 return usage_error("export takes no file (use --out <file>)");

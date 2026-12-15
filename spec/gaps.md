@@ -154,8 +154,7 @@ Contract: every delivery checks, as the SDK does.
   little: a session's lifecycle). Contract: logged, applied as the session's.
 - **A command on another host's work changes nothing and says nothing** (`abort --txn` of a work of another host):
   the store leaves it as it is. Contract: the command says the work is another host's.
-- **The log is never compacted**: `event_log` grows with every event (a payload's long `tool_response` strings cut to
-  2048 bytes). Contract: compaction to a snapshot (distributed.md §8).
+- **Retention**. Explicit compaction preserves all events. State-only snapshots, automated expiry and a hard disk bound are still open (distributed.md §8).
 - **Only attached works' content travels** (`refs/mascc/wip/<id>` is pushed for open works in attached workspaces): a
   work in a `git-worktree` or `clone` workspace of another host has no content there, so warnings name its lines but
   don't quote them, and symbols are judged from the accesses alone. Contract: every kind's work in progress is pushed

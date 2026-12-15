@@ -528,6 +528,7 @@ Options: `--once`, `--transport`, `--command`, `--remote`, `--remote-id`, `--ref
   the store's identity, below: host and path, without user, scheme, port 22 or 443, a trailing `/` or `.git`; a local
   path's real path), so a host can give `MASCC_REMOTE_ID` the value mascc would derive. Needs no repository. `--json`:
   `{url, remoteId}`.
+- `mascc sync compact [--remote <name|url> [--remote-id <id>]] [--repo <dir>] [--json]` packs this host's local event bodies. An explicit Git remote also requests a leased rewrite of this host's published log ([distributed.md](distributed.md) §8). JSON returns `host`, `packed`, `payloadBytesSaved`, `commitsRemoved` and, on a ref update, `previous` and `checkpoint`. Exit 75 if sync is busy. Local packing can succeed before remote rejection. Retrying is safe.
 - `mascc sync export [--host <host>] [--since <seq>] [--out <file>] [--content full|metadata] [--repo <dir>] [--json]`:
   this store's host's log (with `--host`, the entries of that host this store has) after `--since` (default 0: all of
   it), each entry as its content policy lets it leave the host, as a batch: to

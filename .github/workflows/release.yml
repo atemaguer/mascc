@@ -5,6 +5,7 @@
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -24,7 +25,22 @@ jobs:
   verify:
     uses: ./.github/workflows/ci.yml
 
+  metadata:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: read
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: metadata
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
     name: build ${{ matrix.target }}
     strategy:
       fail-fast: true
@@ -55,7 +71,7 @@ jobs:
       - name: cargo-about
         run: cargo install --locked "cargo-about@$CARGO_ABOUT_VERSION" --features cli
       - name: Build and package
-        run: scripts/release.sh "${GITHUB_REF_NAME#v}" --target "${{ matrix.target }}" --build-only
+        run: scripts/release.sh "$VERSION" --target "${{ matrix.target }}" --build-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive-${{ matrix.target }}
@@ -64,9 +80,45 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  rehearse:
+    needs: [metadata, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: archive-*
+          path: dist
+          merge-multiple: true
+      - name: Assemble, install, reject a corrupt update and recover
+        run: |
+          scripts/release.sh "$VERSION" --assemble
+          scripts/release/rehearse.sh "dist/$VERSION"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - name: Soak the packaged binary
+        timeout-minutes: 15
+        run: |
+          tar -xzf "dist/$VERSION/mascc-$VERSION-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP" mascc
+          MASCC_BIN="$RUNNER_TEMP/mascc" uv run --locked --project sdk/python python scripts/soak.py | tee "$RUNNER_TEMP/soak.jsonl"
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: release-evidence
+          path: |
+            dist/*/SHA256SUMS
+            dist/*/manifest.json
+            ${{ runner.temp }}/soak.jsonl
+
   publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     name: assemble, smoke-run, publish
-    needs: [build, verify]
+    needs: [build, verify, rehearse]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

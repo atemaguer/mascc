@@ -108,8 +108,9 @@ Rules:
 | 17 | Distributed coordination's log (§9, [distributed.md](distributed.md), 2026-12-13): `meta.host` (the store's host: `$MASCC_MACHINE` of the migrating process, `mascc_machine()`, a function it defines); `txn.host` and `txn.host_id` (a work's global id; every row of an older version: the store's host and its own id), the unique index `txn_host_idx`, the trigger `txn_host_insert`, the view `txn_workspace` made again (with them); `revision.hlc` (the store's hybrid logical clock); table `event_log` (the log) with `event_log_rev_idx` and the revision trigger `event_log_rev_insert`; index `notification_delivered_rev_idx` (what one store transaction delivered). |
 | 18 | The content policy of a work ([distributed.md](distributed.md#7-content-policy), 2026-12-13): `txn.content`; the view `txn_workspace` made again. |
 | 19 | One task key is one work across hosts ([distributed.md](distributed.md#a-works-current-host-built), 2026-12-13): `txn.current_host`, `txn.current_hlc` (NULL in every row of an older version: the work's own host); the view `txn_workspace` made again. |
+| 20 | Lossless local compaction adds nullable `event_log.body_zlib`. Existing rows stay readable without packing. |
 
-## 4. Schema (version 19)
+## 4. Schema (version 20)
 
 Conventions for every table:
 
@@ -511,7 +512,8 @@ format and of applying it). (crates/stig/store `log.rs`; crates/stig/hooks `log.
 | `rev` | INTEGER | C | The revision of the store transaction that recorded (or applied) it: the rows its event recorded share it. Index `event_log_rev_idx`. |
 | `kind` | TEXT NOT NULL | C | `hook`, `txn` or `state` ([distributed.md](distributed.md) §3; `state`: a work's files under `sync.content: metadata`, §7). |
 | `work` | TEXT | C | The global id of the work it is about, when known. |
-| `body_json` | TEXT NOT NULL | C | The entry's body (distributed.md §3). |
+| `body_json` | TEXT NOT NULL | C | The entry's body (distributed.md §3), or the literal JSON `null` when packed. |
+| `body_zlib` | BLOB | C | When present, a gzip stream containing the original UTF-8 body, up to 4 MiB uncompressed. Use `sync export` for decoded entries. |
 
 An entry of this host is appended in the store transaction that records its event; an entry of another host is
 inserted in the transaction that applies it, so it is applied once. `MAX(seq)` of a host is this host's last entry,

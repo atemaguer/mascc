@@ -5,6 +5,9 @@ systems. This page lists what changes from one release to the next.
 
 ## Unreleased
 
+- Store schema 20 adds lossless local log packing. Stop old binaries and back up each store before upgrading. Older binaries refuse upgraded stores. Run [log maintenance](operations.md#compact-a-host-log) explicitly to pack local data or checkpoint the host’s Git log.
+- The Release workflow supports a manual rehearsal without publishing and checks recovery, installer integrity and subscriber load before tag publication.
+
 - Preview checks with `policy show --target <branch>`. Invalid policy in `show`, `validate`, `test`, `diff`, `branch`, workspace target resolution and explicit `worktree adopt` now exits 2. Automatic rejection reports keep their text and add structured findings.
 - Landing checks bound their captured output and escalate termination after a timeout. Watch queues and service subscriptions have limits. See [operations](operations.md).
 - SDK `observe` now participates in log exchange, including calls through the server.

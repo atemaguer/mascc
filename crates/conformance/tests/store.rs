@@ -155,13 +155,13 @@ fn a_schema_v1_store_is_migrated_to_the_current_schema_without_losing_data() {
     assert_eq!(user_version(&sb), json!(1));
     let r = sb.mascc(&argv![cmd::LOG, "--json"], &sb.main);
     assert_eq!(r.code, 0, "{}", r.stderr);
-    assert_eq!(user_version(&sb), json!(19)); // the current schema (19 since a work's current host, 2026-12-13)
+    assert_eq!(user_version(&sb), json!(20));
     let rows = sb.sql("SELECT tool_name, prompt_id FROM call WHERE call_key = 'k1'", &[]);
     assert_eq!(stable(&Value::Array(rows)), stable(&json!([{"tool_name": "Read", "prompt_id": null}])));
     let policies: Vec<Value> = sb.sql("SELECT policy FROM txn", &[]).iter().map(|x| x["policy"].clone()).collect();
     assert_eq!(policies, vec![json!("branch")]);
     assert_eq!(sb.mascc(&argv![cmd::LOG, "--json"], &sb.main).code, 0, "opening it again is a no-op");
-    assert_eq!(user_version(&sb), json!(19)); // the current schema (19 since a work's current host, 2026-12-13)
+    assert_eq!(user_version(&sb), json!(20));
 }
 
 // TS: 'a schema-v10 store (fixture): the finding ids of before 2026-11-17 are rewritten, with direction and violation'
@@ -171,7 +171,7 @@ fn a_schema_v10_store_the_finding_ids_of_before_2026_11_17_are_rewritten() {
     sb.load_store(&fixture_sql(10));
     let r = sb.mascc(&argv![cmd::LOG, "--json"], &sb.main);
     assert_eq!(r.code, 0, "{}", r.stderr);
-    assert_eq!(user_version(&sb), json!(19)); // the current schema (19 since a work's current host, 2026-12-13)
+    assert_eq!(user_version(&sb), json!(20));
     let got: Vec<(Value, Value)> = sb
         .sql("SELECT kind, detail_json AS d FROM notification ORDER BY id", &[])
         .into_iter()
@@ -236,7 +236,7 @@ fn a_schema_v11_store_is_migrated_old_rows_get_revisions_in_time_order() {
     assert_eq!(user_version(&sb), json!(11));
     let r = sb.mascc(&argv![cmd::LOG, "--json"], &sb.main);
     assert_eq!(r.code, 0, "{}", r.stderr);
-    assert_eq!(user_version(&sb), json!(19)); // the current schema (19 since a work's current host, 2026-12-13)
+    assert_eq!(user_version(&sb), json!(20));
     // Version 14 (the workspace model): the rows of an older store are this machine's git worktrees.
     let kinds: Vec<Value> = sb.sql("SELECT DISTINCT kind || ' ' || machine AS k FROM workspace", &[]).iter().map(|x| x["k"].clone()).collect();
     assert_eq!(kinds, vec![json!("git-worktree local")]);
