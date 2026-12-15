@@ -206,6 +206,31 @@ fn two_hosts_sync_through_one_remote_and_each_agent_is_warned_mid_turn_with_the_
     assert!(feed_ids(&ha).is_empty() && feed_ids(&hb).is_empty(), "delivered on both: ha {:?}, hb {:?}", feed_ids(&ha), feed_ids(&hb));
 }
 
+/// A host whose user git knows no identity of (a worker with a bare account and no `~/.gitconfig`): its log batches
+/// and its work in progress are pushed all the same, each a commit by `mascc <mascc@localhost>` (never a machine-local
+/// identity), and the other host applies them. spec/distributed.md §5; tests/no_git_identity.rs.
+#[test]
+fn a_host_with_no_git_identity_syncs_its_log_and_work_in_progress() {
+    let (sb, remote, base) = world();
+    sb.without_git_identity();
+    let (ha, hb) = (Host::new(&sb, &remote, "ha"), Host::new(&sb, &remote, "hb"));
+    let (da, ida) = ha.attach("attempt-a", &base, "t/alice");
+    let alice = ha.agent("s-alice", &da, &ida, "t/alice");
+    alice.start();
+    alice.read("docs/notes.txt");
+    alice.edit("docs/notes.txt", "the rate is 100", "the rate is 101");
+    let r = ha.sync(&[]);
+    assert_eq!(r["push"], "pushed", "{r:#}");
+    for name in ["refs/mascc/hosts/ha/log".to_string(), format!("refs/mascc/wip/{ida}")] {
+        assert!(has_ref(&remote, &name), "{name}: {:?}", mascc_refs(&remote));
+        let who = git(&remote, &["log", "-1", "--format=%an <%ae>%n%cn <%ce>", &name]);
+        assert_eq!(who, "mascc <mascc@localhost>\nmascc <mascc@localhost>", "{name}");
+    }
+    let r = hb.sync(&[]);
+    assert_eq!(r["applied"][0]["host"], "ha", "{r:#}");
+    assert_eq!(r["applied"][0]["last"].as_i64(), Some(ha.last_seq()), "{r:#}");
+}
+
 /// Every file under `dir` with its bytes: what would show any write.
 fn listing(dir: &Path) -> Vec<(String, Vec<u8>)> {
     let mut out = vec![];
@@ -403,7 +428,15 @@ fn a_second_sync_of_one_store_is_busy() {
     assert_eq!(r.code, 75, "{}{}", r.stdout, r.stderr);
     assert!(r.stderr.contains("another sync of this store is running"), "{}", r.stderr);
     drop(lock);
-    assert_eq!(ha.mascc(&["sync", "--once"]).code, 0);
+    // A process another test's thread spawned while the lock was open may hold its descriptor (inherited before it
+    // was marked close-on-exec) for as long as it runs: the lock is free once that one ends.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let mut r = ha.mascc(&["sync", "--once"]);
+    while r.code == 75 && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        r = ha.mascc(&["sync", "--once"]);
+    }
+    assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
 }
 
 /// Without `--once`, `mascc sync` is the daemon: an exchange per `sync.interval`, until it is stopped.

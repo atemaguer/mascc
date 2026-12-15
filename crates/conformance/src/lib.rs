@@ -456,6 +456,8 @@ pub struct Sandbox {
     made: Cell<usize>,
     /// Whether mascc is set up in it (a clone can be made only then).
     set_up: Cell<bool>,
+    /// Whether mascc runs as a user with no git identity ([`Sandbox::without_git_identity`]).
+    no_git_identity: Cell<bool>,
 }
 
 impl Sandbox {
@@ -483,6 +485,7 @@ impl Sandbox {
             cleaned: Cell::new(false),
             made: Cell::new(0),
             set_up: Cell::new(false),
+            no_git_identity: Cell::new(false),
         };
         if kinds::with_clones() {
             // Publish at every write, unless the test sets its own interval (tests/detached.rs needs a long one).
@@ -620,6 +623,28 @@ impl Sandbox {
         self.env.borrow_mut().remove(k);
     }
 
+    /// From now on, mascc runs as a user git knows no identity of (a CI runner's, a host's worker with a bare account):
+    /// no `GIT_AUTHOR_*`/`GIT_COMMITTER_*`/`EMAIL`, and a global git config that forbids guessing an email from the
+    /// host (`user.useConfigOnly`), so that git refuses to commit with the user's identity on every system (macOS
+    /// would make one from the account's full name and the host name). The test's own git (the harness's, the
+    /// agents' commits) keeps the fixed identity.
+    pub fn without_git_identity(&self) {
+        self.with_git_user_config("\tuseConfigOnly = true\n");
+    }
+
+    /// As [`Sandbox::without_git_identity`], but with an email and no name (an empty `user.name`): what a CI runner's
+    /// user has whose account has no full name. git refuses that too ("empty ident name").
+    pub fn with_git_email_only(&self, email: &str) {
+        self.with_git_user_config(&format!("\tuseConfigOnly = true\n\temail = {email}\n\tname =\n"));
+    }
+
+    fn with_git_user_config(&self, user: &str) {
+        let cfg = self.base.join("no-identity.gitconfig");
+        fs::write(&cfg, format!("[user]\n{user}")).expect("the git config");
+        self.set_env("GIT_CONFIG_GLOBAL", cfg.to_string_lossy());
+        self.no_git_identity.set(true);
+    }
+
     /// The extra environment of every mascc process.
     pub fn extra_env(&self) -> BTreeMap<String, String> {
         self.env.borrow().clone()
@@ -639,6 +664,11 @@ impl Sandbox {
         env.insert("NO_COLOR".into(), "1".into());
         env.insert("PATH".into(), sandbox_path().into());
         env.insert(env::DAEMON.into(), "off".into());
+        if self.no_git_identity.get() {
+            for k in ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"] {
+                env.remove(k);
+            }
+        }
         env.extend(self.env.borrow().iter().map(|(k, v)| (k.clone(), v.clone())));
         env.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
         env
