@@ -624,7 +624,12 @@ fn hooks_never_push_fetch_or_wait_when_no_sync_transport_is_configured() {
     // The same turn's end with a transport configured does wait for the lock (and then leaves the push to the sync).
     fs::write(state.join("policy.json"), serde_json::json!({"version": 1, "sync": {"transport": "git"}}).to_string()).unwrap();
     let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(state.join("sync.lock")).unwrap();
-    lock.try_lock().unwrap();
+    // alice's background work may hold the lock for a moment after the first one was dropped.
+    let until = Instant::now() + Duration::from_secs(30);
+    while let Err(e) = lock.try_lock() {
+        assert!(Instant::now() < until, "the sync lock stayed held: {e:?}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let bob = ha.agent("s-bob", &da, &ida, "t/alice");
     bob.start();
     let t2 = Instant::now();

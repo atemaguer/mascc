@@ -44,7 +44,7 @@ fn git_fetch_and_push_go_through_the_gateway_and_each_is_logged() {
 
     // Fetch what another pushed to the shared remote.
     git(&w.sb.main, &["push", "-q", &w.remote, "HEAD:refs/heads/from-coordinator"]);
-    let r = w.git_in(&s, &["fetch", "-q", "origin", "from-coordinator"], &work);
+    let r = w.fetch_in(&s, &["-q", "origin", "from-coordinator"], &work);
     assert_eq!(r.code, 0, "fetch: {}", r.stderr);
 
     // Each request is in the log: the clone, the push with its ref, the fetch.
@@ -240,7 +240,7 @@ fn without_its_gateway_a_sandbox_cant_fetch_and_its_events_queue() {
     drop(g);
     assert!(!w.socket(SANDBOX).exists(), "the gateway removes its socket when it stops");
 
-    let r = w.git_in(&s, &["fetch", "origin"], &clone);
+    let r = w.fetch_in(&s, &["origin"], &clone);
     assert_ne!(r.code, 0);
     assert!(r.stderr.contains("can't reach the gateway") && r.stderr.contains("ask the operator to start it"), "{}", r.stderr);
     let t0 = Instant::now();
@@ -259,6 +259,6 @@ fn without_its_gateway_a_sandbox_cant_fetch_and_its_events_queue() {
         std::thread::sleep(Duration::from_millis(200));
     }
     assert_eq!(calls(), 3, "the queued events were delivered once the gateway was back");
-    let r = w.git_in(&s, &["fetch", "-q", "origin"], &clone);
+    let r = w.fetch_in(&s, &["-q", "origin"], &clone);
     assert_eq!(r.code, 0, "{}", r.stderr);
 }

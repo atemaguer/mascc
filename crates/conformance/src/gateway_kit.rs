@@ -248,6 +248,21 @@ impl World {
         process::spawn(&argv, cwd, None, Some(&self.env_in(s)))
     }
 
+    /// `git fetch <args>` inside the sandbox, again while git refuses it for a ref lock: the sandbox's forwarding
+    /// process fetches the target after each landing too, and two fetches may meet on a remote-tracking ref's lock.
+    pub fn fetch_in(&self, s: &Inside, args: &[&str], cwd: &Path) -> Run {
+        let argv: Vec<&str> = std::iter::once("fetch").chain(args.iter().copied()).collect();
+        let mut r = self.git_in(s, &argv, cwd);
+        for _ in 0..20 {
+            if r.code == 0 || !r.stderr.contains("cannot lock ref") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            r = self.git_in(s, &argv, cwd);
+        }
+        r
+    }
+
     /// Make the sandbox's workspace with `mascc workspace new --kind sandbox <name> --gateway <socket>` in sandbox
     /// `s` (its directory `<s>/<name>`, branch `<name>`): its `--json`.
     pub fn new_sandbox(&self, s: &Inside, sock: &Path, name: &str) -> (PathBuf, Value) {

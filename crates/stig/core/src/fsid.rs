@@ -75,6 +75,8 @@ fn generation(p: &Path, m: &std::fs::Metadata) -> Option<i64> {
     let mut g: libc::c_long = 0;
     // SAFETY: FS_IOC_GETVERSION writes at most a long through the pointer, to `g`, which lives across the call.
     let r = unsafe { libc::ioctl(f.as_raw_fd(), libc::FS_IOC_GETVERSION, &mut g as *mut libc::c_long) };
+    // c_long is i64 on 64-bit Linux (the conversion is a no-op there) and i32 on 32-bit.
+    #[allow(clippy::useless_conversion)]
     (r == 0).then_some(i64::from(g))
 }
 
