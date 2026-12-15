@@ -230,16 +230,20 @@ class Hunk(_message.Message):
     def __init__(self, path: _Optional[str] = ..., header: _Optional[str] = ..., lines: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class EnvelopeWho(_message.Message):
-    __slots__ = ("agent", "user", "workspace", "branch")
+    __slots__ = ("agent", "user", "workspace", "branch", "host", "work")
     AGENT_FIELD_NUMBER: _ClassVar[int]
     USER_FIELD_NUMBER: _ClassVar[int]
     WORKSPACE_FIELD_NUMBER: _ClassVar[int]
     BRANCH_FIELD_NUMBER: _ClassVar[int]
+    HOST_FIELD_NUMBER: _ClassVar[int]
+    WORK_FIELD_NUMBER: _ClassVar[int]
     agent: str
     user: str
     workspace: str
     branch: str
-    def __init__(self, agent: _Optional[str] = ..., user: _Optional[str] = ..., workspace: _Optional[str] = ..., branch: _Optional[str] = ...) -> None: ...
+    host: str
+    work: str
+    def __init__(self, agent: _Optional[str] = ..., user: _Optional[str] = ..., workspace: _Optional[str] = ..., branch: _Optional[str] = ..., host: _Optional[str] = ..., work: _Optional[str] = ...) -> None: ...
 
 class EnvelopeWhy(_message.Message):
     __slots__ = ("task", "commit_message")

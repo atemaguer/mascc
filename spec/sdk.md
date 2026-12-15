@@ -96,7 +96,7 @@ What other transactions changed that this one read or calls, most severe first, 
 | `relevant` | boolean | False for a warning recorded but judged unable to affect the work. |
 | `read?` | `InvalidatedRead` | `{ path, symbol, via: 'read' \| 'call', lines, usePath?, versionRead, versionNow }`: the read or call this change invalidates, and the git blob ids (or target commit) of the version read and the new version (null when unknown). |
 | `createdAt` | number | ms since the epoch. |
-| `envelope?` | `Envelope` | What a diff cannot tell: who (`who`), why (`why`), its `state` and whether it is `active`, the reads and written lines it touches (`whyYou`), the `order` against this transaction's read and write, `merged`, `blocksLanding`, `todo`, `notOn` ([findings.md](findings.md) "What a warning carries"). Absent for a warning about this transaction's own work. |
+| `envelope?` | `Envelope` | What a diff cannot tell: who (`who`: `agent`, `user`, `workspace`, `branch`, and as data never in the text `host` and `work`, the host that continues the other work and its global id `<host>:<id>`, [distributed.md](distributed.md#another-hosts-work-in-a-warning)), why (`why`), its `state` and whether it is `active`, the reads and written lines it touches (`whyYou`), the `order` against this transaction's read and write, `merged`, `blocksLanding`, `todo`, `notOn` ([findings.md](findings.md) "What a warning carries"). Absent for a warning about this transaction's own work. |
 | `hunks`, `moreHunks` | `Hunk[]`, number | The hunks of the change that concern this transaction (`{ path, header, lines }`; a warning judged by names), and how many more the change has. |
 | `delivery` | string | `interrupt`, `digest` or `silent` (the policy's `signals.delivery`). |
 

@@ -111,6 +111,15 @@ def test_the_envelope_of_a_match_by_name_says_it_may_concern_the_agent() -> None
 
 
 
+def test_the_envelope_names_the_other_works_host_and_global_id_only_when_set() -> None:
+    who = {"agent": "alice", "user": None, "workspace": "attempt", "branch": None, "host": "ha", "work": "ha:7"}
+    e = mascc.Envelope.from_json({"who": who})
+    assert e.who.host == "ha" and e.who.work == "ha:7" and e.to_json()["who"] == who
+    # Unset (an older server, a warning with no work): left out, as the Rust SDK writes it.
+    local = mascc.EnvelopeWho.from_json({"agent": "alice"})
+    assert local.host is None and local.work is None and "host" not in local.to_json() and "work" not in local.to_json()
+
+
 def test_the_envelope_of_news_from_another_branch_names_the_target_it_is_not_on() -> None:
     from mascc._format import envelope_text
 

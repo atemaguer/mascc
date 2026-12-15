@@ -202,7 +202,7 @@ under `sync.content: full` and `metadata` alike (M11, SuperTag's two-host test):
   `MASCC_TASK`: before, such a work had no key on its own host, so its warnings named none, and their ids were keyed by
   the global id on one machine and by the task on another); `other.host`, the host that continues it now (§2 "A work's
   current host"; null for a released work); `other.work`, its global id `<host>:<id>`. The JSON envelope of
-  `status --warnings --json` has the same two in `who` (`host`, `work`). No agent-facing text names any of them.
+  `status --warnings --json` has the same two in `who` (`host`, `work`), and so has a `Warning`'s envelope in the gRPC API and the SDKs (`EnvelopeWho.host`, `.work`; Python `who.host`, `who.work`; TypeScript `who.host?`, `who.work?`), unset when the warning is about no work of the store. No agent-facing text names any of them. *Tests:* sdk/python `test_hosts.py`, sdk/typescript `hosts.test.ts` (two hosts through `mascc sync --once`, the SDK on each: the warning's envelope on hb names `ha` and `ha:<id>`).
 - **A hook run from the state repository records.** A host whose hooks run with the bare state repository as their
   directory (`MASCC_REPO`, `MASCC_WORKSPACE`, a generic event with no `cwd`) has them recorded as from any other
   directory. Before, a bare repository was taken for a git worktree whose link broke, and nothing was recorded, without

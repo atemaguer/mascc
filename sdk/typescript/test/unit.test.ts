@@ -19,7 +19,7 @@ import { Event as PbEvent, type EventsRequest, type EventsResponse } from '../sr
 import * as pb from '../src/gen/mascc/v1/mascc.js';
 import { LandOutcome, LandResult as PbLandResult, LeaseState, SyncSkipReason } from '../src/gen/mascc/v1/txn.js';
 import { formatWarnings, isWorkspaceId, Mascc, open, type Warning, type Workspace } from '../src/index.js';
-import { callError, errorDetail, ERROR_TYPE_URL, fromLand, fromLease, fromSync, toObservation } from '../src/wire.js';
+import { callError, errorDetail, ERROR_TYPE_URL, fromInvalidations, fromLand, fromLease, fromSync, toObservation } from '../src/wire.js';
 import { spawnSync } from 'node:child_process';
 import { assertNoRepositoryAround, gitWithin, mkdirWithin, within } from './guard.js';
 
@@ -113,6 +113,11 @@ test('conversions: the old JSON shapes (line ranges, unions, enums, null for abs
   assert.equal(f.path, null);
   assert.equal(f.other, null);
   assert.ok(!('symbols' in f) && !('callers' in f) && !('diff' in f), 'empty optional lists are left out');
+  // A warning's envelope: `who.host` and `who.work` (the other work's host and global id) only when the server set them.
+  const envelope = (who: { agent: string; host?: string; work?: string }) =>
+    fromInvalidations(pb.InvalidationsResponse.fromPartial({ warnings: [{ kind: 'ww', severity: 'high', text: 't', envelope: { who } }] }))[0]!.envelope!.who;
+  assert.deepEqual(envelope({ agent: 'alice', host: 'ha', work: 'ha:7' }), { agent: 'alice', user: null, workspace: null, branch: null, host: 'ha', work: 'ha:7' });
+  assert.deepEqual(envelope({ agent: 'alice' }), { agent: 'alice', user: null, workspace: null, branch: null });
 });
 
 // ---------------------------------------------------------------- a fake server
