@@ -234,6 +234,8 @@ pub fn report_states(ctx: &RepoContext, db: &SqliteStore, floor: &'static str) -
             "base": base,
             "files": serde_json::to_value(&files).unwrap_or(Value::Null),
             "content": CONTENT_METADATA,
+            // A state is kept and read apart from the log (`host-state/<id>.json`): it says its format itself.
+            "format": crate::log::log_format(),
         });
         let now = mascc_stig_core::clock::now_ms();
         db.with_tx(|db| {

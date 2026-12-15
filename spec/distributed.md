@@ -22,6 +22,7 @@ backend. All analysis, warnings and delivery stay the local code they are.
 |---|---|
 | Global work ids, the store's host, the hybrid logical clock, the per-host event log (schema 17) | **built** |
 | The log format: `hook` and `txn` entries, batches (`events.jsonl`), `mascc sync export` / `apply` as files | **built** |
+| Versions: the log format apart from the store's schema; a newer format stops its host's log until an upgrade, an unknown kind is skipped (§3 "Versions") | **built** |
 | Warning ids from task keys, else global ids | **built** |
 | Another host's work in a warning: the one-machine verdict in `full` and `metadata`, `other.task`/`host`/`work` | **built** (§2) |
 | The same verdict when a host applies another's log before its agent touches the lines; a call id is its session's | **built** (§2 "Applied before touched") |
@@ -257,7 +258,7 @@ logs, each once. An entry:
 | `seq` | its host's sequence number: 1, 2, 3, … in the order recorded, no gap |
 | `hlc` | its hybrid logical clock on its host |
 | `ts` | its wall time on its host (ms): the time of what it records |
-| `kind` | `hook` or `txn` |
+| `kind` | `hook`, `txn` or `state`; a reader skips a kind it doesn't know ("Versions" below) |
 | `work` | the global id of the work it is about, when known |
 | `body` | JSON, by kind (below) |
 
@@ -289,7 +290,8 @@ work, §2 "A work's current host", `""` when released). Every `txn_event` of a w
 whatever recorded it (the hook, a command, the background runner).
 
 **`state`** (§7): a work's files under `sync.content: metadata`, as its host computed them from the text it has:
-`{workspace: {id, kind, machine}, base, files: [{path, base, blob, hunks, symbols}], content: "metadata"}`.
+`{workspace: {id, kind, machine}, base, files: [{path, base, blob, hunks, symbols}], content: "metadata", format}`
+(`format`: the log format its host wrote it in, below: a state is kept, and read, apart from the log).
 `files` is a host-supplied state ([hooks.md](hooks.md) §12, §11 item 6): each file that differs from `base`, its blob
 ids and hunks, cumulative; `symbols` (when the file is in a language mascc parses): `changed` (the base's definitions
 whose signature it changed or that it removed: `{qualname, name, kind, change: "changed"|"removed", lines}`), `touched`
@@ -301,6 +303,8 @@ since its last report. Applying it keeps the state as the work's (`host-state/<w
 
 Entries of one host are applied in its order, each once: an entry at or below the last applied of its host is
 skipped; one after a gap stops the apply (the missing entries come first). A store never applies its own host's log.
+A batch of a newer log format than the build reads stops its host's log there; an entry of a kind it doesn't know is
+skipped (§3 "Versions").
 An entry of a host that no longer continues its work is stale and changes nothing (§2 "A work's current host"); one
 that takes the work over moves it to its host first.
 
@@ -337,6 +341,55 @@ directories on one repository; each applies the other's log; each store has the 
 their deliveries, that one machine has after the same steps), `an_abort_on_one_host_reaches_the_other_and_only_the_log_changes_a_foreign_work`, `a_landing_on_one_host_reaches_the_other_and_tells_its_works`,
 `a_batch_is_applied_in_order_and_never_to_its_own_host`; mascc-stig-store `tests.rs` (the migration, the clock, the
 work entries).
+
+### Versions (built)
+
+Hosts sharing a remote run different mascc releases. Two version numbers say what a release reads and writes, and
+they are separate:
+
+- the **store's schema version** (`PRAGMA user_version`, [store.md](store.md) §3; `mascc version`'s `store_schema`):
+  the local SQLite store's tables. It is the host's own business: it never leaves the host. A store of a newer schema
+  than the build is refused: every command exits 1 with `the mascc store <path> has schema version <n>, newer than
+  this build's <m>: it was written by a newer mascc; use that version`, and a hook logs that and records nothing
+  (conformance `store.rs` `a_store_written_by_a_newer_schema_is_refused`). An older store is migrated when opened.
+- the **log format** (contract; `mascc version`'s `log_format`, `mascc-log/<n>`): what the hosts exchange. Every
+  batch's header carries it (`"format": "mascc-log/<n>"`), and so does every `state` entry's body (`format`: `<n>`).
+  Today's format is **1**.
+
+**The rule** (MUST, for every change to what a batch or an entry holds): a change a reader of the previous format
+reads correctly keeps the format; anything such a reader would misread bumps it. Additive changes keep it: a new
+optional field (a reader ignores a field it doesn't know, and a field's absence must mean what it meant before), and
+a **new entry kind a reader may skip** (what the new kind says is lost on that reader, and nothing else it applies
+depends on it). A bump: a field that changes meaning, type or unit, a field a reader must now understand, an entry
+kind a reader must not skip, an entry that changes what an older kind means. A store's schema may change without the
+log's format changing, and the other way round.
+
+**Reading** (built):
+
+- A batch whose format is newer than the build reads (its header's, or a `state` entry's in it) is not applied, not
+  even in part, and nothing after it is skipped to: the apply of that host's log **stops at that batch**. The other
+  hosts' logs are applied, and this host's own is pushed, as usual. `mascc sync --once` says it once per host, on
+  stderr, `mascc sync: host <id> writes log format <n>; this mascc reads up to <m>: upgrade` (`--json`: `newerLogs:
+  [{host, format, reads, from}]`, `from` the batch's first entry), and exits 1; the daemon says it when the log
+  stops, not at every exchange after. `mascc status` says it (`host <id> writes log format <n>; this mascc reads up
+  to <m>: upgrade`; `--json`: `newerLogs`) until a build that reads the format is run: the store keeps the last
+  exchange's word (`meta` `log-newer:<host>`). After the upgrade, the next exchange applies that host's log from the
+  batch it stopped at, as if it had never stopped.
+- An entry of a kind the build doesn't know, in a batch of a format it reads, is **skipped and counted**: recorded as
+  applied in its host's order (the log goes on past it; an export of that host's entries still has it), nothing else
+  done (`unknown` in the apply's report).
+- `mascc sync apply` of a batch file of a newer format fails (exit 1) with the same sentence, nothing of it applied.
+- A build writes its own format; a host of a newer release reads every older format it has not dropped (a release
+  that drops one says so in its changelog). Today every build reads format 1.
+
+`MASCC_TEST_LOG_FORMAT=<n>` (tests only, no stability promise beyond the conformance suite): the process writes its
+batches and `state` entries as format `<n>` and reads up to it, as a release of that format would.
+
+*Tests:* conformance `log_format.rs` `a_batch_of_a_newer_log_format_stops_its_host_s_log_until_the_reader_is_upgraded`
+(three hosts; the stop, the message once, the other host's log applied and the own pushed, `status`, the resume
+after the upgrade), `an_entry_of_an_unknown_kind_is_skipped_and_counted_and_a_newer_batch_file_is_refused`;
+mascc-stig-hooks `log::tests`. Golden traces: their replay takes `schema_version`, `store_schema` and `log_format`
+values as `<version>` (crates/conformance/src/trace.rs), so a bump breaks no trace.
 
 **What a batch file does not carry**: another host's workspace content (the git backend carries it: §4's wip refs). A
 warning about another host's work names its lines, not its code: no quoted hunks, no symbol judgement beyond what the

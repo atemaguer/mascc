@@ -8,6 +8,12 @@
 //!
 //! A batch (`events.jsonl`) is a header line, `{"format": "mascc-log/1", "host", "from", "to", "hlc", "entries"}`,
 //! then one entry per line, in order (mascc-stig-store `log::Entry`).
+//!
+//! **Versions** (spec/distributed.md §3 "Versions"): the `1` of `mascc-log/1` is the log format, a number apart from
+//! the store's schema version. A batch of a format newer than this build reads is not applied, not even in part, nor
+//! skipped: the host's log stops at it ([`ApplyError::Newer`]) until this build is upgraded, and the next apply starts
+//! with it. An entry of a kind this build doesn't know, in a format it reads, is skipped and counted
+//! ([`Applied::unknown`]): new kinds a reader may skip keep the format.
 
 use crate::context::RepoContext;
 use crate::hook::{apply_forwarded, Forwarded};
@@ -18,8 +24,84 @@ use mascc_stig_store::rusqlite::params;
 use mascc_stig_store::{SqliteStore, Store, StoreResult};
 use serde_json::{json, Map, Value};
 
-/// The format of a batch's header.
+/// The log format this build writes, and the newest it reads (spec/distributed.md §3 "Versions"). Additive changes
+/// (a new optional field, a new entry kind a reader may skip) keep it; anything an older reader would misread bumps it.
+pub const LOG_FORMAT: i64 = 1;
+
+/// The format of a batch's header: `mascc-log/<LOG_FORMAT>` (`mascc version`'s `log_format`).
 pub const FORMAT: &str = "mascc-log/1";
+
+const FORMAT_PREFIX: &str = "mascc-log/";
+
+/// The log format of this process: [`LOG_FORMAT`], or `MASCC_TEST_LOG_FORMAT` (tests only: a positive number; the
+/// process writes its batches and `state` entries as that format and reads up to it, as a build of that format would).
+pub fn log_format() -> i64 {
+    mascc_stig_core::env::env_var("MASCC_TEST_LOG_FORMAT").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n > 0).unwrap_or(LOG_FORMAT)
+}
+
+/// A batch header's `format` for log format `n`.
+pub fn format_name(n: i64) -> String {
+    format!("{FORMAT_PREFIX}{n}")
+}
+
+/// The log format a batch header's `format` names (`mascc-log/<n>`); None: not a batch of mascc's log.
+pub fn format_of(name: &str) -> Option<i64> {
+    name.strip_prefix(FORMAT_PREFIX)?.parse::<i64>().ok().filter(|n| *n > 0)
+}
+
+/// A host's log written in a format newer than this build reads: its apply stops at the batch (`from`, its first
+/// entry), until this mascc is upgraded.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Newer {
+    pub host: String,
+    /// The batch's format.
+    pub format: i64,
+    /// The newest format this build reads.
+    pub reads: i64,
+    /// The first entry of the batch the apply stopped at.
+    pub from: i64,
+}
+
+impl Newer {
+    pub fn to_json(&self) -> Value {
+        json!({ "host": self.host, "format": self.format, "reads": self.reads, "from": self.from })
+    }
+}
+
+impl std::fmt::Display for Newer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "host {} writes log format {}; this mascc reads up to {}: upgrade", self.host, self.format, self.reads)
+    }
+}
+
+/// Why a batch was not applied (whole or in part).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ApplyError {
+    /// Its format is newer than this build reads: nothing of it applied.
+    Newer(Newer),
+    Msg(String),
+}
+
+impl std::fmt::Display for ApplyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ApplyError::Newer(n) => n.fmt(f),
+            ApplyError::Msg(m) => f.write_str(m),
+        }
+    }
+}
+
+impl From<String> for ApplyError {
+    fn from(m: String) -> Self {
+        ApplyError::Msg(m)
+    }
+}
+
+impl From<&str> for ApplyError {
+    fn from(m: &str) -> Self {
+        ApplyError::Msg(m.to_string())
+    }
+}
 
 /// A string of a logged payload's `tool_response` longer than this is cut: the log carries what the apply needs (the
 /// outcome, short outputs), not a file's whole text.
@@ -144,11 +226,14 @@ pub struct Applied {
     pub skipped: i64,
     /// The highest entry of the host applied in this store.
     pub last: i64,
+    /// Entries of a kind this build doesn't know (a newer host's, under a format it reads): skipped, counted as applied
+    /// in the host's order.
+    pub unknown: i64,
 }
 
 impl Applied {
     pub fn to_json(&self) -> Value {
-        json!({ "host": self.host, "applied": self.applied, "skipped": self.skipped, "last": self.last })
+        json!({ "host": self.host, "applied": self.applied, "skipped": self.skipped, "last": self.last, "unknown": self.unknown })
     }
 }
 
@@ -166,7 +251,7 @@ pub fn export(ctx: &RepoContext, db: &SqliteStore, host: Option<&str>, since: i6
     let n = es.len() as i64;
     let (from, to) = (es.first().map_or(since, |e| e.seq), es.last().map_or(since, |e| e.seq));
     let hlc = es.iter().map(|e| e.hlc).max().unwrap_or(0);
-    let mut text = json!({ "format": FORMAT, "host": host, "from": from, "to": to, "hlc": hlc, "entries": n }).to_string();
+    let mut text = json!({ "format": format_name(log_format()), "host": host, "from": from, "to": to, "hlc": hlc, "entries": n }).to_string();
     text.push('\n');
     for e in &es {
         text.push_str(&e.to_json().to_string());
@@ -175,43 +260,54 @@ pub fn export(ctx: &RepoContext, db: &SqliteStore, host: Option<&str>, since: i6
     Ok((text, n))
 }
 
-/// Read a batch: its host and entries, checked (one host, in order, no gap).
-pub fn parse_batch(text: &str) -> Result<(String, Vec<Entry>), String> {
+/// Read a batch: its host and entries, checked (one host, in order, no gap). A batch of a newer format than this
+/// process reads ([`log_format`]) is [`ApplyError::Newer`], its entries not read: its header's, or a `state` entry's
+/// own `format` (a state is kept, and read, apart from the log).
+pub fn parse_batch(text: &str) -> Result<(String, Vec<Entry>), ApplyError> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Value = serde_json::from_str(lines.next().ok_or("the batch is empty")?).map_err(|e| format!("the header is not JSON: {e}"))?;
-    if header.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err(format!("not a batch of mascc's log (its header's format is not {FORMAT:?})"));
-    }
+    let Some(format) = header.get("format").and_then(Value::as_str).and_then(format_of) else {
+        return Err(format!("not a batch of mascc's log (its header's format is not {FORMAT_PREFIX}<n>)").into());
+    };
     let host = header.get("host").and_then(Value::as_str).filter(|h| slog::valid_host(h)).ok_or("the header names no host")?.to_string();
+    let reads = log_format();
+    let newer = |format: i64| ApplyError::Newer(Newer { host: host.clone(), format, reads, from: header.get("from").and_then(Value::as_i64).unwrap_or(0) });
+    if format > reads {
+        return Err(newer(format));
+    }
     let mut es = vec![];
     for (i, l) in lines.enumerate() {
         let v: Value = serde_json::from_str(l).map_err(|e| format!("entry {} is not JSON: {e}", i + 1))?;
         let e = Entry::from_json(&v).map_err(|m| format!("entry {}: {m}", i + 1))?;
         if e.host != host {
-            return Err(format!("entry {} is of host {}, not of the batch's host {host}", i + 1, e.host));
+            return Err(format!("entry {} is of host {}, not of the batch's host {host}", i + 1, e.host).into());
         }
         if let Some(prev) = es.last().map(|p: &Entry| p.seq) {
             if e.seq != prev + 1 {
-                return Err(format!("entry {} has seq {} after {prev}: a batch has no gap", i + 1, e.seq));
+                return Err(format!("entry {} has seq {} after {prev}: a batch has no gap", i + 1, e.seq).into());
             }
         }
         es.push(e);
     }
     let n = header.get("entries").and_then(Value::as_i64);
     if n.is_some_and(|n| n != es.len() as i64) {
-        return Err(format!("the header says {} entries and the batch has {} (cut short?)", n.unwrap_or(0), es.len()));
+        return Err(format!("the header says {} entries and the batch has {} (cut short?)", n.unwrap_or(0), es.len()).into());
+    }
+    if let Some(f) = es.iter().filter(|e| e.kind == KIND_STATE).filter_map(|e| e.body.get("format").and_then(Value::as_i64)).max().filter(|f| *f > reads) {
+        return Err(newer(f));
     }
     Ok((host, es))
 }
 
 /// Apply another host's batch to this store, entry by entry, each once and in order: an entry at or below the last
 /// applied is skipped; one after a gap stops the apply (the entries missing must come first). A batch of this store's
-/// own host is refused: a host writes only its own log, and has it.
-pub fn apply(ctx: &RepoContext, db: &SqliteStore, text: &str) -> Result<Applied, String> {
+/// own host is refused: a host writes only its own log, and has it. A batch of a newer format is not applied at all
+/// ([`ApplyError::Newer`]); an entry of a kind this build doesn't know is skipped and counted.
+pub fn apply(ctx: &RepoContext, db: &SqliteStore, text: &str) -> Result<Applied, ApplyError> {
     let (host, es) = parse_batch(text)?;
     let own = slog::store_host(db).map_err(|e| e.to_string())?;
     if host == own {
-        return Err(format!("the batch is of this store's own host ({own}): a host applies only other hosts' logs"));
+        return Err(format!("the batch is of this store's own host ({own}): a host applies only other hosts' logs").into());
     }
     let mut out = Applied { host: host.clone(), ..Default::default() };
     for e in es {
@@ -221,7 +317,14 @@ pub fn apply(ctx: &RepoContext, db: &SqliteStore, text: &str) -> Result<Applied,
             continue;
         }
         if e.seq != last + 1 {
-            return Err(format!("entry {} of host {host} does not follow the last applied ({last}): apply the entries before it first", e.seq));
+            return Err(format!("entry {} of host {host} does not follow the last applied ({last}): apply the entries before it first", e.seq).into());
+        }
+        if !slog::KNOWN_KINDS.contains(&e.kind.as_str()) {
+            // A kind a newer host added, which a reader may skip (else the format would be newer): kept in the log, so
+            // the host's order goes on past it, and counted.
+            db.with_tx(|db| slog::record_applied(db, &e)).map_err(|m| format!("entry {} of host {host}: {m}", e.seq))?;
+            out.unknown += 1;
+            continue;
         }
         apply_entry(ctx, db, &e).map_err(|m| format!("entry {} of host {host}: {m}", e.seq))?;
         out.applied += 1;
@@ -352,4 +455,57 @@ fn apply_hook(ctx: &RepoContext, db: &SqliteStore, e: &Entry) -> Result<(), Stri
         at: Some(e.ts),
     };
     slog::with_applying(e.clone(), || apply_forwarded(ctx, db, &ws, &f)).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn batch(format: &str, entries: &[Value]) -> String {
+        let mut t = json!({ "format": format, "host": "ha", "from": 1, "to": entries.len(), "hlc": 1, "entries": entries.len() }).to_string();
+        t.push('\n');
+        for e in entries {
+            t.push_str(&e.to_string());
+            t.push('\n');
+        }
+        t
+    }
+
+    fn entry(seq: i64, kind: &str, body: Value) -> Value {
+        json!({ "host": "ha", "seq": seq, "hlc": seq, "ts": 1, "kind": kind, "work": null, "body": body })
+    }
+
+    #[test]
+    fn the_format_is_the_number_of_the_header_s_name() {
+        assert_eq!(format_name(LOG_FORMAT), FORMAT);
+        assert_eq!(format_of(FORMAT), Some(LOG_FORMAT));
+        assert_eq!(format_of("mascc-log/12"), Some(12));
+        assert_eq!(format_of("mascc-log/0"), None);
+        assert_eq!(format_of("mascc-log/x"), None);
+        assert_eq!(format_of("other/1"), None);
+    }
+
+    #[test]
+    fn a_batch_of_a_newer_format_is_not_read() {
+        let es = [entry(1, KIND_TXN, json!({}))];
+        assert!(parse_batch(&batch(FORMAT, &es)).is_ok());
+        match parse_batch(&batch(&format_name(LOG_FORMAT + 1), &es)) {
+            Err(ApplyError::Newer(n)) => {
+                assert_eq!((n.host.as_str(), n.format, n.reads, n.from), ("ha", LOG_FORMAT + 1, LOG_FORMAT, 1));
+                assert_eq!(n.to_string(), format!("host ha writes log format {}; this mascc reads up to {LOG_FORMAT}: upgrade", LOG_FORMAT + 1));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(parse_batch(&batch("not-mascc", &es)), Err(ApplyError::Msg(_))));
+    }
+
+    #[test]
+    fn a_state_entry_of_a_newer_format_stops_its_batch_and_an_unknown_kind_is_read() {
+        let newer = [entry(1, KIND_TXN, json!({})), entry(2, KIND_STATE, json!({ "format": LOG_FORMAT + 1 }))];
+        assert!(matches!(parse_batch(&batch(FORMAT, &newer)), Err(ApplyError::Newer(n)) if n.format == LOG_FORMAT + 1));
+        let current = [entry(1, KIND_STATE, json!({ "format": LOG_FORMAT })), entry(2, "later-kind", json!({}))];
+        let (_, es) = parse_batch(&batch(FORMAT, &current)).unwrap();
+        assert_eq!(es[1].kind, "later-kind");
+        assert!(parse_batch(&batch(FORMAT, &[entry(1, "Not A Kind", json!({}))])).is_err());
+    }
 }
