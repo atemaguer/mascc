@@ -16,7 +16,7 @@ import type * as pb from './gen/mascc/v1/mascc.js';
 import * as txn from './gen/mascc/v1/txn.js';
 import type { WatchEvent as PbWatchEvent } from './gen/mascc/v1/watch.js';
 import type {
-  AbortResult, AdaptItem, CheckRun, Finding, LandOutcome, LandResult, Lease, Lines, Observation, PeerVersion,
+  AbortResult, AdaptItem, CheckRun, Envelope, Finding, LandOutcome, LandResult, Lease, Lines, Observation, PeerVersion,
   PrepareResult, ServerStatus, SyncResult, SyncSkipReason, UncommittedRead, Warning, WarningFilter, Warnings, WatchEvent, Workspace,
 } from './types.js';
 
@@ -99,6 +99,14 @@ function linesFrom(l: txn.LineRange | undefined): Lines | null {
 /** Set `o[k] = v` when v is defined (the fields Rust skips when None). */
 function opt(o: Fields, k: string, v: unknown): void {
   if (v !== undefined) o[k] = v;
+}
+
+/** A warning's `envelope.who`: `host` and `work` only when set (as the Rust SDK's JSON). */
+function envelopeWho(w: txn.EnvelopeWho | undefined): Envelope['who'] {
+  const who: Envelope['who'] = { agent: nul(w?.agent), user: nul(w?.user), workspace: nul(w?.workspace), branch: nul(w?.branch) };
+  if (w?.host !== undefined) who.host = w.host;
+  if (w?.work !== undefined) who.work = w.work;
+  return who;
 }
 
 /** Set `o[k] = v` when the list is not empty (an optional list: an empty repeated field means none). */
@@ -186,7 +194,7 @@ function fromWarning(w: txn.Warning): Warning {
   if (w.envelope) {
     const e = w.envelope;
     out.envelope = {
-      who: { agent: nul(e.who?.agent), user: nul(e.who?.user), workspace: nul(e.who?.workspace), branch: nul(e.who?.branch) },
+      who: envelopeWho(e.who),
       why: { task: nul(e.why?.task), commitMessage: nul(e.why?.commitMessage) },
       state: nul(e.state),
       active: nul(e.active),

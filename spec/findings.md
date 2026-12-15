@@ -166,7 +166,7 @@ A live warning (about other uncommitted work) is judged as `warn.relevance` says
 
 | Field | What |
 |---|---|
-| `who` | `agent`, `user` (only when it is another user than the recipient's), `workspace` (its directory's name), `branch`; in the JSON envelope of `status --warnings --json`, data never in the text: `host` (the host that continues the work) and `work` (its global id `<host>:<id>`, [distributed.md](distributed.md#another-hosts-work-in-a-warning)), when the warning is about a work of the store |
+| `who` | `agent`, `user` (only when it is another user than the recipient's), `workspace` (its directory's name), `branch`; in the JSON envelope of `status --warnings --json` and the SDKs' `Warning` (gRPC `EnvelopeWho`), data never in the text: `host` (the host that continues the work) and `work` (its global id `<host>:<id>`, [distributed.md](distributed.md#another-hosts-work-in-a-warning)), when the warning is about a work of the store |
 | `why` | `task` (the other work's `MASCC_TASK`), `commitMessage` (the newest commit of its own; for landed work, the newest commit of the work the landing merged) |
 | `state` | `uncommitted`, `committed` (open work with commits of its own), `landed`, `dropped` (aborted); `active`: its session was seen in the last 10 minutes |
 | `whyYou` | the recipient's reads and written lines it touches: `{ path, lines, how, word }`, `how` one of `read`, `wrote`, `calls` (its code calls a changed function), and, matched by name only, `uses` (a line it wrote refers to a name of the change, `word`), `read-uses` (a line it read and then built on refers to one), `removes` (its own change removes the name the change adds a reference to; `lines` are in its base) |

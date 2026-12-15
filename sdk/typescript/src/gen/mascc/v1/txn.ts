@@ -281,7 +281,16 @@ export interface EnvelopeWho {
     | undefined;
   /** Its workspace (the directory's name) and branch. */
   workspace?: string | undefined;
-  branch?: string | undefined;
+  branch?:
+    | string
+    | undefined;
+  /**
+   * The host that continues the other work now (null for a released work) and its global id `<host>:<id>`, the same on
+   * every host whose store has it (spec/distributed.md §2 "Another host's work in a warning"). Data only: no
+   * agent-facing text names them. Set whenever the change is of a work (also one of this host).
+   */
+  host?: string | undefined;
+  work?: string | undefined;
 }
 
 /** Why: the other work's task and newest commit message. */
@@ -1979,7 +1988,14 @@ export const Hunk: MessageFns<Hunk> = {
 };
 
 function createBaseEnvelopeWho(): EnvelopeWho {
-  return { agent: undefined, user: undefined, workspace: undefined, branch: undefined };
+  return {
+    agent: undefined,
+    user: undefined,
+    workspace: undefined,
+    branch: undefined,
+    host: undefined,
+    work: undefined,
+  };
 }
 
 export const EnvelopeWho: MessageFns<EnvelopeWho> = {
@@ -1995,6 +2011,12 @@ export const EnvelopeWho: MessageFns<EnvelopeWho> = {
     }
     if (message.branch !== undefined) {
       writer.uint32(34).string(message.branch);
+    }
+    if (message.host !== undefined) {
+      writer.uint32(42).string(message.host);
+    }
+    if (message.work !== undefined) {
+      writer.uint32(50).string(message.work);
     }
     return writer;
   },
@@ -2044,6 +2066,22 @@ export const EnvelopeWho: MessageFns<EnvelopeWho> = {
             message.branch = reader.string();
             continue;
           }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.host = reader.string();
+            continue;
+          }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.work = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -2065,6 +2103,8 @@ export const EnvelopeWho: MessageFns<EnvelopeWho> = {
     message.user = object.user ?? undefined;
     message.workspace = object.workspace ?? undefined;
     message.branch = object.branch ?? undefined;
+    message.host = object.host ?? undefined;
+    message.work = object.work ?? undefined;
     return message;
   },
 };

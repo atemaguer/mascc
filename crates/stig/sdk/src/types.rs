@@ -558,6 +558,12 @@ pub struct EnvelopeWho {
     pub user: Option<String>,
     pub workspace: Option<String>,
     pub branch: Option<String>,
+    /// The host that continues the other work now (unset for a released work), and its global id `<host>:<id>`, the
+    /// same on every host whose store has it (spec/distributed.md §2 "Another host's work in a warning"). Data only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<String>,
 }
 
 /// Why: the other work's task and newest commit message.

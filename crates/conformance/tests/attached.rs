@@ -780,3 +780,54 @@ fn a_payload_cwd_may_spell_the_attached_directory_through_a_symlink() {
         assert_eq!(sb.mascc(&["abort", "--task", task], &sb.main).code, 0);
     }
 }
+
+/// The warnings `status --warnings --json` reads, delivered by asking (spec/cli.md `status`): exit 0, their paths.
+fn held_paths(sb: &Sandbox, args: &[&str], cwd: &Path, env: &[(&str, &str)]) -> Vec<String> {
+    let mut all = vec!["status", "--warnings", "--json"];
+    all.extend(args);
+    let r = sb.mascc_with(&all, cwd, None, env);
+    assert_eq!(r.code, 0, "status --warnings {args:?} in {}: {}{}", cwd.display(), r.stdout, r.stderr);
+    let v: Value = serde_json::from_str(&r.stdout).unwrap_or_else(|e| panic!("not JSON ({e}): {}", r.stdout));
+    let mut paths: Vec<String> = v["warnings"].as_array().unwrap().iter().filter_map(|w| w["path"].as_str().map(str::to_string)).collect();
+    paths.dedup();
+    paths
+}
+
+/// Spec cli.md `status --warnings`: in an attached directory (a `.git` of its host's, no repository of mascc's) the
+/// command finds the attached workspace as the hook does: by the directory alone, by `MASCC_REPO` and
+/// `MASCC_WORKSPACE`, or by `--task` (with `--repo`, from a directory of no repository), and reads the warnings queued
+/// for its work; asking delivers them. A directory in no workspace of `MASCC_REPO` is an error, not the main checkout's.
+#[test]
+fn status_warnings_reads_an_attached_work_s_queued_warnings() {
+    let files: &[(&str, &str)] = &[("a.txt", "one\ntwo\n"), ("b.txt", "one\ntwo\n"), ("c.txt", "one\ntwo\n")];
+    let sb = Sandbox::with(RepoOptions::new().files(files).workspaces(&["b"]));
+    let base = git(&sb.main, &["rev-parse", "main"]);
+    let dir = host_checkout(&sb, "attempt-1", &base);
+    let id = attach(&sb, &dir, &base, "warned")["id"].as_str().unwrap().to_string();
+    let tag = agent(&sb, "s1", &dir, &id, "warned");
+    tag.start();
+    for f in ["a.txt", "b.txt", "c.txt"] {
+        tag.edit(f, "one\n", "ONE\n");
+    }
+    let bob = ClaudeAgent::new(&sb, "bob", sb.wt("b")).env(env::AGENT, "bob");
+    bob.start();
+
+    // By the directory alone: no MASCC_REPO, no MASCC_WORKSPACE.
+    bob.edit("a.txt", "one\n", "One\n");
+    assert_eq!(held_paths(&sb, &[], &dir, &[]), ["a.txt"], "by the directory");
+    assert_eq!(held_paths(&sb, &[], &dir, &[]), Vec::<String>::new(), "asking delivered them");
+    // By MASCC_REPO and MASCC_WORKSPACE, as the host runs its agent (from any directory).
+    bob.edit("b.txt", "one\n", "One\n");
+    assert_eq!(held_paths(&sb, &[], &sb.base, &[("MASCC_REPO", sb.main.s()), ("MASCC_WORKSPACE", &id)]), ["b.txt"], "by MASCC_WORKSPACE");
+    // By the task, with --repo, from a directory of no repository.
+    bob.edit("c.txt", "one\n", "One\n");
+    assert_eq!(held_paths(&sb, &["--task", "warned", "--repo", sb.main.s()], &sb.base, &[]), ["c.txt"], "by --task");
+
+    // MASCC_REPO with a directory in none of its workspaces; a task with no work; --all.
+    let r = sb.mascc_with(&["status", "--warnings"], &sb.base, None, &[("MASCC_REPO", sb.main.s())]);
+    assert!(r.code == 1 && r.stderr.contains("is in no workspace of the repository"), "{}{}", r.stdout, r.stderr);
+    let r = sb.mascc(&["status", "--warnings", "--task", "nope", "--repo", sb.main.s()], &sb.base);
+    assert!(r.code == 1 && r.stderr.contains("task nope: no work recorded"), "{}{}", r.stdout, r.stderr);
+    let r = sb.mascc(&["status", "--warnings", "--all"], &sb.main);
+    assert_eq!(r.code, 1, "{}{}", r.stdout, r.stderr);
+}

@@ -194,29 +194,40 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         Cli::Exit(c) => return Ok(c),
         Cli::Run(p) => p,
     };
+    if p.str("task").is_some() && p.flag("all") {
+        eprint!("mascc status: --task and --all don't go together\n\n{USAGE}");
+        return Ok(1);
+    }
+    // The warnings of one workspace: this directory's, MASCC_WORKSPACE's, or the task's (an attached one included).
+    if p.flag("warnings") {
+        if p.flag("all") {
+            eprint!("mascc status: --warnings is for one workspace, not with --all\n\n{USAGE}");
+            return Ok(1);
+        }
+        return match warnings_target(p.str("task"), p.str("repo")) {
+            Err(why) => {
+                eprintln!("mascc status: {why}");
+                Ok(1)
+            }
+            Ok(None) => {
+                out(if p.flag("json") { "{\n  \"warnings\": []\n}\n" } else { "No warnings held for this workspace.\n" });
+                Ok(0)
+            }
+            Ok(Some((ctx, db, ws))) => held_warnings(&ctx, &db, &ws, p.flag("json"), p.flag("verbose")),
+        };
+    }
     // One work, or every open work, as a host or an operator reads them (from any directory of the repository).
     if p.str("task").is_some() || p.flag("all") {
-        if p.str("task").is_some() && p.flag("all") {
-            eprint!("mascc status: --task and --all don't go together\n\n{USAGE}");
-            return Ok(1);
-        }
-        if p.flag("warnings") {
-            eprint!("mascc status: --warnings is for this workspace, not with --task or --all\n\n{USAGE}");
-            return Ok(1);
-        }
         return crate::cmd::presence::run(p.str("task"), p.str("repo"), p.flag("json"));
     }
     if p.str("repo").is_some() {
-        eprint!("mascc status: --repo goes with --task or --all\n\n{USAGE}");
+        eprint!("mascc status: --repo goes with --task, --all or --warnings\n\n{USAGE}");
         return Ok(1);
     }
     let Some(ctx) = resolve_context(&cwd()) else {
         eprintln!("mascc: not inside a git repository");
         return Ok(1);
     };
-    if p.flag("warnings") {
-        return held_warnings(&ctx, p.flag("json"), p.flag("verbose"));
-    }
     let enabled = ctx.is_enabled();
     let home = PathBuf::from(std::env::var("HOME").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| "/".into()));
     let mut workspaces: Vec<Wt> = ctx
@@ -1009,18 +1020,99 @@ fn background_lines(report: &Value, c: &Colors, now: i64) -> Vec<String> {
     o
 }
 
+/// The repository, its store and the workspace whose warnings `status --warnings` reads, found as the hook finds the
+/// workspace of an event (spec/hooks.md "Which workspace"): the repository of `--repo`, else of `MASCC_REPO`, else of
+/// the current directory, else (a directory that is no repository where mascc is set up: an attached one, whose `.git`
+/// is its host's) the repository of the attachment the task, `MASCC_WORKSPACE` or the directory names; the workspace
+/// of `--task` (its work, else its attachment), else the one `MASCC_WORKSPACE` names, else the one containing the
+/// current directory. Ok(None): mascc is not set up there (no warnings). Err: why there is no such workspace.
+fn warnings_target(task: Option<&str>, repo: Option<&str>) -> Result<Option<(RepoContext, SqliteStore, mascc_stig_core::Workspace)>, String> {
+    let nonempty = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let given = repo.map(str::to_string).or_else(|| nonempty("MASCC_REPO"));
+    let ws_env = nonempty("MASCC_WORKSPACE");
+    let here = cwd();
+    let ctx = match &given {
+        Some(r) => Some(resolve_context(Path::new(r)).ok_or_else(|| format!("{r} is not inside a git repository"))?),
+        None => match resolve_context(&here) {
+            // An attached directory is found by its attachment, not by its own `.git` (its host's; under MASCC_STORE
+            // that one too reads as set up).
+            Some(c) if c.is_enabled() && (task.is_some() || ws_env.is_some() || c.workspace_of(&here).is_none_or(|w| w.kind != ATTACHED)) => Some(c),
+            found => attached_repository(task, ws_env.as_deref(), &here)?.or(found),
+        },
+    };
+    let Some(ctx) = ctx else { return Err("not inside a git repository".into()) };
+    if !ctx.is_enabled() || !ctx.db_path.exists() {
+        return Ok(None);
+    }
+    let db = crate::context::open_store(&ctx.db_path).map_err(|e| e.to_string())?;
+    let ws = if let Some(key) = task {
+        let work = crate::cmd::presence::txn_of_task(&db, key).map_err(|e| e.to_string())?;
+        match (mascc_stig_check::attached::attachment_of_task(&ctx, key), work) {
+            (Some(a), _) => a.workspace(),
+            (None, Some(t)) => t.workspace,
+            (None, None) => return Err(format!("task {key}: no work recorded and not attached in this repository")),
+        }
+    } else if let Some(id) = ws_env {
+        match db.find_workspace(&id).map_err(|e| e.to_string())? {
+            Some(row) => row.workspace,
+            None => return Err(format!("MASCC_WORKSPACE={id} is not a workspace of this repository")),
+        }
+    } else {
+        match ctx.workspace_of(&here) {
+            Some(ws) => ws,
+            // MASCC_REPO (or --repo) with a directory in none of its workspaces: none (never the main checkout's).
+            None if given.is_some() => return Err(format!("{} is in no workspace of the repository {}", here.display(), ctx.repo.workspace_root.display())),
+            None => ctx.here(),
+        }
+    };
+    Ok(Some((ctx, db, ws)))
+}
+
+/// The repository of the attachment on this machine that `task`, else `ws_id`, else the directory `dir` (in its root)
+/// names, among the stores mascc knows here: `MASCC_STORE`'s, else every repository's under `<home>/repos`. None: no
+/// attachment names it. Err: attachments of two repositories do (`--repo` says which).
+fn attached_repository(task: Option<&str>, ws_id: Option<&str>, dir: &Path) -> Result<Option<RepoContext>, String> {
+    let stores: Vec<PathBuf> = match mascc_stig_core::home::shared_store() {
+        Some(s) => vec![s],
+        None => std::fs::read_dir(mascc_stig_core::home::mascc_home().join("repos")).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default(),
+    };
+    let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let mut found: Vec<RepoContext> = vec![];
+    for store in stores {
+        for a in mascc_stig_git::attached::list(&store) {
+            let names = match (task, ws_id) {
+                (Some(t), _) => a.task == t,
+                (None, Some(id)) => a.id == id,
+                (None, None) => !a.no_dir && dir.starts_with(&a.root),
+            };
+            if !names || a.machine != mascc_stig_core::this_machine() {
+                continue;
+            }
+            let Some(ctx) = resolve_context(Path::new(&a.coordinator)).or_else(|| resolve_context(Path::new(&a.common_dir))) else { continue };
+            if !found.iter().any(|c| c.repo.common_dir == ctx.repo.common_dir) {
+                found.push(ctx);
+            }
+        }
+    }
+    match found.len() {
+        0 | 1 => Ok(found.pop()),
+        _ => Err(format!(
+            "attachments of {} repositories match ({}): say which with --repo or MASCC_REPO",
+            found.len(),
+            found.iter().map(|c| c.repo.workspace_root.display().to_string()).collect::<Vec<_>>().join(", ")
+        )),
+    }
+}
+
 /// `mascc status --warnings`: the warnings queued for the sessions of this workspace and not delivered, with their
 /// delivery level (spec/policy.md "signals"): `digest` ones (held for a natural break), those held by the session's
 /// ceiling on interruptions, and `silent` ones (moot ones are left out). Asking for them is a request: the `digest` and budget-held ones are delivered by it (they are
 /// not shown again); `silent` ones stay recorded.
-fn held_warnings(ctx: &RepoContext, json_out: bool, verbose: bool) -> crate::Result<i32> {
-    if !ctx.is_enabled() || !ctx.db_path.exists() {
-        out(if json_out { "{\n  \"warnings\": []\n}\n" } else { "No warnings held for this workspace.\n" });
-        return Ok(0);
-    }
-    let db = crate::context::open_store(&ctx.db_path)?;
-    let ws = ctx.workspace_at(ctx.here_root());
-    let policy = load_policy(Some(ctx.here_root()), &ctx.repo.common_dir).unwrap_or_else(|_| mascc_stig_core::policy::default_policy());
+fn held_warnings(ctx: &RepoContext, db: &SqliteStore, ws: &mascc_stig_core::Workspace, json_out: bool, verbose: bool) -> crate::Result<i32> {
+    // The policy of the workspace's directory, as the hook reads it (a directory not here: the repository's).
+    let root = Path::new(&ws.locator);
+    let root = if ws.is_here() && root.is_dir() { root } else { ctx.here_root() };
+    let policy = load_policy(Some(root), &ctx.repo.common_dir).unwrap_or_else(|_| mascc_stig_core::policy::default_policy());
     let now = mascc_stig_core::clock::now_ms();
     let rows: Vec<mascc_stig_core::NotificationRow> = {
         let mut st = db.conn().prepare(
@@ -1033,17 +1125,17 @@ fn held_warnings(ctx: &RepoContext, json_out: bool, verbose: bool) -> crate::Res
         }
         v
     };
-    let rows = mascc_stig_live::privacy::screen(&db, ctx, &ws.id, rows)?;
+    let rows = mascc_stig_live::privacy::screen(db, ctx, &ws.id, rows)?;
     let mut memo = mascc_stig_live::envelope::Memo::default();
     let mut list = vec![];
     let mut delivered = vec![];
     for n in &rows {
-        let (task, agent) = mascc_stig_live::signals::recipient_of(&db, n)?;
-        let (level, tier) = mascc_stig_live::signals::level_of(&db, &policy, n, task.as_deref(), agent.as_deref())?;
+        let (task, agent) = mascc_stig_live::signals::recipient_of(db, n)?;
+        let (level, tier) = mascc_stig_live::signals::level_of(db, &policy, n, task.as_deref(), agent.as_deref())?;
         if tier.moot.is_some() && level == "silent" {
             continue; // moot now: recorded only (the next delivery marks it so)
         }
-        let mut w = mascc_stig_live::txn::to_warning(&db, Some(ctx), n, &mut memo, now)?;
+        let mut w = mascc_stig_live::txn::to_warning(db, Some(ctx), n, &mut memo, now)?;
         w.delivery = level.to_string();
         w.tier = tier.effective().to_string();
         mascc_stig_live::txn::no_peek(&mut w, &policy);

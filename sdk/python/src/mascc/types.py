@@ -346,12 +346,16 @@ class Hunk(_Wire):
 
 @dataclasses.dataclass
 class EnvelopeWho(_Wire):
-    """Who did a change. ``user`` is set when it is another user than this work's."""
+    """Who did a change. ``user`` is set when it is another user than this work's. ``host``: the host that continues
+    the other work now (None for a released work); ``work``: its global id ``<host>:<id>``, the same on every host
+    whose store has it (a work of another host: ``host`` is not this one's). Data only: no text names them."""
 
     agent: Optional[str] = _wire("agent", default=None)
     user: Optional[str] = _wire("user", default=None)
     workspace: Optional[str] = _wire("workspace", default=None)
     branch: Optional[str] = _wire("branch", default=None)
+    host: Optional[str] = _wire("host", omit=True, default=None)
+    work: Optional[str] = _wire("work", omit=True, default=None)
 
 
 @dataclasses.dataclass

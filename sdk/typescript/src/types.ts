@@ -280,8 +280,12 @@ export interface Touch {
 
 /** What a warning carries besides its text and its diff. */
 export interface Envelope {
-  /** `user` is set when it is another user than this work's. */
-  who: { agent: string | null; user: string | null; workspace: string | null; branch: string | null };
+  /**
+   * `user` is set when it is another user than this work's. `host`: the host that continues the other work now (absent
+   * for a released work); `work`: its global id `<host>:<id>`, the same on every host whose store has it (a work of
+   * another host: `host` is not this one's). Data only: no text names them.
+   */
+  who: { agent: string | null; user: string | null; workspace: string | null; branch: string | null; host?: string; work?: string };
   why: { task: string | null; commitMessage: string | null };
   /** 'uncommitted', 'committed', 'landed' or 'dropped'. */
   state: string | null;

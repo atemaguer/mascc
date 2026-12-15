@@ -1,4 +1,5 @@
-usage: mascc status [--verbose] [--json] [--warnings]
+usage: mascc status [--verbose] [--json]
+       mascc status --warnings [--task <key>] [--repo <dir>] [--verbose] [--json]
        mascc status (--task <key> | --all) [--repo <dir>] [--json]
 
 examples:
@@ -25,12 +26,14 @@ options:
                 First a verdict ("Nothing blocks your landing; 2 warnings
                 from 1 other work."), then one line per warning under the
                 other work. With --verbose, each in full, and the silent
-                ones too, which stay recorded
+                ones too, which stay recorded. The workspace: the task's
+                with --task, else MASCC_WORKSPACE's, else this directory's
+                (an attached directory too, found by its attachment)
   --task <key>  one work of the task: its state (open, prepared, landed,
                 abandoned), agent and labels, the files it read and wrote,
                 its last activity and attach, the warnings queued for it
   --all         every open work of the repository, the same for each, and
                 each attached task with nothing recorded yet
-  --repo <dir>  with --task or --all: the repository (else MASCC_REPO, else
-                the current directory's)
+  --repo <dir>  with --task, --all or --warnings: the repository (else
+                MASCC_REPO, else the current directory's)
   -h, --help    show this help
