@@ -77,6 +77,7 @@ _CHANNEL_OPTIONS = [
     ("grpc.initial_reconnect_backoff_ms", 50),
     ("grpc.min_reconnect_backoff_ms", 50),
     ("grpc.max_reconnect_backoff_ms", 1000),
+    ("grpc.use_local_subchannel_pool", 1),  # each client its own connection, as in the TypeScript SDK
 ]
 _BACKOFF_MAX = 5.0
 # How long a retry waits, at most, for the channel's next attempt to connect: its longest backoff and its jitter (20%).

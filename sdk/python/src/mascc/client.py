@@ -94,6 +94,9 @@ CHANNEL_OPTIONS = [
     ("grpc.initial_reconnect_backoff_ms", 50),
     ("grpc.min_reconnect_backoff_ms", 50),
     ("grpc.max_reconnect_backoff_ms", 1000),
+    # Each client its own connection: by default gRPC shares one connection between a process's channels to the
+    # same target, and the server counts and tracks clients by their connection.
+    ("grpc.use_local_subchannel_pool", 1),
 ]
 
 
