@@ -34,9 +34,10 @@ jobs:
       - name: Unit tests
         # long_probes_in_clones_match_worktrees races real agents' timing (a warning must arrive before
         # another agent lands); hosted runners are too slow for it. It runs in local verification.
-        run: cargo test --release --locked --workspace --exclude mascc-conformance -- --skip long_probes_in_clones_match_worktrees
+        run: cargo test --release --locked --no-fail-fast --workspace --exclude mascc-conformance -- --skip long_probes_in_clones_match_worktrees
       - name: Conformance suite
-        run: cargo test --release --locked -p mascc-conformance
+        if: ${{ !cancelled() }}
+        run: cargo test --release --locked --no-fail-fast -p mascc-conformance
       - name: Trace replays
         run: target/release/mascc-bench trace replay crates/conformance/traces/*.trace.json
       - name: Keep the binary for the SDK tests
