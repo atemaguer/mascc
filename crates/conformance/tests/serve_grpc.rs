@@ -118,7 +118,7 @@ fn grpc_open_checks_the_options_when_the_connection_opens() {
     let req = pb::ReadRequest { txn: Some(a.clone()), target: "src/app.py".into(), isolation: None };
     assert_eq!(g_off.call(|mut c| async move { c.read(req).await }).unwrap_err().code(), "uncommitted-off");
     let req = pb::ReadRequest { txn: Some(a), target: "src/app.py".into(), isolation: None };
-    assert!(g.call(|mut c| async move { c.read(req).await }).is_ok(), "the default options read uncommitted code");
+    assert!(g.call(|mut c| async move { c.read(req).await }).is_ok(), "the default options read uncommitted changes");
 }
 
 #[test]

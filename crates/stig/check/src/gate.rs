@@ -157,7 +157,7 @@ pub struct WorkOpts<'a> {
 
 /// The landing's validation (its step 1), shared by `mascc land`, `mascc check` and `mascc prepare`: snapshot isolation
 /// (check_txn), the read-version rule's primary half (landing.reads: read-set), and the dependencies on other works'
-/// unlanded code. The caller opens the parse scope.
+/// unlanded changes. The caller opens the parse scope.
 pub fn validate_work(db: &Db, ctx: &RepoContext, txn: &TxnRow, policy: &Policy, target: &str, o: &WorkOpts) -> Result<Validation> {
     // At the isolation level the work began under (crate::policy_watch).
     let policy = &*crate::policy_watch::for_work(db, txn, policy)?;
@@ -195,7 +195,7 @@ pub fn validate_work(db: &Db, ctx: &RepoContext, txn: &TxnRow, policy: &Policy, 
             }
         }
     }
-    // Code built on another work's unlanded code, read (the SDK's read, a Read in its workspace) or shown in a warning.
+    // Code built on another work's unlanded changes, read (the SDK's read, a Read in its workspace) or shown in a warning.
     struct Added {
         f: String,
         text: String,

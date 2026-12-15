@@ -338,7 +338,7 @@ fn a_warning_that_shows_a_peers_code_is_an_uncommitted_read_an_abort_of_that_pee
     assert!(re("warned the agents of 1 work").is_match(&dropped.stdout), "{}", dropped.stdout);
     let after = alice.read("README.md");
     assert!(
-        re(&format!(r"txn #{bob_txn}, agent bob .* was aborted.*You read its uncommitted code: foo \(src/app\.py\)")).is_match(&after.context),
+        re(&format!(r"txn #{bob_txn}, agent bob .* was aborted.*You read its uncommitted changes: foo \(src/app\.py\)")).is_match(&after.context),
         "{}",
         after.context
     );

@@ -17,7 +17,7 @@ This file lists every command, its options, the working directory it acts on, it
 **Working directory.** Unless the caller names another repository, stig repository commands act on the Git repository containing the current directory. "This workspace" is the workspace that contains the current directory. All workspaces of one repository share one store (see [store.md](store.md)). A repository is *enabled* after `mascc setup` (its state directory exists).
 
 **Help.**
-- `mascc --help`, `mascc -h`, `mascc help`: the usage and the command list on stdout; exit 0.
+- `mascc --help`, `mascc -h`, `mascc help`: the usage, full name (Multi-agent System Concurrency and Coordination) and commands grouped by purpose on stdout; exit 0.
 - `mascc` with no argument: the same text on stdout; exit 1.
 - `mascc <command> --help` (or `-h`): the command's help on stdout; exit 0. It does nothing else.
 - `mascc --version` (or `-V`): `mascc <version> (<commit>)` on stdout, exit 0: the version of the workspace's `Cargo.toml` and the commit it was built from (the full id; `MASCC_BUILD_REV` when the build sets it, as scripts/release.sh does; else the checkout's HEAD, with `-dirty` when it had uncommitted changes; `unknown` outside a git checkout). A harness checks with it that the binary and its SDK come from the same commit. `mascc version` says more (below).
@@ -237,7 +237,7 @@ Options: `--uncommitted`, `--from`, `--context`, `--against`, `--stat`, `--name-
 Accepted but not in --help: `-h`, `--help`
 
 - `--help` starts with three examples for an agent (a symbol of one file, one work's change to a file, one work's files).
-- `--uncommitted` or `--from` is required. Without either: `mascc diff: only `mascc diff --uncommitted <path | symbol>` (other agents' unlanded code) and `mascc diff --from <work>` are supported; for your own changes, use git diff` on stderr, exit 1.
+- `--uncommitted` or `--from` is required. Without either: `mascc diff: only `mascc diff --uncommitted <path | symbol>` (other agents' unlanded changes) and `mascc diff --from <work>` are supported; for your own changes, use git diff` on stderr, exit 1.
 - At most one positional argument: a path (relative to the current directory), a symbol name, or `path:symbol` (the symbol of that file only: a bare name may be another file's symbol, or a branch's name). Warnings name a symbol in this form (`See their current code: \`mascc diff --uncommitted src/geo.py:area\``). No argument without `--from`: `mascc diff: give a path or symbol (`path:symbol` for a symbol of one file), or --from <work> for all of one work's changes; the other open works: <names>` and the usage, exit 1.
 - `--from <work>`: only the other work it names: its workspace (name or directory), branch, task key, an attached work's title, agent or `--for`, or an agent label of its sessions (case-insensitive), or its plain name. None matches: `mascc diff: no other open work matches '<work>' (a workspace, branch, task or agent): the other open works: <names>`, exit 1. Without a path: the files that work changed and has not landed (its copy differs from its integration branch's), one line each, `<path>:<lines> (+<added> -<removed>[, committed])` (`<lines>`: the changed line ranges of their copy, `4-6,9`), under its header with `; <n> files`, then ``Their change to a file: `mascc diff --uncommitted <path> --from <branch>` ``. A list shows no code: it is not recorded. `--json`: `{from, works: [{name, work, state, changedAt, against, files: [{path, lines: [[a, b]], insertions, deletions, state}]}]}`.
 - `--context <n>`: lines of context around each change (default 3).
@@ -285,7 +285,7 @@ Options: `--txn`, `--task`, `--repo`, `--target`, `--json`, `-h`, `--help`
 
 ### mascc abort
 
-Ends this workspace's open work (or `--txn`) without landing it. Releases its write locks and, by default, its task's reservation. Warns the agents that read its unlanded code.
+Ends this workspace's open work (or `--txn`) without landing it. Releases its write locks and, by default, its task's reservation. Warns the agents that read its unlanded changes.
 
 Options: `--txn`, `--task`, `--repo`, `--reason`, `--redo`, `--release`, `--json`, `-h`, `--help`
 Other names: `--uncommitted`

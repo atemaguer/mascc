@@ -310,7 +310,7 @@ that takes the work over moves it to its host first.
 - `txn`: the work is found by its global id (or as the work this store made for it from its host's hook entry before
   the id came), made if new, its workspace recorded (this store's repository), brought to its state then (branch,
   task key, status), and the event recorded as its host recorded it. Then what it means here, as on one machine: an
-  `abort` or `expire` warns the readers of its unlanded code and withdraws its undelivered warnings to others
+  `abort` or `expire` warns the readers of its unlanded changes and withdraws its undelivered warnings to others
   (`lease::reader_notices`); a `commit` tells this store's open works what the new target means for them
   (`land::notify_others`), for the works whose workspaces this store can reach.
 - `state`: kept as the work's state here (its `host-state/<workspace id>.json`), so its analyses read the work through

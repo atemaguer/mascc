@@ -42,7 +42,7 @@ This directory specifies mascc's public surface: what any build of mascc must do
 - **Finding**: a concurrency anomaly found by validation; each kind is a **rule** with a level (`error`, `warn`, `off`).
 - **Harness**: the coding-agent program that runs the hooks (Claude Code, Codex).
 - **State directory**: `$MASCC_HOME/repos/<name>-<key>/`, which holds the store (`state.db`) and the local policy.
-- **A peer's content source**: where mascc reads another work's files (its uncommitted code). Every such read goes
+- **A peer's content source**: where mascc reads another work's files (its uncommitted changes). Every such read goes
   through it: the code in live warnings, `mascc diff --uncommitted`, the SDK's `read`, the warnings about peeked code
   that changed again or was dropped, and `mascc check --live`. On one machine it is the peer's workspace on disk; a peer whose
   workspace is gone has no source, and its work counts as dropped. A peer whose workspace is on another machine

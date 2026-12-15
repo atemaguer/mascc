@@ -13,7 +13,7 @@ options:
   --oneline            one short line per call: id, workspace, tool, status, target
   --session <id>       only calls from sessions whose id starts with id
   --agent <name>       only calls of agents with this name (the session's label),
-                       kind (claude-code, codex) or subagent type, and their subagents
+                       kind (generic, claude-code, codex) or subagent type, and their subagents
   --workspace <w>       only calls in workspace w (basename or branch)
   --tool <name>        only calls of this tool (e.g. Edit)
   -- <path>...         only calls that accessed these files, or files under these

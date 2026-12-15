@@ -251,7 +251,7 @@ Indexes: `notification_pending_idx (recipient_session, delivered_at)`, `notifica
 
 ### `peek`, `peek_dep` — uncommitted reads (C)
 
-`peek` (v9): what an agent saw of another transaction's unlanded code. The text is kept because it is in no git object. A row of source `command` is a look and nothing more (the `peeked` event): no access (`access_id` NULL), no `peek_dep`, no reader notice when the other transaction is aborted or expires. The other sources are dirty reads.
+`peek` (v9): what an agent saw of another transaction's unlanded changes. The text is kept because it is in no git object. A row of source `command` is a look and nothing more (the `peeked` event): no access (`access_id` NULL), no `peek_dep`, no reader notice when the other transaction is aborted or expires. The other sources are dirty reads.
 
 | Column | Type | C/I | Meaning |
 |---|---|---|---|
@@ -390,7 +390,7 @@ CREATE INDEX txn_lease_idx ON txn(status, lease_expires_at);
   - a `txn_event` `expire` with detail `{ "reason": "lease_expired", "lease_expires_at": … }`;
   - its task's reservation released (`release_reason = 'lease_expired'`);
   - undelivered warnings about its changes withdrawn;
-  - the agents that read its unlanded code warned (`dirty_read`, high if their code uses what they read): ``txn #<id>, <who>, has expired: its owner stopped working on it, so it may not land. …``. Their dirty reads of it stay dirty reads (`rules.dirty_read` as for any open transaction).
+  - the agents that read its unlanded changes warned (`dirty_read`, high if their code uses what they read): ``txn #<id>, <who>, has expired: its owner stopped working on it, so it may not land. …``. Their dirty reads of it stay dirty reads (`rules.dirty_read` as for any open transaction).
   - `status` stays `open`.
 - **The `expired` state.** An open transaction is expired while its last `expire` event's revision is at least its `lease_rev`: `EXISTS (SELECT 1 FROM txn_event e WHERE e.txn_id = t.id AND e.kind = 'expire' AND e.rev >= COALESCE(t.lease_rev, 0))`. `mascc status --json` (`leases[].state`), `mascc check --json` (`transactions[].lease.state`) and the SDK (`txn.lease.state`) show `active`, `expired` or `none`. `mascc contention` does not count an expired transaction as active work.
 - **Write locks.** A write lock on a `deny`/`ask` path is held by an open transaction's writes (and writes in flight) made after its last `expire` event, by revision, while its holder was active within the lock's TTL (a path rule's `lease_ttl`, else `lease.ttl`) or is held (below). So an expiry releases the transaction's locks, and they are not given back when it becomes active again.

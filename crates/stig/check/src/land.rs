@@ -1881,7 +1881,7 @@ pub struct AbortOutcome {
 }
 
 /// `mascc abort` (src/sdk.ts abortTxn): the work ends as aborted, its write locks go, its task's reservation too unless
-/// `redo`, and every open work that read its unlanded code is warned (src/aborted.ts).
+/// `redo`, and every open work that read its unlanded changes is warned (src/aborted.ts).
 pub fn abort_txn(db: &Db, ctx: &RepoContext, txn: &TxnRow, reason: Option<&str>, redo: bool) -> Result<AbortOutcome> {
     let released = close_txn(db, ctx, txn, false, reason, !redo)?;
     let (readers, queued, _withdrawn) = in_tx(db, |db| Ok(mascc_stig_store::lease::reader_notices(db, txn.id, now_ms(), true)?))?;

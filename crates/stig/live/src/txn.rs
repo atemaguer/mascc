@@ -504,7 +504,7 @@ impl<'a> Work<'a> {
     }
 
     /// Reads of files inside other open works' workspaces: each file the other work changed and has not landed is a
-    /// read of its version (source 'read'), as the SDK's `read` is. Its unchanged files are nobody's unlanded code.
+    /// read of its version (source 'read'), as the SDK's `read` is. Its unchanged files are nobody's unlanded changes.
     fn record_reads_of_theirs(&self, txn_id: i64, call_id: i64, theirs: &[(String, String)], now: i64) -> StoreResult<()> {
         let open = self.db.list_txns(Some("open"), None)?;
         for (ws, path) in theirs {
@@ -1010,7 +1010,7 @@ pub fn render_rows(db: &SqliteStore, ctx: &RepoContext, policy: &Policy, rows: &
     Ok(out)
 }
 
-/// With `warn.uncommitted` false, a warning does not tell the agent to look at other work's uncommitted code.
+/// With `warn.uncommitted` false, a warning does not tell the agent to look at other work's uncommitted changes.
 pub fn no_peek(w: &mut Warning, policy: &Policy) {
     if !policy.warn.uncommitted {
         if let Some(e) = w.envelope.as_mut() {

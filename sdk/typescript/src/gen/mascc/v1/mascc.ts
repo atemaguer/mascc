@@ -331,7 +331,7 @@ export interface AbortResponse {
   txnId: number;
   /** Its task's reservation was released. */
   released: boolean;
-  /** The open transactions that read its unlanded code, warned. */
+  /** The open transactions that read its unlanded changes, warned. */
   readersWarned: number[];
 }
 
@@ -6517,7 +6517,7 @@ export const MasccService = {
       Buffer.from(InvalidationsResponse.encode(value).finish()),
     responseDeserialize: (value: Buffer): InvalidationsResponse => InvalidationsResponse.decode(value),
   },
-  /** Other transactions' uncommitted code for a file or a symbol. Errors: uncommitted-off, unsupported. */
+  /** Other transactions' uncommitted changes for a file or a symbol. Errors: uncommitted-off, unsupported. */
   read: {
     path: "/mascc.v1.Mascc/Read" as const,
     requestStream: false as const,
@@ -6793,7 +6793,7 @@ export interface MasccServer extends UntypedServiceImplementation {
   observe: handleUnaryCall<ObserveRequest, ObserveResponse>;
   /** Take the warnings queued for the transaction (each is delivered once). */
   invalidations: handleUnaryCall<InvalidationsRequest, InvalidationsResponse>;
-  /** Other transactions' uncommitted code for a file or a symbol. Errors: uncommitted-off, unsupported. */
+  /** Other transactions' uncommitted changes for a file or a symbol. Errors: uncommitted-off, unsupported. */
   read: handleUnaryCall<ReadRequest, ReadResponse>;
   /** Bring the target's landed work into the transaction's workspace. */
   sync: handleUnaryCall<SyncRequest, SyncResponse>;
@@ -6940,7 +6940,7 @@ export interface MasccClient extends Client {
     options: Partial<CallOptions>,
     callback: (error: ServiceError | null, response: InvalidationsResponse) => void,
   ): ClientUnaryCall;
-  /** Other transactions' uncommitted code for a file or a symbol. Errors: uncommitted-off, unsupported. */
+  /** Other transactions' uncommitted changes for a file or a symbol. Errors: uncommitted-off, unsupported. */
   read(request: ReadRequest, callback: (error: ServiceError | null, response: ReadResponse) => void): ClientUnaryCall;
   read(
     request: ReadRequest,

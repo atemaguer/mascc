@@ -12,7 +12,7 @@ the work started, and that the work depends on. Reports:
   ww           write-write conflict: you and the target (or, with --live, another
                workspace) changed the same lines since your snapshot; the change
                that lands first wins
-  stale_read   stale read: you read code the target (or another workspace) has since changed
+  stale_read   stale read: you read a file the target (or another workspace) has since changed
   write_skew   write skew. incoming: your changes use a symbol whose signature a
                concurrent change altered; outgoing: you change a function's signature,
                name or return, and the target has calls of it in the old form that

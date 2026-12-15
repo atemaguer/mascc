@@ -409,7 +409,7 @@ pub fn example_policy(local: bool) -> String {
         "  or a function it also changes; other files by lines) | names (a change near lines the agent read or",
         "  changed, or whose words appear in lines it wrote, in any file) | lines (every change to lines it read or changed).",
         "warn.uncommitted: true (warnings end with `mascc diff --uncommitted …`, which shows the other agent's",
-        "  uncommitted code) | false.",
+        "  uncommitted changes) | false.",
         "default_action: for paths no path rule matches. record (log only) | warn (tell the agent) |",
         "  deny (block the conflicting write) | ask (ask the user).",
         "lease.ttl: how long a piece of work stays open without activity of its session (then it is aborted),",

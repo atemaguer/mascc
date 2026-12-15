@@ -131,7 +131,7 @@ pub fn checkpoint_report(db: &Db, ctx: &RepoContext, r: &TxnReport) -> Result<Op
 }
 
 /// Validate `txn` against `target` (snapshot isolation, breaches, opaque Bash, the outgoing write skew, and the
-/// dependencies on other works' unlanded code), with the rules applied. `uncommitted_reads` false: the landing check
+/// dependencies on other works' unlanded changes), with the rules applied. `uncommitted_reads` false: the landing check
 /// judges those itself.
 pub fn check_txn(db: &Db, ctx: &RepoContext, txn: &TxnRow, target: &str, live: bool, modes: SiModes, uncommitted_reads: bool) -> Result<TxnReport> {
     crate::gitcache::scope(|| parse_scope(|| check_txn_scoped(db, ctx, txn, target, live, modes, uncommitted_reads)))

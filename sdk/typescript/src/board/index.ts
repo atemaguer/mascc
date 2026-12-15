@@ -1,11 +1,11 @@
-// The board for TypeScript (spec/board.md; in development): a client of `mascc board serve`'s gRPC service,
+// The board for TypeScript (spec/board.md): a client of `mascc board serve`'s gRPC service,
 // mascc.board.v1. Import it as `mascc/board`. It is separate from the stig API (`mascc`): it imports nothing of
 // it, and needs no git repository, no mascc state directory and no stig server.
 //
 //   import { connect } from 'mascc/board';
 //   const board = await connect('unix:/home/ada/.mascc/boards/demo/board.sock');
-//   const { item } = await board.post('dev', { kind: 'ask', to: 'ada', text: 'Which port?' });
-//   await board.tasks.run({ readyIn: 'dev' }, async ({ task, signal }) => work(task, signal));
+//   const { item } = await board.post('reports', { kind: 'ask', to: 'ada', text: 'Are the sales figures final?' });
+//   await board.tasks.run({ readyIn: 'reports' }, async ({ task, signal }) => work(task, signal));
 //   for await (const e of board.events(item.id)) console.log(e.type);
 
 export { connect, Board, Tasks, Schemas, Grants, BOARD_CLIENT_NAME } from './board.js';

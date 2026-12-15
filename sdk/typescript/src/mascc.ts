@@ -404,6 +404,9 @@ export class Mascc {
   }
 
   /**
+   * For custom agents, report reads, writes and searches with `txn.observe()` or send
+   * normalized events to the CLI with `mascc hook --agent generic`.
+   *
    * Hand a harness's hook payload (Claude Code's or Codex's hook input, as `mascc hook` reads it on stdin) to the
    * server, which runs the event as `mascc hook` would, with `options`' identity instead of an environment: no
    * process per event, and one server for every agent and user. The answer is what the hook would print (its
@@ -851,7 +854,7 @@ export class Transaction {
   }
 
   /**
-   * Other transactions' uncommitted code for a file (workspace-relative path) or a symbol, before it lands. Recorded as
+   * Other transactions' uncommitted changes for a file (workspace-relative path) or a symbol, before they land. Recorded as
    * a dirty read. Errors: `unsupported` (an isolation other than `read-uncommitted`); `uncommitted-off`; `closed`.
    */
   async read(target: string, o: ReadOptions = { isolation: 'read-uncommitted' }): Promise<UncommittedRead> {
@@ -915,7 +918,7 @@ export class Transaction {
 
   /**
    * Abort the newest open transaction, as `mascc abort`: write locks released, its task's reservation too unless
-   * `redo` (or the old `release: false`), and the transactions that read its unlanded code are warned.
+   * `redo` (or the old `release: false`), and the transactions that read its unlanded changes are warned.
    *
    * Errors: `no-transaction`; `closed`.
    */

@@ -52,8 +52,8 @@ The fields of a finding in `check --json` (`transactions[].findings[]`) and `lan
 | `other` | object \| null | yes | The other party. Keys, each optional: `commits` (full commit ids on the target), `txnId`, `sessionId`, `workspace` (where the other work is: its workspace's locator; for a git worktree, its root). null for `opaque`. |
 | `callIds` | integer[] | yes | This transaction's tool calls involved (ids in the store's `call` table). May be empty. |
 | `message` | string | yes | One line of English for people. Its wording is **not** part of the contract. |
-| `symbols` | string[] | no | Symbols involved, each `<name> (<facet>)`. Facets: `signature`, `body`, `signature+body`, `returns`, `new`, and for a read of unlanded code `read` (the SDK's `read`, a Read inside the other workspace) or `warning` (shown in a warning). |
-| `defPath` | string | no | The file that defines the symbol (`read_version_mismatch`, `dirty_read` from a read of unlanded code, `write_skew` outgoing). |
+| `symbols` | string[] | no | Symbols involved, each `<name> (<facet>)`. Facets: `signature`, `body`, `signature+body`, `returns`, `new`, and for a read of unlanded changes `read` (the SDK's `read`, a Read inside the other workspace) or `warning` (shown in a warning). |
+| `defPath` | string | no | The file that defines the symbol (`read_version_mismatch`, `dirty_read` from a read of unlanded changes, `write_skew` outgoing). |
 | `diff` | string[] | no | A short diff of the changed definition (`-old`, `+new` lines) (`read_version_mismatch`, `write_skew`). Shown with `check --verbose` and in `--json`; never in the message. |
 | `callers` | `{path, line, text}[]` | no | `write_skew` outgoing only: the calls on the target that use the old form. `line` is 1-based. |
 | `direction` | `"incoming"` \| `"outgoing"` | `write_skew` only | See `write_skew`. |

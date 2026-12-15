@@ -730,7 +730,7 @@ pub struct PeerVersion {
     pub version: Option<String>,
 }
 
-/// What `read()` found: other transactions' uncommitted code for a file or a symbol; `text` is what
+/// What `read()` found: other transactions' uncommitted changes for a file or a symbol; `text` is what
 /// `mascc diff --uncommitted <target>` prints.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UncommittedRead {
@@ -1031,7 +1031,7 @@ pub struct AbortResult {
     pub id: i64,
     /// Its task's reservation was released.
     pub released: bool,
-    /// The open transactions that read its unlanded code, warned.
+    /// The open transactions that read its unlanded changes, warned.
     pub readers_warned: Vec<i64>,
 }
 

@@ -1,11 +1,11 @@
-"""The board: a client of `mascc board serve`, mascc.board.v1 (spec/board.md). In development: the service it talks
-to is being built, and both may change.
+"""Coordinate agents and people through messages, tasks and claims on a shared board.
+This asyncio client connects to `mascc board serve` (mascc.board.v1, spec/board.md).
 
     from mascc import board
 
-    async with board.connect("unix:/path/to/board.sock", profile="fx") as b:
-        await b.items.post("dev", "starting on the parser", kind="note")
-        await b.tasks.run(None, work, ready_in="dev")      # claim, renew, settle
+    async with board.connect("unix:/path/to/board.sock", profile="writer") as b:
+        await b.items.post("reports", "Drafting the sales report.", kind="note")
+        await b.tasks.run(None, work, ready_in="reports")      # claim, renew, settle
 
 The board is independent of stig (``mascc.open``): this package imports nothing of it, and needs no
 git repository, no mascc state directory and no ``mascc`` program. The client is asyncio (``Board``, from

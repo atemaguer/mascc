@@ -170,7 +170,7 @@ test('begin: the workspace as a Workspace, as its id, or as a path inside it is 
   await assert.rejects(m.begin({ workspace: sb.base }), (e) => code(e) === 'not-a-workspace');
 });
 
-test('read: other transactions\' uncommitted code; unsupported isolation; uncommitted-off', async () => {
+test('read: other transactions\' uncommitted changes; unsupported isolation; uncommitted-off', async () => {
   const { sb, m } = await setup();
   const { alice, bob } = await pair(m, sb);
   await aliceChangesFoo(sb, alice);

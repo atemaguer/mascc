@@ -1,4 +1,5 @@
-//! mascc as a library (spec/sdk.md, docs/sdk.md): a harness opens a repository, begins one transaction per workspace,
+//! stig tracks shared files in Git workspaces. For messages and tasks, see the separate `mascc-board` crate.
+//! An application opens a repository, begins one transaction per workspace,
 //! reports what its agents read, write and search, and gets invalidations, findings and landings back as data. The
 //! hooks and the CLI commands `check`, `prepare`, `abort` and `land` work on the same store with the same code.
 //!
@@ -6,8 +7,8 @@
 //! use mascc_stig_sdk::{open, BeginOptions, OpenOptions, ReadObservation};
 //!
 //! let m = open("/path/to/repo", OpenOptions::default())?;
-//! let txn = m.begin(BeginOptions::new("/path/to/repo-wt-a").agent("planner-3"))?;
-//! txn.observe(ReadObservation::new("src/app.py"))?;
+//! let txn = m.begin(BeginOptions::new("/path/to/repo-wt-a").agent("writer"))?;
+//! txn.observe(ReadObservation::new("sales.csv"))?;
 //! let text = m.format(&txn.invalidations()?);
 //! # Ok::<(), mascc_stig_sdk::Error>(())
 //! ```
@@ -514,7 +515,7 @@ impl Transaction {
         self.live()?.invalidations(self.h(), o)
     }
 
-    /// Other transactions' uncommitted code for a file (workspace-relative path) or a symbol, before it lands. Recorded
+    /// Other transactions' uncommitted changes for a file (workspace-relative path) or a symbol, before they land. Recorded
     /// as a dirty read: code this transaction writes later that uses a symbol read this way makes it depend on that
     /// transaction (it lands after it, and is warned if that one changes the symbol again or aborts).
     ///
@@ -553,7 +554,7 @@ impl Transaction {
     }
 
     /// Abort the newest open transaction, as `mascc abort`: write locks released, its task's reservation too unless
-    /// `redo`, and the transactions that read its unlanded code are warned.
+    /// `redo`, and the transactions that read its unlanded changes are warned.
     ///
     /// Errors: `no-transaction`; `closed`.
     pub fn abort(&self, o: &AbortOptions) -> Result<AbortResult> {

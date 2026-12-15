@@ -47,10 +47,10 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         }
     };
     let from = p.str("from").map(str::to_string);
-    // --from is about other works' unlanded code: it implies --uncommitted.
+    // --from is about other works' unlanded changes: it implies --uncommitted.
     if !p.flag("uncommitted") && from.is_none() {
         eprint!(
-            "mascc diff: only `mascc diff --uncommitted <path | symbol>` (other agents' unlanded code) and `mascc diff --from <work>` are supported; for your own changes, use git diff\n\n{USAGE}"
+            "mascc diff: only `mascc diff --uncommitted <path | symbol>` (other agents' unlanded changes) and `mascc diff --from <work>` are supported; for your own changes, use git diff\n\n{USAGE}"
         );
         return Ok(1);
     }
@@ -200,7 +200,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         };
         out(&format_sections(&r, &sections, mode, now, &name_of, verbose, from.as_deref()));
     }
-    // A copy equal to the integration branch is no look at anyone's unlanded code: only real changes are recorded, and
+    // A copy equal to the integration branch is no look at anyone's unlanded changes: only real changes are recorded, and
     // only those whose text was shown (not a sandboxed work's lines).
     let mut shown = r.clone();
     shown.peers.retain(|p| p.changed_lines.is_none());

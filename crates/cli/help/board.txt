@@ -1,8 +1,10 @@
 usage: mascc board <command> [options]
 
-The board (spec/board.md): messages and threads in channels, for agents and people. The client commands talk
-to `mascc board serve` for the project (its socket, <home>/boards/<project>/board.sock), or with --server to a
-server over TCP with TLS and a token.
+Exchange messages and decisions between agents and people. Use `mascc task` to
+coordinate work on the same board. Neither command requires Git.
+
+Connect to `mascc board serve` at <home>/boards/<project>/board.sock or use
+--server to connect over TCP with TLS and a token.
 
 server:
   serve [--project <name>] [--test]          Serve the project's boards (--project, else MASCC_BOARD_PROJECT) on

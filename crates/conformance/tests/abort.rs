@@ -1,5 +1,5 @@
 //! Conformance: `mascc abort`. The work ends; its write locks and reservation are
-//! released; the agents that read its unlanded code (a Read of its file in its workspace, or a warning that showed it)
+//! released; the agents that read its unlanded changes (a Read of its file in its workspace, or a warning that showed it)
 //! are warned at their next call, naming it. A look with `diff --uncommitted` is no read: it is not warned. (anomalies has the plain prepare / abort lifecycle and the abort of a peer whose code a
 //! warning showed.)
 
@@ -24,7 +24,7 @@ fn look(sb: &Sandbox) -> (ClaudeAgent<'_>, ClaudeAgent<'_>) {
     (alice, bob)
 }
 
-/// As [`look`], then alice reads bob's copy of the file inside his workspace: a read of his unlanded code.
+/// As [`look`], then alice reads bob's copy of the file inside his workspace: a read of his unlanded changes.
 fn setup(sb: &Sandbox) -> (ClaudeAgent<'_>, ClaudeAgent<'_>) {
     let (alice, bob) = look(sb);
     alice.read(sb.wt("b").join("src/app.py").s());
@@ -35,19 +35,19 @@ fn re(s: &str) -> Regex {
     Regex::new(s).unwrap()
 }
 
-// TS: 'ends the work, releases its locks, and warns the agent that read its unlanded code, naming it'
+// TS: 'ends the work, releases its locks, and warns the agent that read its unlanded changes, naming it'
 #[test]
 fn ends_the_work_releases_its_locks_and_warns_the_reader_naming_it() {
     let sb = Sandbox::with(RepoOptions::new().files(FILES));
     let (alice, _bob) = setup(&sb);
     let out = sb.mascc(&argv![cmd::DROP, "--reason", "gave up"], sb.wt("b"));
     assert_eq!(out.code, 0, "{}", out.stderr);
-    let line = re(r"(?m)^txn #(\d+) aborted; write locks released; warned the agents of 1 work that read its unlanded code \(txn #\d+\)$");
+    let line = re(r"(?m)^txn #(\d+) aborted; write locks released; warned the agents of 1 work that read its unlanded changes \(txn #\d+\)$");
     assert!(line.is_match(&out.stdout), "{}", out.stdout);
     let bob_txn = re(r"txn #(\d+) aborted").captures(&out.stdout).unwrap()[1].to_string();
     let ctx = alice.read("src/util.py").context;
     let named = format!(
-        r"txn #{bob_txn}, agent bob \(workspace wt-b, branch b\), was aborted: its unlanded work will never land\. You read its uncommitted code: [^\n]*src/app\.py"
+        r"txn #{bob_txn}, agent bob \(workspace wt-b, branch b\), was aborted: its unlanded work will never land\. You read its uncommitted changes: [^\n]*src/app\.py"
     );
     assert!(re(&named).is_match(&ctx), "{ctx}");
     assert!(ctx.contains("Don't build on it"), "{ctx}");
@@ -63,7 +63,7 @@ fn a_look_alone_is_no_read_its_agent_is_not_warned_of_the_abort() {
     let j = sb.json(cmd::DROP, sb.wt("b"));
     assert!(j["readersWarned"].as_array().unwrap().is_empty(), "{j}");
     let ctx = alice.read("src/util.py").context;
-    assert!(!ctx.contains("You read its uncommitted code"), "{ctx}");
+    assert!(!ctx.contains("You read its uncommitted changes"), "{ctx}");
 }
 
 // TS: 'a reader whose code uses the aborted version is told so (high), once'

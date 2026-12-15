@@ -584,7 +584,7 @@ pub const IDLE: &str = "idle";
 /// Abort the open work of every attachment on this machine that nothing was heard of for `after_ms` (no event of its
 /// sessions, no call, no attach), and close the attachment: its host may never say that the work ended (a session
 /// closed elsewhere). As `mascc abort`: its task's reservation released, its undelivered warnings withdrawn, the
-/// agents that read its uncommitted code warned. Each in its own store transaction.
+/// agents that read its uncommitted changes warned. Each in its own store transaction.
 pub fn abandon_idle(db: &Db, ctx: &RepoContext, after_ms: i64, now: i64) -> Result<Vec<Abandoned>> {
     abandon_idle_except(db, ctx, after_ms, now, None)
 }

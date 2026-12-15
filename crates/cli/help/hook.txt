@@ -1,0 +1,9 @@
+usage: mascc hook [--agent generic|claude-code|codex] [-h|--help]
+
+Send one JSON event on stdin to tell stig what an agent did in a workspace.
+Use `mascc hook --agent generic` for events from your own application, such
+as a writer reading sales.csv before drafting a report. See docs/generic-hook.md
+for the event format and how to return warnings to the agent.
+
+Claude Code and Codex can send their native events. Omit --agent to detect
+the harness automatically.

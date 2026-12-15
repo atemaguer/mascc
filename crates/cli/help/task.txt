@@ -1,7 +1,11 @@
 usage: mascc task <command> [options]
 
-The board's tasks and claims (spec/board.md §5, §6), from `mascc board serve` for the project (its socket), or with
---server from a server over TCP with TLS and a token. `mascc board task <command>` is the same.
+Plan work on a board, claim tasks when their dependencies are satisfied and
+report outcomes. For example, a reviewer can claim a review once a writer
+finishes the draft.
+
+Connect to `mascc board serve` over the project socket or use --server with TLS
+and a token. `mascc board task <command>` is equivalent. No Git setup is needed.
 
 tasks:
   create <channel> <title> [<text|->] [task options]   Create a task (a thread whose root is the task)

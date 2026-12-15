@@ -42,6 +42,7 @@ fn hook_help_describes_stdin_and_an_empty_event_stays_silent() {
         assert_eq!((code, err), (0, String::new()));
         assert!(out.starts_with("usage: mascc hook") && out.contains("--agent") && out.contains("stdin"));
     }
+    assert!(mascc(&["hook", "--help"]).1.contains("mascc hook --agent generic"));
     assert_eq!(mascc(&["hook"]), (0, String::new(), String::new()));
 }
 

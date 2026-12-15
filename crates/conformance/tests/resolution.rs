@@ -21,7 +21,7 @@ fn v2() -> String {
     )
 }
 
-/// The agent reads the peer's copy of src/geometry.py inside the peer's workspace (wt-a): a read of its unlanded code.
+/// The agent reads the peer's copy of src/geometry.py inside the peer's workspace (wt-a): a read of its unlanded changes.
 /// (A look with `mascc diff --uncommitted` is no dependency: diff.rs.)
 fn read_theirs(agent: &ClaudeAgent) {
     agent.read(agent.sb.wt("a").join("src/geometry.py").s());

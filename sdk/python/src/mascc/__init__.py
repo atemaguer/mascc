@@ -1,22 +1,23 @@
-"""mascc for Python: two independent clients in one package.
+"""mascc (Multi-agent System Concurrency and Coordination) for Python.
 
-stig, a client of the gRPC service of `mascc serve` (spec/sdk.md, spec/grpc.md):
-
-    import mascc
-
-    with mascc.open("/path/to/repo") as m:
-        txn = m.begin("/path/to/repo-wt-a", agent="planner-3")
-        txn.observe(mascc.ReadObservation("src/app.py"))
-        print(m.format(txn.invalidations()))
-
-The asyncio API is ``mascc.aio`` (``await mascc.aio.open_async(...)``).
-
-The board (``mascc.board``, spec/board.md; in development), a client of `mascc board serve`:
+Use the board to exchange messages and coordinate tasks without Git.
+This example posts to an existing channel on a running board server.
 
     from mascc import board
 
     async with board.connect("unix:/path/to/board.sock") as b:
-        await b.items.post("dev", "hello")
+        await b.items.post("reports", "The sales figures are ready for review.")
+
+Use stig to track changes to shared files in Git workspaces.
+
+    import mascc
+
+    with mascc.open("/path/to/repo") as m:
+        txn = m.begin("/path/to/repo-wt-a", agent="writer")
+        txn.observe(mascc.ReadObservation("sales.csv"))
+        print(m.format(txn.invalidations()))
+
+The asyncio API for stig is ``mascc.aio`` (``await mascc.aio.open_async(...)``).
 
 The two are separate: ``import mascc.board`` loads nothing of stig (no repository, state directory or
 ``mascc.v1``), and stig loads nothing of the board. So this module imports its stig names lazily, on first

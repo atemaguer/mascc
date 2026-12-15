@@ -159,7 +159,7 @@ mascc events [--since <rev>] [--kinds landed,rejected] [--also peeked] [--owner 
 - **`--reverse`**: oldest first.
 - **`--oneline`**: one short line for each call: its id, workspace, tool, status and what it accessed.
 - **`--session <id>`**: only the calls of sessions whose id starts with this.
-- **`--agent <name>`**: only the calls of an agent, by its name (the session's label), its kind (`claude-code`, `codex`) or its subagent type. The calls of its subagents count too.
+- **`--agent <name>`**: only the calls of an agent, by its name (the session's label), its kind (`generic`, `claude-code`, `codex`) or its subagent type. The calls of its subagents count too.
 - **`-- <path>...`**: only the calls that accessed these files, or files in these directories. Paths are relative to the current directory, as in git.
 - **`--workspace <w>`**, **`--tool <name>`**, **`--path <s>`** (a part of a path): more filters.
 - **`--json`**: the calls as JSON, in the same order. **`--follow`** keeps printing new calls as they come (oldest first, as they happen).
@@ -374,7 +374,7 @@ mascc abort [--txn <id> | --task <key>] [--reason <text>] [--redo] [--json]
 - Its write locks are released, so other agents can write those files (see [write locks](#warnings-and-write-locks)).
 - Its task's reservation is released too (the priority a task gets after repeated rejections, `landing.contention.starvation_after`).
 - Warnings about its changes that no agent has seen yet are withdrawn: those changes will never land.
-- Each agent that read its unlanded code (inside its workspace, with the SDK's `read`, or in a warning that showed it; not a look with `mascc diff --uncommitted`) gets a warning that names it: "txn #7, alice (workspace wt-a, branch a), was aborted: its unlanded work will never land. You read its uncommitted code: h0 (pkg/h0.py). Don't build on it: use the integration branch's version." If the agent's code already uses that version, the warning is high and says so.
+- Each agent that read its unlanded changes (inside its workspace, with the SDK's `read`, or in a warning that showed it; not a look with `mascc diff --uncommitted`) gets a warning that names it: "txn #7, alice (workspace wt-a, branch a), was aborted: its unlanded work will never land. You read its uncommitted changes: h0 (pkg/h0.py). Don't build on it: use the integration branch's version." If the agent's code already uses that version, the warning is high and says so.
 
 **`--redo`**: the task will be done again (for example, an orchestrator retries it from the start). The reservation is kept, so the retry keeps its priority, and agents whose code uses the aborted version wait for the redo to land instead of being rejected. `--release` is still accepted; releasing is now the default.
 

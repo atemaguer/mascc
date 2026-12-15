@@ -112,7 +112,7 @@ Errors: `closed`; `PolicyError`.
 
 Rust: `read(target, &ReadOptions::uncommitted())`; `UncommittedRead` has `text` as a field.
 
-Other transactions' uncommitted code for a file (workspace-relative path) or a symbol, before it lands. `text` is what `mascc diff --uncommitted <target>` prints. Recorded as a dirty read: if this transaction later writes code that uses a symbol read this way, it depends on the other transaction (it lands after it, and is warned if that one changes the symbol again or aborts).
+Other transactions' uncommitted changes for a file (workspace-relative path) or a symbol, before they land. `text` is what `mascc diff --uncommitted <target>` prints. Recorded as a dirty read: if this transaction later writes code that uses a symbol read this way, it depends on the other transaction (it lands after it, and is warned if that one changes the symbol again or aborts).
 
 `UncommittedRead`: `target`, `kind` (`path` \| `symbol`), `path` (or null), `peers: PeerVersion[]`. `PeerVersion`: `work: { txnId, workspace, branch, who }`, `path`, `symbol`, `renamedFrom?`, `state` (`uncommitted` \| `committed, not landed` \| null), `changedAt`, `green` (`{ at, command, afterLastChange }` or null: their last passing test run), `text` (null: deleted), `lines`, `fileText`, `version` (blob id).
 
@@ -165,7 +165,7 @@ Errors: `no-transaction` (no open transaction in the workspace); `no-target`; `c
 
 ### `abort({ reason?, redo? }) → { id, released, readersWarned }`
 
-Aborts the newest open transaction, as `mascc abort` does: status `aborted`, write locks released, its task's landing reservation released unless `redo: true` (the task will be done again). (The TypeScript SDK also took `release: false`, the old spelling of `redo`; the Rust SDK does not.) Every open transaction that read its unlanded code (with `read()` or in a warning that showed it) is warned in `mascc abort`'s words ("txn #<id>, <work>, was aborted: its unlanded work will never land. …"); `readersWarned` lists them. `released` says whether a reservation was released.
+Aborts the newest open transaction, as `mascc abort` does: status `aborted`, write locks released, its task's landing reservation released unless `redo: true` (the task will be done again). (The TypeScript SDK also took `release: false`, the old spelling of `redo`; the Rust SDK does not.) Every open transaction that read its unlanded changes (with `read()` or in a warning that showed it) is warned in `mascc abort`'s words ("txn #<id>, <work>, was aborted: its unlanded work will never land. …"); `readersWarned` lists them. `released` says whether a reservation was released.
 
 Errors: `no-transaction`; `closed`.
 

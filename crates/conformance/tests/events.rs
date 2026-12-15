@@ -9,7 +9,7 @@
 //!   latency with a stalled subscriber is measured against the same hooks without one;
 //! - with the isolation profile, another owner sees an open work begin but not what it reads and writes; its owner
 //!   and an observer do, and everyone does once it landed;
-//! - a look at another work's unlanded code (`mascc diff --uncommitted`) is a `peeked` event, only when asked for:
+//! - a look at another work's unlanded changes (`mascc diff --uncommitted`) is a `peeked` event, only when asked for:
 //!   the peer, its task, the path and the symbol;
 //! - the default kinds plus an opt-in one (`also: ["peeked"]`) are every default kind and it, whatever the default
 //!   kinds are: the test names none of them.
@@ -431,7 +431,7 @@ fn a_stalled_subscriber_costs_bounded_memory_through_10000_events_and_no_hook_wa
     assert!((1000..=1100).contains(&n), "{n} events before the gap: its buffer of 1000 and what its window of 512 bytes let through");
 }
 
-/// A look at a peer's unlanded code is a dirty read: `peeked`, opt-in, with the peer's work and task, what was seen and
+/// A look at a peer's unlanded changes is a dirty read: `peeked`, opt-in, with the peer's work and task, what was seen and
 /// how (spec/grpc.md "Events").
 #[test]
 fn a_look_at_unlanded_code_is_a_peeked_event_only_when_asked_for() {

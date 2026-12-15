@@ -25,7 +25,7 @@ service Mascc {
   rpc Observe(ObserveRequest) returns (ObserveResponse);
   // Take the warnings queued for the transaction (each is delivered once).
   rpc Invalidations(InvalidationsRequest) returns (InvalidationsResponse);
-  // Other transactions' uncommitted code for a file or a symbol. Errors: uncommitted-off, unsupported.
+  // Other transactions' uncommitted changes for a file or a symbol. Errors: uncommitted-off, unsupported.
   rpc Read(ReadRequest) returns (ReadResponse);
   // Bring the target's landed work into the transaction's workspace.
   rpc Sync(SyncRequest) returns (SyncResponse);
@@ -317,7 +317,7 @@ message AbortResponse {
   int64 txn_id = 2;
   // Its task's reservation was released.
   bool released = 3;
-  // The open transactions that read its unlanded code, warned.
+  // The open transactions that read its unlanded changes, warned.
   repeated int64 readers_warned = 4;
 }
 

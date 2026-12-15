@@ -9,7 +9,7 @@ use crate::workspace::Workspace;
 
 /// Prefix on every hook command mascc installs; used to find, replace and remove its entries.
 pub const HOOK_MARKER: &str = "MASCC_HOOK=1";
-/// Coding agents mascc has capture adapters for.
+/// Harnesses whose hooks `mascc setup` can install.
 pub const AGENT_KINDS: &[&str] = &["claude-code", "codex"];
 /// The harnesses `mascc hook --agent` takes: the agents above, and `generic`, a host's normalised events
 /// (spec/hooks.md §12), which `setup` installs nowhere.

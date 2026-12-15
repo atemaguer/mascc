@@ -11,7 +11,7 @@
     "task": { "type": "string" },
     "detached": { "type": "boolean", "description": "With --task: whether the task's attachment (spec/store.md §7.4) was closed." },
     "reservationReleased": { "type": "boolean" },
-    "readersWarned": { "type": "array", "items": { "type": "integer" }, "description": "Ids of the open transactions that read the aborted work's unlanded code; their agents were warned." },
+    "readersWarned": { "type": "array", "items": { "type": "integer" }, "description": "Ids of the open transactions that read the aborted work's unlanded changes; their agents were warned." },
     "warnings": { "type": "integer", "minimum": 0, "description": "Warnings queued." }
   },
   "additionalProperties": false

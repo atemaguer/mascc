@@ -1,6 +1,6 @@
 [package]
 name = "mascc-stig-live"
-description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's live awareness: warnings at hook time, reads of uncommitted code (diff --uncommitted), sync, the hook's lease check"
+description = "mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. stig's live awareness: warnings at hook time, reads of uncommitted changes (diff --uncommitted), sync, the hook's lease check"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

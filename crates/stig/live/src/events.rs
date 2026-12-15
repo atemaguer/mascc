@@ -17,7 +17,7 @@
 //! | `policy` | `lifecycle` `PolicyChanged` (mascc-stig-check `policy_watch`): the repository's policy changed; no work |
 //! | `state` | `txn_event` `state` (mascc-stig-check `state`): where the work stands against its target changed; `lifecycle` `BranchState`: the state of a branch no work is on (no work): at the outer level after a fetch, at the inner level a workspace's branch with no work yet when its target moved. Only to subscribers that ask for the kind |
 //! | `target-moved` | `lifecycle` `TargetMoved` (mascc-stig-check `state`): a target branch moved (`from`, `to`, `who`, and a landing's `sentence`); no work. Only to subscribers that ask for the kind |
-//! | `peeked` | `peek` rows: the work looked at another work's unlanded code (`mascc diff --uncommitted`: no dependency), read it (the SDK's `read`, a Read in its workspace), or a delivered warning showed it. Only to subscribers that ask for the kind |
+//! | `peeked` | `peek` rows: the work looked at another work's unlanded changes (`mascc diff --uncommitted`: no dependency), read it (the SDK's `read`, a Read in its workspace), or a delivered warning showed it. Only to subscribers that ask for the kind |
 //!
 //! Every event has the revision of the newest row it reports; the stream is in revision order (events of one revision
 //! together, in the order of their rows). A reader resumes from a revision R: it gets every event whose revision is
@@ -136,7 +136,7 @@ impl Options {
     }
 }
 
-/// A `peek` row: a work's look at another work's unlanded code.
+/// A `peek` row: a work's look at another work's unlanded changes.
 struct Peek {
     id: i64,
     rev: i64,

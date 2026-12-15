@@ -1,37 +1,47 @@
 usage: mascc <command> [options]
 
-commands:
-  hook         Handle a Claude Code hook event (reads JSON on stdin)
-  setup        Set up mascc for this repository, once (hooks for the harnesses found, git hooks, a default policy)
-  uninstall    Remove mascc's agent hooks and git hooks
-  status       Who is working where, what landed, what is waiting to land and why
-  findings     The warnings queued for a work, or for every open work, as data for a host; --since <cursor>
-  log          Show tool calls across workspaces in time order
-  events       The repository's events in revision order (work begun, read, wrote, warned, ready, landed, …); --follow
-  state        Where a work stands against its target: behind, ahead, would syncing fit, its landing, who lands it
+mascc — Multi-agent System Concurrency and Coordination
+
+Coordinate agents and people on a board (no Git required)
+  board        Start a board server, exchange messages and follow threads
+  task         Plan dependencies, claim ready tasks and report outcomes
+
+Track shared files with stig (Git repository)
+  setup        Enable stig for this repository and configure hooks
+  hook         Read a JSON event from a custom agent, Claude Code or Codex
+  worktree     Create a Git worktree for an agent
+  workspace    Create, inspect and manage agent workspaces
+  status       See who is working where and what is waiting to land
   sessions     List agent sessions
-  contention   Files and symbols that active work contends for (two writers, or a reader and a writer), hottest first
-  debug        Debugging tools: `debug capture on | off | show | shapes` (raw hook payloads)
-  diff         Show other agents' uncommitted code for a file or symbol, before it lands (--uncommitted)
-  check        Show conflicts and stale reads for this workspace's work
-  prepare      Mark this workspace's work as done (ready to land)
-  abort        Abort this workspace's work
-  test-status  Say whether a shell line counts as a passing test run, and why
-  trace        Run a shell command under strace for a workspace whose kind traces file accesses (Linux); parse a trace
-  policy       Show the effective policy, or test which action applies to paths
-  worktree     Create a git worktree for an agent from the integration branch (a workspace of kind git-worktree)
-  workspace    List, show, remove and prune workspaces, of every kind
-  land         Land this workspace's work through the landing check (validate, merge, run checks, land)
-  branch       Coordinate with the other branches of the shared remote: publish this branch's summary, fetch theirs, check a branch against main
-  daemon       Background runner for automation.boundaries/landing (started by the hook)
-  metrics      Per-transaction and summary metrics (JSON/CSV export)
-  history      Offline anomaly checker: dependency graph and cycles over recorded history
-  store        `store path [--dir]`: print where this repository's store (or state directory) is
-  sync         Distributed coordination: `sync --once` exchanges this host's log with the other hosts' through the shared remote; `sync` alone is the daemon
-  serve        Serve this repository's store on a Unix socket to hooks and SDK clients
-  gateway      Relay sandboxes' mascc calls and git to the coordinator and the shared remote (run outside them)
-  board        The board: messages and threads between agents and people (`board serve`, post, read, wait, ...)
-  task         The board's tasks: create, plan, claim, settle; `task run -- <cmd>` claims, runs and settles by exit code
-  version      This build: its version, commit, target, the git it needs and finds, and its features (--json)
+  state        Compare work with its target and inspect landing progress
+  contention   Find files and symbols that multiple agents are using
+  diff         Inspect other agents' changes to a file or symbol
+  findings     Read queued warnings for one or all open transactions
+  check        Check for conflicts and stale reads
+  prepare      Mark this workspace's changes as ready to land
+  land         Validate and merge changes into the integration branch
+  abort        End a transaction without landing its changes
+
+Inspect activity and configure stig
+  log          Show tool calls across workspaces in time order
+  events       List or follow repository events in revision order
+  metrics      Export transaction and summary metrics as JSON or CSV
+  history      Check recorded transactions for dependency cycles
+  policy       Show the effective policy or test it against paths
+  test-status  Explain whether a shell command counts as a passing test
+  trace        Trace file access on Linux or parse an existing trace
+  debug        Capture and inspect raw hook events
+  store        Locate the repository's store or state directory
+  uninstall    Remove agent and Git hooks
+
+Run stig services and coordinate across machines
+  serve        Serve the repository's store to hooks and SDK clients
+  daemon       Run automatic transaction and landing checks
+  branch       Publish, fetch or check branch summaries
+  sync         Exchange event logs through a shared Git remote
+  gateway      Relay sandbox requests to the coordinator and Git remote
+
+Build information
+  version      Show the version, commit, target, features and Git details
 
 Run `mascc <command> --help` for command options.

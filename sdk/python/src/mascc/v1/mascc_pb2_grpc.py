@@ -201,7 +201,7 @@ class MasccServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def Read(self, request, context):
-        """Other transactions' uncommitted code for a file or a symbol. Errors: uncommitted-off, unsupported.
+        """Other transactions' uncommitted changes for a file or a symbol. Errors: uncommitted-off, unsupported.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

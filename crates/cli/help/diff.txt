@@ -4,6 +4,7 @@ usage: mascc diff --uncommitted <path | symbol | path:symbol> [--from <work>]
        mascc diff --from <work> [--json]
 
 examples:
+  mascc diff --uncommitted sales.csv           changes to the data behind a report
   mascc diff --uncommitted src/geo.py:area     their change inside area() only
   mascc diff --uncommitted src/geo.py --from wt-b   one other work's change to a file
   mascc diff --from wt-b                       the files wt-b changed, with lines

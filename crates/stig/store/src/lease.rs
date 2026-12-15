@@ -179,7 +179,7 @@ pub fn work_name(s: &SqliteStore, txn_id: i64) -> StoreResult<String> {
 /// What a reader saw of the work: (path, symbol).
 type Seen = (String, Option<String>);
 
-/// Warn the agents that read an aborted (or expired) work's unlanded code (src/aborted.ts); a look with `mascc diff`
+/// Warn the agents that read an aborted (or expired) work's unlanded changes (src/aborted.ts); a look with `mascc diff`
 /// is no read of it. Inside a store
 /// transaction. Returns (readers, queued, withdrawn).
 pub fn reader_notices(s: &SqliteStore, aborted: i64, now: i64, abort: bool) -> StoreResult<(Vec<i64>, usize, usize)> {
@@ -221,7 +221,7 @@ pub fn reader_notices(s: &SqliteStore, aborted: i64, now: i64, abort: bool) -> S
         }).collect();
         let uses: Vec<String> = deps.iter().map(|d| d.2.clone()).collect();
         let read = format!(
-            "You read its uncommitted code: {}{}. ",
+            "You read its uncommitted changes: {}{}. ",
             what.iter().take(4).cloned().collect::<Vec<_>>().join(", "),
             if what.len() > 4 { ", …" } else { "" }
         );

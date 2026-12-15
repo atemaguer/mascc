@@ -1,4 +1,4 @@
-//! Dependencies on other works' unlanded code (peek's validation half): code the agent read (the SDK's `read`, or a
+//! Dependencies on other works' unlanded changes (peek's validation half): code the agent read (the SDK's `read`, or a
 //! Read of the file inside the other work's workspace) or saw in a warning that showed it, judged as a dirty read
 //! while that work hasn't landed, and as a stale read if it landed a different version. A look with `mascc diff
 //! --uncommitted` is no dependency (looking is not depending).

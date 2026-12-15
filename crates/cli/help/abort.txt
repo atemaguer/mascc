@@ -3,8 +3,8 @@ usage: mascc abort [--txn <id> | --task <key> [--repo <dir>]] [--reason <text>] 
 Abort this workspace's work (or the work with id --txn): it ends, and it will
 not land. Its write locks are released. The task's reservation (priority after
 repeated rejections, landing.contention.starvation_after) is released too. The
-agents that read its unlanded code (with `mascc diff --uncommitted`, or in a
-warning that showed it) are warned: what they read will never land.
+agents that read its unlanded changes (with `mascc diff --uncommitted`, or in a
+warning) are told that those changes will never land.
 
 The next tool call in that workspace starts new work. mascc normally sees an
 abort from git (a removed workspace or branch); this command is for orchestrators.

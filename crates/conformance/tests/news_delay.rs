@@ -1,5 +1,5 @@
 //! Conformance: the test-only news delay (`MASCC_TEST_NEWS_DELAY_MS`, spec/hooks.md §7). What an agent learns about
-//! other works (a peer's write, a peer's landing and the sync after it, a look at a peer's uncommitted code) reaches it
+//! other works (a peer's write, a peer's landing and the sync after it, a look at a peer's uncommitted changes) reaches it
 //! only once that activity is at least the delay old. Its own activity is never held, and the landing check is not
 //! delayed. Unset or 0: no change. Times are set per event with `MASCC_NOW`, never slept.
 

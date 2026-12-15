@@ -495,7 +495,10 @@ class Mascc:
         return found
 
     def hook(self, payload: Dict[str, Any], *, agent: Optional[str] = None, owner: Optional[str] = None, task: Optional[str] = None, workspace: Optional[str] = None, sync: Optional[str] = None, harness: Optional[str] = None, cwd: Optional[str] = None) -> HookResult:
-        """Hand a harness's hook payload (Claude Code's or Codex's hook input) to the server, which runs the event as
+        """For custom agents, report reads, writes and searches with ``txn.observe()`` or send
+        normalized events to the CLI with ``mascc hook --agent generic``.
+
+        Hand a harness's hook payload (Claude Code's or Codex's hook input) to the server, which runs the event as
         ``mascc hook`` would, with this identity instead of an environment (``MASCC_AGENT``, ``MASCC_OWNER``,
         ``MASCC_TASK``, ``MASCC_WORKSPACE``, ``MASCC_SYNC``; ``harness``: ``claude-code`` or ``codex``): no process
         per event, one server for every agent and user. ``cwd`` default: the payload's. Errors: ``closed``,
@@ -1126,7 +1129,7 @@ class Transaction:
         return P.decode_invalidations(self._m._call("invalidations", lambda: P.invalidations_request(self._txn(), filter if filter is not None else self._m._o.signals, digest, silent)))
 
     def read(self, target: str, isolation: str = P.READ_UNCOMMITTED) -> UncommittedRead:
-        """Other transactions' uncommitted code for a file (workspace-relative path) or a symbol. Recorded as a dirty
+        """Other transactions' uncommitted changes for a file (workspace-relative path) or a symbol. Recorded as a dirty
         read. Errors: ``unsupported`` (another isolation), ``uncommitted-off``."""
         return P.decode_read(self._m._call("read", lambda: P.read_request(self._handle_now(), target, isolation)))
 

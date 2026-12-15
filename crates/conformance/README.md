@@ -70,7 +70,7 @@ One file per area. A test's name is in snake_case. A test made in a loop is one 
 
 | File | What it tests |
 |---|---|
-| `abort.rs` | `abort`: the work ends, its locks are released, readers of its unlanded code are warned naming it (and told when their code uses its version); usage errors. |
+| `abort.rs` | `abort`: the work ends, its locks are released, readers of its unlanded changes are warned naming it (and told when their code uses its version); usage errors. |
 | `anomalies.rs` | `check` on snapshot isolation (ww, stale reads, `--live`, unobserved writes), the work's lifecycle (committed, aborted, `prepare` / `abort`), uncommitted reads (`diff --uncommitted`, warnings) and `dirty_read`. |
 | `automation.rs` | `automation.boundaries` (green tests, subagents, tasks, commits, turn ends), `automation.landing` and `ready_check` (readiness probes, auto landing, with `MASCC_DAEMON=sync`), `test-status`. |
 | `board_items.rs` | The board's items, threads and channels (board.md §2.2–§3.4, §8.6, §10.3): `Open` (caller, tier, project, `local`), channel names and gapless seqs, one-level threads, author and tier from the credential, text, title and ref limits, edits, tombstones, reactions, `Read` after / before / newest, `Threads`, `Channels`, reply kinds, a proposal's status. |

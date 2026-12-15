@@ -1,10 +1,20 @@
-// mascc for TypeScript: a client of `mascc serve`'s gRPC service (spec/grpc.md) with the SDK's API (spec/sdk.md).
-//
-//   const m = await open(repoDir);
-//   const txn = await m.begin({ workspace: '/path/to/repo-wt', agent: 'planner-3' });
-//   await txn.observe({ kind: 'read', path: 'src/app.py' });
-//   const text = m.format(await txn.invalidations());
-//   await m.close();
+/**
+ * mascc (Multi-agent System Concurrency and Coordination) for TypeScript.
+ *
+ * Import `mascc/board` to exchange messages and coordinate tasks without Git.
+ * Import `mascc` to track shared files in Git workspaces with stig.
+ *
+ * @example
+ * ```ts
+ * import { open } from 'mascc';
+ * const m = await open(repoDir);
+ * const txn = await m.begin({ workspace: '/path/to/repo-wt', agent: 'writer' });
+ * await txn.observe({ kind: 'read', path: 'sales.csv' });
+ * const text = m.format(await txn.invalidations());
+ * await m.close();
+ * ```
+ * @packageDocumentation
+ */
 
 import fs from 'node:fs';
 import path from 'node:path';

@@ -27,7 +27,7 @@ fn v3() -> String {
 const REPORT: &str = "from geometry import area\n\n\ndef summary():\n    return area(2, 3, \"m\")[0]\n";
 const REPORT3: &str = "from geometry import area\n\n\ndef summary():\n    return area(2, 3, units=\"m\")[\"value\"]\n";
 /// What `mascc abort` tells an agent whose code uses the aborted work's version (the SDK's abort says it otherwise).
-const ABORTED: &str = r"txn #\d+, alice \(workspace wt-a, branch a\), was aborted: its unlanded work will never land\. You read its uncommitted code: (?:area \(src/geometry\.py\)|src/geometry\.py)\. Your code uses its version of area: change it to work with the integration branch's version, or it can't land\.";
+const ABORTED: &str = r"txn #\d+, alice \(workspace wt-a, branch a\), was aborted: its unlanded work will never land\. You read its uncommitted changes: (?:area \(src/geometry\.py\)|src/geometry\.py)\. Your code uses its version of area: change it to work with the integration branch's version, or it can't land\.";
 const UNITS: &str = "def unit():\n    return \"m\"\n";
 const UNITS2: &str = "def unit(system):\n    return \"m\" if system == \"si\" else \"ft\"\n";
 

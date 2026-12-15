@@ -2,8 +2,11 @@ usage: mascc setup [--agent claude-code|codex|all] [--scope local|project|user] 
                    [--no-workspaces] [--no-git-hooks] [--no-policy] [--no-hooks] [--print] [--force]
                    [--pre-push] [--landing on-done|on-turn|auto|manual] [--store <dir>] [--remote-id <id>]
 
-Set up mascc for the repository that contains the current directory. Run it once; then start your
-agents as you always do. Without options it does everything:
+Enable stig in the current Git repository. For an SDK or a custom agent that sends
+generic hook events, use `mascc setup --no-hooks`. The board and task commands
+work independently and need no repository setup.
+
+By default, setup configures the built-in integrations and Git hooks as follows:
   - enables mascc for the repository: its data goes in ~/.mascc/repos/<repo>-<id>/ (or under
     $MASCC_HOME), shared by all workspaces;
   - finds the harnesses that are installed (Claude Code: ~/.claude or `claude` on the PATH; Codex:

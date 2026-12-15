@@ -565,7 +565,7 @@ export interface AbortResult {
   txnId: number;
   /** Its task's reservation was released. */
   released: boolean;
-  /** The open transactions that read its unlanded code, warned. */
+  /** The open transactions that read its unlanded changes, warned. */
   readersWarned: number[];
 }
 

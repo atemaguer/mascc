@@ -5,7 +5,7 @@
 //!
 //! Expiry, with the clock set per hook event and per command (MASCC_NOW, spec/gaps.md U2 and U20): the first mascc
 //! process after a lease ran out (any command, or any hook event) expires the work: still open, not aborted, its write
-//! locks released; agents that read its unlanded code are told it may not land; its session, when it comes back, is told
+//! locks released; agents that read its unlanded changes are told it may not land; its session, when it comes back, is told
 //! once that it lost its locks; it can still land; prepared work doesn't expire. A work that, when it expires, holds a
 //! task's reservation, has a dirty reader and a prepared peer all at once: the reservation (a starving task's, which only
 //! repeated rejections make) is seeded (Sandbox.seed, spec/gaps.md U21).
@@ -334,13 +334,13 @@ fn prepared_work_does_not_expire_it_keeps_its_write_locks_until_it_lands_or_is_a
 
 fn expired_warning(id: i64) -> String {
     format!(
-        r"txn #{id}, .*, has expired: its owner stopped working on it, so it may not land\. You read its uncommitted code: [^\n]*src/geometry\.py\. "
+        r"txn #{id}, .*, has expired: its owner stopped working on it, so it may not land\. You read its uncommitted changes: [^\n]*src/geometry\.py\. "
     )
 }
 
 const USES_ITS_VERSION: &str = "Your code uses its version of area: it can land only after theirs, which may not happen";
 
-// TS: 'an expiry tells the agents that read the work\'s unlanded code that it may not land (their reads stay dirty); abort still aborts it'
+// TS: 'an expiry tells the agents that read the work\'s unlanded changes that it may not land (their reads stay dirty); abort still aborts it'
 #[test]
 fn an_expiry_tells_the_agents_that_read_the_works_unlanded_code_that_it_may_not_land() {
     let sb = Sandbox::with(RepoOptions::new().files(&[("src/geometry.py", GEOMETRY), ("README.md", "# demo\n")]));

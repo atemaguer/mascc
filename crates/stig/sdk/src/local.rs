@@ -479,7 +479,7 @@ impl Backend for Local {
             let ws = workspace_of(st, t)?;
             let policy = self.policy_for(&st.ctx, Some(&ws.locator))?;
             if !policy.warn.uncommitted {
-                return Err(Error::new(ErrorCode::UncommittedOff, "reading uncommitted code is turned off (warn.uncommitted: false in the policy)"));
+                return Err(Error::new(ErrorCode::UncommittedOff, "reading uncommitted changes is turned off (warn.uncommitted: false in the policy)"));
             }
             let (r, text) = work(st, t, &ws).read(target, &policy, now_ms())?;
             let peers: Vec<Value> = r.peers.iter().map(|p| Value::Object(p.to_json())).collect();

@@ -70,7 +70,7 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         }
         if !closed.readers.is_empty() {
             parts.push(format!(
-                "warned the agents of {} that read its unlanded code ({})",
+                "warned the agents of {} that read its unlanded changes ({})",
                 plural(closed.readers.len() as i64, "work"),
                 closed.readers.iter().map(|id| format!("txn #{id}")).collect::<Vec<_>>().join(", ")
             ));

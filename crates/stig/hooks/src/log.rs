@@ -358,7 +358,7 @@ pub fn apply_entry(ctx: &RepoContext, db: &SqliteStore, e: &Entry) -> Result<(),
 }
 
 /// A work's event: recorded as its host recorded it, then what it means here, as on one machine: an abort or expiry
-/// tells the readers of its unlanded code (and withdraws its undelivered warnings to others), a landing tells the open
+/// tells the readers of its unlanded changes (and withdraws its undelivered warnings to others), a landing tells the open
 /// works of this store what the new target means for them.
 fn apply_txn(ctx: &RepoContext, db: &SqliteStore, e: &Entry) -> Result<(), String> {
     let kind = e.body.get("event").and_then(Value::as_str).unwrap_or_default().to_string();
