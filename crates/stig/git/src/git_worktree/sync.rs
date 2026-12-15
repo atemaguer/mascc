@@ -308,7 +308,8 @@ fn bring_in_locked(cwd: &str, git_dir: &Path, h: &str, branch: Option<&str>, tip
     let mut c = tip.to_string();
     if !fast_forward {
         let msg = format!("Merge branch '{target}'{} (mascc sync)", branch.map(|b| format!(" into {b}")).unwrap_or_default());
-        let mut r = q(&["commit-tree", &merged_tree, "-p", h, "-p", tip, "-m", &msg])?;
+        // The user's identity, not one git would guess from the host; else mascc's (spec/cli.md "Requirements").
+        let mut r = q(&["-c", "user.useConfigOnly=true", "commit-tree", &merged_tree, "-p", h, "-p", tip, "-m", &msg])?;
         if r.code != 0 && regex_identity(&r.err) {
             let env: [(&str, &OsStr); 4] = [
                 ("GIT_AUTHOR_NAME", OsStr::new("mascc")),

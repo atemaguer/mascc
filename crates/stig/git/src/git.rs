@@ -407,6 +407,21 @@ pub fn git_maybe<S: AsRef<str>>(cwd: impl AsRef<Path>, args: &[S]) -> Option<Str
     git(cwd, args).ok()
 }
 
+/// mascc's own identity, as `-c` options before a git command.
+pub const MASCC_IDENTITY: [&str; 4] = ["-c", "user.name=mascc", "-c", "user.email=mascc@localhost"];
+
+/// The `-c` options a commit mascc makes in `cwd` (a checkpoint, a landing's merge) needs: none when the user has an
+/// identity git commits with (an email set, not guessed from the host, and a name), else [`MASCC_IDENTITY`]. Without
+/// it, git refuses the commit ("Committer identity unknown", "empty ident name"): an email in the config with no name
+/// and no full name in the account (a CI runner's user) is enough for that.
+pub fn commit_identity(cwd: impl AsRef<Path>) -> &'static [&'static str] {
+    if git_maybe(cwd, &["-c", "user.useConfigOnly=true", "var", "GIT_COMMITTER_IDENT"]).is_some() {
+        &[]
+    } else {
+        &MASCC_IDENTITY
+    }
+}
+
 /// Run git and return stdout's raw bytes (no trimming, no memo): file contents.
 pub fn git_bytes<S: AsRef<str>>(cwd: impl AsRef<Path>, args: &[S], env: &[(&str, &OsStr)]) -> Result<Vec<u8>, GitError> {
     let args = to_strings(args);
@@ -802,6 +817,28 @@ mod tests {
         });
         assert_eq!(rev_parse(&repo, "refs/heads/main").as_deref(), Some(one.as_str()), "the view ends with its call");
         assert!(git_maybe(&repo, &["cat-file", "-e", &two]).is_none(), "nothing was written into the repository, nor kept");
+    }
+
+    #[test]
+    fn a_commit_of_masccs_takes_its_own_identity_when_the_user_has_none_git_commits_with() {
+        use super::{commit_identity, MASCC_IDENTITY};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let g = |args: &[&str]| {
+            let o = Command::new("git").args(args).current_dir(root).env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_NOSYSTEM", "1").output().unwrap();
+            assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        };
+        g(&["init", "-q"]);
+        // An email and an empty name: git refuses to commit ("empty ident name"), as for a CI runner's user, whose
+        // account has no full name. Asking only for the email said "the user has one".
+        g(&["config", "user.email", "u@example.com"]);
+        g(&["config", "user.name", ""]);
+        assert_eq!(commit_identity(root), &MASCC_IDENTITY);
+        let mut args = commit_identity(root).to_vec();
+        args.extend(["commit", "-q", "--allow-empty", "-m", "x"]);
+        assert!(git(root, &args).is_ok(), "the commit is made");
+        g(&["config", "user.name", "U"]);
+        assert!(commit_identity(root).is_empty(), "the user's own");
     }
 
     #[test]

@@ -24,15 +24,15 @@ use mascc_stig_core::workspace::{Swap, Target};
 
 use crate::git::{git_maybe, has_object, is_ancestor, run as git_run, RunOpts};
 
-/// `git commit-tree` with the repository's identity, or mascc's when it has none.
+/// `git commit-tree` with the user's identity (not one git would guess from the host), or mascc's when there is none.
 fn commit_tree(cwd: &str, tree: &str, parents: &[&str], msg: &str) -> Option<String> {
-    let mut args = vec!["commit-tree", tree];
+    let mut args = vec!["-c", "user.useConfigOnly=true", "commit-tree", tree];
     for p in parents {
         args.extend(["-p", p]);
     }
     args.extend(["-m", msg]);
     git_maybe(cwd, &args).or_else(|| {
-        let mut with: Vec<&str> = vec!["-c", "user.name=mascc", "-c", "user.email=mascc@localhost"];
+        let mut with: Vec<&str> = crate::git::MASCC_IDENTITY.to_vec();
         with.extend(&args);
         git_maybe(cwd, &with)
     })

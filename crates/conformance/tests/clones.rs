@@ -303,13 +303,13 @@ fn dir_str(p: &Path) -> String {
 
 /// git in a clone without the harness's fetch of the target first (to see what the clone itself has).
 fn git_raw(cwd: &Path, args: &[&str]) -> String {
-    let r = process::spawn(&argv!["git", args], cwd, None, None);
+    let r = process::spawn(&argv!["git", args], cwd, None, Some(&git_env(None)));
     assert_eq!(r.code, 0, "git {args:?}: {}", r.stderr);
     r.stdout.trim().to_string()
 }
 
 fn git_raw_ok(cwd: &Path, args: &[&str]) -> bool {
-    process::spawn(&argv!["git", args], cwd, None, None).code == 0
+    process::spawn(&argv!["git", args], cwd, None, Some(&git_env(None))).code == 0
 }
 
 // ---------------------------------------------------------------- the background process (an interval above 0)

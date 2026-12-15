@@ -428,15 +428,11 @@ pub fn in_tx<T>(db: &Db, f: impl FnOnce(&Db) -> Result<T>) -> Result<T> {
     }
 }
 
-/// Run git with a fallback identity when none is configured (candidate merge commits need one).
+/// Run git with mascc's identity when the user has none git commits with (candidate merge commits need one).
 fn git_id(cwd: &str, args: &[&str]) -> std::result::Result<String, GitError> {
-    if git_maybe(cwd, &["config", "user.email"]).is_some_and(|e| !e.is_empty()) {
-        git(cwd, args)
-    } else {
-        let mut all = vec!["-c", "user.name=mascc", "-c", "user.email=mascc@localhost"];
-        all.extend_from_slice(args);
-        git(cwd, &all)
-    }
+    let mut all = mascc_stig_git::git::commit_identity(cwd).to_vec();
+    all.extend_from_slice(args);
+    git(cwd, &all)
 }
 
 /// The last `n` UTF-16 units of `s`, as `s.slice(-n)`.

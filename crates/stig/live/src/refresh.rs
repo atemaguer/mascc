@@ -1244,6 +1244,12 @@ fn sync_inner(db: &SqliteStore, ctx: &RepoContext, due: &RefreshTarget, o: &Refr
     if elsewhere && !mascc_stig_git::git::has_object(&git_cwd, &format!("{h}^{{commit}}")) {
         return Ok(skipped(SkipReason::InProgressOp, target, NOT_PUBLISHED, t0, vec![], None));
     }
+    // No time left before any git step (a budget of 0, or a hook that used it all): not started. Decided here, not by
+    // whichever git read first misses a deadline of 1 ms, so that the outcome and its words don't depend on how fast
+    // git starts on this machine.
+    if wall() >= o.deadline {
+        return budget_skip(db, o, txn, target, tip, &h, &[], None, t0);
+    }
     // The tip in the workspace (a clone fetches it from the remote): what follows judges and merges it there.
     if let Some(kind) = mascc_stig_git::kinds::of(o.workspace).filter(|_| !elsewhere) {
         if let Err(e) = kind.fetch(o.workspace, tip, target, o.deadline) {
