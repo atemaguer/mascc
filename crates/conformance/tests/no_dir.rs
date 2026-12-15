@@ -377,3 +377,37 @@ fn a_code_file_whose_text_is_in_the_sandbox_is_judged_by_lines() {
     assert_eq!(p["blocking"], json!([]), "{p:#}");
     assert!(p["findings"].as_array().unwrap().iter().all(|f| f["kind"] != "write_skew" && f["precision"] != "symbol"), "{p:#}");
 }
+
+/// Spec cli.md `status --warnings`: a work with no directory is found by `--task` (with `--repo`) or by
+/// `MASCC_WORKSPACE` (with `MASCC_REPO`), from a directory of no repository, and its queued warnings are read.
+#[test]
+fn status_warnings_reads_a_work_with_no_directory() {
+    let sb = sandbox();
+    if kinds::skip_if_clone(&sb, "c", "the other agent works in a git worktree") {
+        return;
+    }
+    let h = Hidden::new(&sb, "w");
+    let id = attach_no_dir(&sb, &h, "sbx/w", &[])["id"].as_str().unwrap().to_string();
+    let a = Host::new(&sb, &h, "sbx-w-1", &id, "sbx/w", &[]);
+    a.event("start", json!({"harness": "Codex"}));
+    a.write("bravo", "BRAVO");
+    a.write("golf", "GOLF");
+    let bob = ClaudeAgent::new(&sb, "s-bob", sb.wt("c"));
+    bob.start();
+    let held = |args: &[&str], env: &[(&str, &str)]| -> Vec<Value> {
+        let mut all = vec!["status", "--warnings", "--json"];
+        all.extend(args);
+        let r = sb.mascc_with(&all, &sb.base, None, env);
+        assert_eq!(r.code, 0, "{args:?}: {}{}", r.stdout, r.stderr);
+        serde_json::from_str::<Value>(&r.stdout).unwrap()["warnings"].as_array().cloned().unwrap()
+    };
+    let lines = |ws: &[Value]| ws.iter().filter(|w| w["kind"] == "ww").map(|w| w["envelope"]["whyYou"][0]["lines"].clone()).collect::<Vec<_>>();
+
+    bob.edit("docs/words.txt", "bravo\n", "Bravo\n");
+    let got = held(&["--task", "sbx/w", "--repo", sb.main.s()], &[]);
+    assert_eq!(lines(&got), [json!([2, 2])], "by --task: {got:#?}");
+    assert_eq!(held(&["--task", "sbx/w", "--repo", sb.main.s()], &[]), Vec::<Value>::new(), "asking delivered them");
+    bob.edit("docs/words.txt", "golf\n", "Golf\n");
+    let got = held(&[], &[("MASCC_REPO", sb.main.s()), ("MASCC_WORKSPACE", &id)]);
+    assert!(got.iter().any(|w| w["kind"] == "ww" && w["path"] == "docs/words.txt") && !got.iter().any(|w| w["envelope"]["whyYou"][0]["lines"] == json!([2, 2])), "by MASCC_WORKSPACE, the new one: {got:#?}");
+}
