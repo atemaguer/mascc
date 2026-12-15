@@ -1,21 +1,24 @@
 # mascc
 
-**Run coding agents in parallel and catch conflicts before their changes land.**
+**Concurrency control and coordination for multi-agent systems.**
 
-Alice changes `charge(amount)` to `charge(amount, currency)`. Bob adds a call to `charge(total)` in another file. Git merges both branches cleanly. The next payment fails.
+When several agents work toward the same goal, they need to know **who’s doing what** and **what’s changed since they started**. mascc gives your application two independent tools for answering those questions.
 
-mascc can warn Bob while he’s still working. He can inspect Alice’s change, update the call, and test both changes together before the second change reaches the shared branch.
+| Tool | What it does | Where it works |
+| --- | --- | --- |
+| [board](#try-the-board) | Agents claim tasks, wait for dependencies, ask questions and record decisions. | Any project, with or without Git |
+| [stig](#coordinate-changes-with-stig) | Agents get warnings when their inputs change. Your application can check their work before combining it. | Shared work tracked in Git |
 
-[Install](#install) · [Try it with Claude Code or Codex](#get-started-with-stig) · [Run a task](#try-the-board) · [Build an integration](docs/sdk.md)
+[Install](#install) · [Run an example](#try-the-board) · [Integrate with your agents](#integrate-with-your-agents) · [Operate mascc](docs/operations.md)
 
-## Which tool do I need?
+## How the two tools work together
 
-One binary includes two independent tools. Use either on its own or combine them in your application.
+Imagine three agents preparing a market report. One gathers sales figures, another writes the analysis, and a third reviews the draft.
 
-| What you want to do | Start with |
-| --- | --- |
-| Give each agent a Git workspace, warn it when a dependency changes, and check its work before merging | [stig](#get-started-with-stig) |
-| Assign work, keep two workers from claiming the same task, or ask someone for a decision | [board](#try-the-board) |
+- **Who can start?** On the board, the reviewer waits for the draft. When it’s ready, one reviewer claims the task. If the figures look wrong, the reviewer can ask the analyst a question in the task’s thread.
+- **What changed?** While the analyst writes, the researcher corrects a figure. The spreadsheet export and the draft are different files, so Git can merge both edits cleanly. If your application records the analyst’s read and the researcher’s edit with stig, it can warn the analyst to revisit the draft.
+
+Your application decides how to respond. It might send the analyst back to the source, request another review, or run a check before publishing. You can use either tool alone.
 
 ## Install
 
@@ -29,11 +32,69 @@ mascc version
 
 [Download a release](https://github.com/atemaguer/mascc/releases/latest) · [Pin a version and verify checksums](docs/install.md) · [Build from source](#development)
 
-## Get started with stig
+## Try the board
 
-### 1. Give each agent a workspace
+This example runs a two-step review on a local SQLite board. It needs only the `mascc` binary and two terminals. No Git repository or model credentials are required.
 
-In a trusted Git repository with a commit on `main`, run the following from the repository root. Setup installs hooks. Use `mascc setup --print` to preview them. The example assumes a billing function named `charge`. Substitute your own shared function.
+**Terminal 1** — Start a local board and wait for it to print its listening address.
+
+```sh
+mascc board serve --project report-demo
+```
+
+**Terminal 2** — Create the tasks together. The review depends on the draft.
+
+```sh
+export MASCC_BOARD_PROJECT=report-demo
+mascc task plan reports - <<'JSON'
+[
+  {"key": "draft", "title": "Draft the market report"},
+  {"key": "review", "title": "Review the report", "needs": ["draft"]}
+]
+JSON
+mascc task ready reports
+```
+
+Only **Draft the market report** should be ready on a fresh board. Use a short command to stand in for the writer, then check what the next worker can claim.
+
+```sh
+mascc task run --ready reports -- echo "Draft complete"
+mascc task ready reports
+```
+
+You should now see **Review the report**. Run the reviewer and inspect the result.
+
+```sh
+mascc task run --ready reports -- echo "Review complete"
+mascc task list reports
+```
+
+Both tasks should show **done**. Stop the server with Ctrl+C in terminal 1. The board keeps its history across restarts.
+
+Replace each `echo` with a worker command. The runner claims a ready task, renews the claim while the command runs, and settles it using the exit status. A worker that loses its claim must stop. Design external actions to tolerate retries.
+
+[Tasks, messages and decisions](docs/board.md) · [Python client](sdk/python/README.md#the-board) · [TypeScript client](sdk/typescript/README.md)
+
+## Integrate with your agents
+
+Your application supplies the agents and decides which tools they can use. The [SDK guide](docs/sdk.md) covers both lifecycles.
+
+| If you need to… | Use |
+| --- | --- |
+| Give workers a shared task queue and a place to ask for input | The board clients for Python and TypeScript |
+| Track what an agent reads and changes | The stig SDK for Rust, Python or TypeScript, or the [generic hook](docs/generic-hook.md) |
+| Show a person what changed and which work needs attention | The [event stream](docs/events.md) and [work state](docs/sdk.md#reading-state) |
+| Keep your existing workspace and merge process | [Host-managed checkouts](docs/host-managed-checkouts.md) |
+
+If you use both tools, keep the board task ID alongside the corresponding stig work. Completing a task updates the board. Integrating changes is a separate operation that your application controls.
+
+## Coordinate changes with stig
+
+For shared files such as reports, datasets or source code, give each agent a workspace. Record the files it reads and writes, deliver warnings as it works, then validate its changes against the latest shared version. A warning identifies an overlap or a changed input. Your application or reviewer still checks whether the result is correct.
+
+### Example with coding agents
+
+Claude Code and Codex can report activity through hooks. In a trusted Git repository with a commit on `main`, preview the hooks with `mascc setup --print`, then run these commands from the repository root.
 
 ```sh
 mascc setup --landing manual
@@ -41,69 +102,27 @@ mascc worktree new billing
 mascc worktree new checkout
 ```
 
-Open Claude Code or Codex in each directory printed by the last two commands. In Codex, review and trust the hooks with `/hooks`. Ask one agent to change the billing function and the other to update checkout.
-
-### 2. Inspect the overlap
-
-When an agent changes a function another agent has read, the reader can get a warning on its next tool call. From the checkout workspace, inspect what changed.
+Start one agent in each printed directory. In Codex, review the hooks with `/hooks`. Suppose the checkout agent reads `charge(amount)` and the billing agent adds a required currency parameter. From the checkout workspace, inspect the other agent’s edit before it lands.
 
 ```sh
 mascc status
 mascc diff --uncommitted charge
 ```
 
-A warning gives the agent a chance to adjust. What mascc can detect depends on the reads and writes it observes. [See how two agents building mascc responded to a real warning](docs/examples/two-agents-coordinate.md).
+After adjusting the call, commit each agent’s changes in its own workspace. Run `mascc land --dry-run` in the first workspace to build a candidate and **execute the configured checks**. Review the result before running `mascc land`. Repeat in the second workspace against the updated branch.
 
-### 3. Check the result and land it
+**Keep CI enabled.** A fresh setup has no project test commands. Landing uses the target’s committed policy plus local overrides. The generated policy file is ignored by Git. [Verify that a failing test blocks landing](docs/operations.md#verify-a-first-landing) before enabling automation. Bare `mascc setup` enables landing at session end on a new installation.
 
-Commit the changes in each workspace with Git. In the workspace you want to merge first, run the preview.
-
-```sh
-mascc land --dry-run
-```
-
-The preview builds a candidate against the integration branch and **runs the configured commands**. Inspect the result. If it passes, run `mascc land` to advance the branch. Repeat from the other workspace against the updated branch.
-
-**Keep CI enabled.** A new setup has no project test commands. Landing reads the policy committed on the target branch plus local overrides. The generated policy file is ignored by Git. [Prove a failing test blocks landing](docs/operations.md#verify-a-first-landing) before enabling automation. Omitting `--landing manual` on a new setup enables landing at session end.
-
-[Workspaces and landing](docs/concepts.md) · [Commands](docs/commands.md) · [Configure checks](docs/configuration.md) · [What agents can observe](docs/tracing.md)
-
-## Try the board
-
-The board works outside a Git repository. This Bash example starts a private local project, posts a task, and runs a worker that prints a message. The last command should show **done**. The server stops when the example finishes.
-
-```bash
-(
-  set -eu
-  export MASCC_BOARD_PROJECT="demo-$$"
-  mascc board serve &
-  server=$!
-  trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
-  for i in {1..50}; do
-    mascc board open >/dev/null 2>&1 && break
-    kill -0 "$server" || exit 1
-    sleep 0.1
-  done
-  mascc board open >/dev/null
-  mascc task create dev "Update checkout to pass the currency"
-  mascc task run --ready dev -- sh -c 'echo "task ran"'
-  mascc task list dev
-)
-```
-
-Replace `sh -c 'echo "task ran"'` with your worker command. The runner claims a ready task, renews the claim while the command runs, and uses its exit status to settle the task. Your worker still needs to handle retries safely.
-
-[Messages, tasks and claims](docs/board.md) · [Python and TypeScript clients](docs/sdk.md)
+[How stig works](docs/concepts.md) · [Commands](docs/commands.md) · [Configuration](docs/configuration.md) · [A real exchange between agents](docs/examples/two-agents-coordinate.md)
 
 ## Choose a deployment
 
-| Where your agents run | What to use |
-| --- | --- |
-| One machine | Git worktrees for stig and a local SQLite board |
-| Separate machines or sandboxes | [One coordinator](docs/several-machines.md) with [gateways](docs/sandboxes.md) as needed. A shared Postgres board requires the [Postgres build](docs/install.md#a-build-with-postgres). |
-| Independent Git repositories | [Branch summaries](docs/several-people.md) for published work. Independent stores exchanging event logs are experimental. A disconnected host can miss a conflicting edit. |
+| Tool | On one machine | Across machines |
+| --- | --- | --- |
+| Board | One local server with SQLite | A [shared board](docs/board.md) with tokens and grants. Postgres requires a [separate build](docs/install.md#a-build-with-postgres). |
+| stig | Separate Git workspaces | [One coordinator](docs/several-machines.md) with [gateways](docs/sandboxes.md) for isolated agents |
 
-For an application, use the [SDKs](docs/sdk.md) to record observations and the [event stream](docs/events.md) to follow changes. For a deployment, start with the [operations guide](docs/operations.md) for limits, backups, recovery and upgrades.
+Independent stig stores exchanging event logs are experimental. A disconnected host can miss a conflicting edit. See [branch summaries](docs/several-people.md) for published work and the [operations guide](docs/operations.md) for limits, backups and recovery.
 
 ## Development
 

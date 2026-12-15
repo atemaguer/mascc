@@ -1,7 +1,7 @@
 # Installing mascc from a release
 
 mascc (Multi-agent System Concurrency and Coordination) is one program, `mascc`. A machine that builds mascc from
-source runs `cargo install --path crates/cli` ([README.md](../README.md#get-started-with-stig)). A machine that
+source runs `cargo install --path crates/cli` ([README.md](../README.md#development)). A machine that
 builds nothing (a host system's Worker Host, a container image) installs a release binary instead. This page says what
 a release contains, how to verify and pin one, what a host needs, and how a release is made.
 

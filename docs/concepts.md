@@ -4,7 +4,7 @@ mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrenc
 
 ## Why concurrency control
 
-Separate workspaces stop agents from overwriting each other's files, but they don't keep the work consistent: a clean merge can still break the code, agents work from old information, and conflicts are found late as in the [billing example](../README.md).
+Separate workspaces stop agents from overwriting each other's files, but they don't keep the work consistent: a clean merge can still break the code, agents work from old information, and conflicts are found late as in the [billing example](../README.md#example-with-coding-agents).
 
 stig handles this as a concurrency control problem, the same way a database does:
 - Each workspace is a **snapshot** of the code.
