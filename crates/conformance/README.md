@@ -1,6 +1,6 @@
 # Conformance tests
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems: stig, coordination through the shared work, and the board, coordination through communication. This crate is the black-box test suite of both, through the `mascc` binary. They use only its public surfaces, and they do not link mascc's crates, so they test the binary as users and agents see it:
+The conformance suite tests both sides of mascc (Multi-agent System Concurrency and Coordination) through the public interfaces of the `mascc` binary. Board tests exercise project communication and task claims. stig tests exercise observations, warnings and integration across Git workspaces. The suite links neither implementation and uses the following interfaces.
 
 - the `mascc` binary: arguments, exit codes, `--json` output;
 - hook events on stdin, shaped as Claude Code and Codex send them (`MASCC_HOOK=1 mascc hook --agent <kind>`, as `setup` installs it, in the session's cwd), and the hook's JSON answer;

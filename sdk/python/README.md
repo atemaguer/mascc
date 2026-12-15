@@ -1,13 +1,15 @@
 # mascc for Python
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. It has two tools, each usable on its own: **stig**, coordination through the shared work, and **the board**, coordination through communication.
+mascc (Multi-agent System Concurrency and Coordination) provides two independent clients for Python 3.9 or later.
 
-`mascc` is mascc's Python package. It holds the clients of both tools: the stig SDK (`import mascc`), with which a harness that runs several agents in parallel reports what each agent reads, writes and searches, and gets back invalidations (another agent changed code this one read or calls), findings and landings, as data; and the board's client (`mascc.board`, [below](#the-board)). The stig SDK is the same SDK as the Rust crate `mascc-stig-sdk` ([docs/sdk.md](../../docs/sdk.md), contract: [spec/sdk.md](../../spec/sdk.md)), for Python.
+| Client | Use it to | Import |
+| --- | --- | --- |
+| [Board](#the-board) | Plan work, claim tasks and exchange messages with people and other agents | `from mascc import board` |
+| [stig](#quick-start) | Report reads, searches and writes, receive warnings and validate changes in Git workspaces | `import mascc` |
 
-The stig SDK is a client of the gRPC service of `mascc serve` (mascc.v1, [spec/grpc.md](../../spec/grpc.md)). It never reads mascc's database itself: the server does the work, with the same code as the hooks and the `mascc` commands.
+**Board** clients connect to an existing board service. They can run without Git or a local `mascc` binary.
 
-- Python 3.9 or later, on macOS or Linux (the server listens on a Unix socket).
-- The `mascc` program must be installed (the hooks need it too). The SDK finds it on `PATH`, or where `MASCC_BIN` or the `mascc` option says.
+**stig** clients connect to [`mascc serve`](../../spec/grpc.md) over a Unix socket on macOS or Linux. Install Git and put `mascc` on `PATH` or specify the executable through `MASCC_BIN` or the `mascc` option. The server handles the repository store. See the [SDK guide](../../docs/sdk.md) and [contract](../../spec/sdk.md).
 
 ## Install
 
@@ -36,6 +38,8 @@ uv run python scripts/gen_proto.py
 It uses the protoc of `grpcio-tools`, a dev dependency pinned in pyproject.toml, so the output is the same on every machine. The test `tests/test_generated.py` fails when the committed code is stale (`scripts/gen_proto.py --check`).
 
 ## Quick start
+
+This example uses stig with coding agents. For a report workflow that only needs a board, jump to the [board example](#the-board).
 
 ```python
 import mascc
@@ -236,26 +240,29 @@ The board is separate from stig. `import mascc.board` (or `from mascc import boa
 
 The client is asyncio. Answers are the generated messages of `mascc.board.v1` (re-exported: `board.Item`, `board.Task`, `board.Claim`, `board.Event`, ...), with the spec's field names. Arguments are Python values: actors as names (`"ada"`, or `"fx via ada"` for the profile `fx` of `ada`), enums as words (`kind="ask"`, `states=["open", "in_review"]`, `phase="active"`), references as `(kind, value)` or `(kind, value, repo)`, typed data as `(schema, version, data)`, and **durations in seconds** (`lease=300`, `wait=10`, `timeout=30`; the wire's `*_ms` fields stay milliseconds).
 
+Start `mascc board serve --project report-demo` and replace the socket path below with the path it prints. The writer completes a draft and makes the review ready. The function stands in for the writer’s actual work.
+
 ```python
+import asyncio
 from mascc import board
 
 async def main():
-    async with board.connect("unix:/path/to/board.sock", profile="fx") as b:
-        await b.items.post("dev", "starting on the parser", kind="note")
-        plan = await b.tasks.plan("dev", [
-            {"key": "lex", "title": "Write the lexer"},
-            {"key": "parse", "title": "Write the parser", "needs": ["lex"]},
+    async with board.connect("unix:/path/to/board.sock", profile="writer") as b:
+        plan = await b.tasks.plan("reports", [
+            {"key": "draft", "title": "Draft the market report"},
+            {"key": "review", "title": "Review the report", "needs": ["draft"]},
         ])
 
-        async def work(run: board.TaskRun) -> str:
-            run.progress("tokens done", phase="active")    # sent with the next renewal
-            await b.items.reply(run.task.id, "lexer: 40 tests pass")   # fenced with the claim's token
-            return "lexer done"                            # the task's result
+        async def write_draft(run: board.TaskRun) -> str:
+            run.progress("Checking totals", phase="active")
+            await b.items.reply(run.task.id, "Used the revised sales figures")
+            return "Draft complete"
 
-        await b.tasks.run(plan.ids["lex"], work)           # claim, renew, complete
+        await b.tasks.run(plan.ids["draft"], write_draft)
+        ready = await b.tasks.ready("reports")
+        print([task.title for task in ready.tasks])
 
-        async for e in b.events(plan.header.cursor, channels=["dev"], types=["task.state"]):
-            print(e.type, e.subject)
+asyncio.run(main())
 ```
 
 ### Connecting

@@ -1,10 +1,6 @@
 # Checkouts another program manages
 
-Some orchestrators run each agent in a checkout of their own: a private, throwaway directory rebuilt at every attempt,
-with its own `.git` (no remote, its own commits), whose files the orchestrator delivers itself when the work is done.
-mascc can follow such work without touching the directory: the directory is **attached** to a task of the repository
-where `mascc setup` ran, and everything mascc learns goes into that repository's store. Reference:
-[spec/store.md](../spec/store.md) §7.4, [spec/cli.md](../spec/cli.md), [spec/hooks.md](../spec/hooks.md) §7.
+Use this workflow when your application creates a private Git checkout for each attempt and handles integration itself. For example, a report generator might rebuild a draft in a temporary directory on each retry. Attach the directory to a stable task key so stig can track the work across attempts. Observations go to the repository where you ran `mascc setup`. See the [store](../spec/store.md), [hooks](../spec/hooks.md) and [CLI](../spec/cli.md) contracts.
 
 ## What the orchestrator does
 

@@ -1,6 +1,8 @@
 # The stig benchmark: wasted work and early awareness
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. This bench measures stig, its tool for coordination through the shared work, on code: stig tells an agent when another agent changes code its work depends on, while there is still time to adjust. The benchmark asks whether those early warnings reduce work that must be thrown away or done again: agent runs, seconds, dollars, and the share of total spending. It also measures how long each affected agent takes to learn about the change. The landing check is a backstop; its safety results come after these measures.
+This benchmark measures one application of mascc (Multi-agent System Concurrency and Coordination). Coding agents work in parallel on a shared repository. When one changes a dependency, how quickly does the other learn about it? Do stig warnings reduce the work that agents discard or repeat?
+
+The benchmark reports agent runs, time, cost and the share of spending lost to rework. It evaluates the safety of landing checks separately. These results describe the coding workloads below. For board subscriber load and claim renewal latency, see the [operations guide](../docs/operations.md#exercise-subscriber-load).
 
 The [live long workload](#wasted-work-and-time-to-awareness-the-long-workload-2026-11-07) runs real agents on feature tasks with known conflicting changes. `warn` (warnings, then plain git integration) is the primary mascc condition, paired over the same seeds against `none` (no mascc). The default short workload cannot show the value of avoiding wasted work through early awareness: its edits are nearly finished when a warning can arrive. A merge queue (`none+ci`) is a [later reference comparison](#live-agents-without-mascc-the-controls-and-efficiency-metrics-2026-11-06).
 

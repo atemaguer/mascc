@@ -1,6 +1,6 @@
 # File-access tracing
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about one capability of stig: tracing what a shell command read.
+File tracing helps stig identify inputs that an agent reads indirectly. For example, a command that generates a chart might read several data files without naming any of them on the command line.
 
 stig learns what an agent read and wrote from its tool calls. For the file tools (Read, Edit, Write, Grep, Glob, apply_patch) this is exact. For shell commands mascc reads the command: `cat`, `sed -n`, `grep` and redirections are understood. Other commands are **opaque**: a Python script on stdin, a loop, a test run. After an opaque command mascc still finds what it changed (by comparing the files before and after), but it does not know what it **read**. So if another agent then changes a file that the script read, mascc can't warn, and the landing check can't reject the work as a stale read.
 

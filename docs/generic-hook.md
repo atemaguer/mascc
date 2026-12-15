@@ -1,11 +1,9 @@
 # Hook events from any harness
 
-`mascc hook` reads Claude Code's and Codex's hook payloads. A program that runs agents under other harnesses (Cursor,
-OpenCode, its own) usually sees their tool calls in a form of its own already: "read these files", "ran this shell
-command". It can pass those to mascc as they are, in one small JSON object per event, with
-`mascc hook --agent generic` (or `MASCC_HARNESS=generic`), instead of forging a Claude Code payload per harness.
-mascc records each event as the Claude Code event it means, so everything stig does for a Claude Code agent (what
-it records, the warnings, write leases, the automatic sync, landing at the end of a session) it does for this one.
+If your application knows when an agent reads or changes a file, send that observation to stig with `mascc hook --agent generic` or set `MASCC_HARNESS=generic`. A report generator can report a CSV read just as an editor reports a source file read. Each invocation takes one JSON object on stdin.
+
+The generic adapter uses the same recording, warning, lease, sync and landing logic as the Claude Code and Codex integrations. Applications can also call the [SDK](sdk.md) directly.
+
 Reference: [spec/hooks.md](../spec/hooks.md) §12, the schemas
 [hook-generic-input.json](../spec/schemas/hook-generic-input.json) and
 [hook-generic-answer.json](../spec/schemas/hook-generic-answer.json).
@@ -18,8 +16,8 @@ Send one event per call on stdin, in the agent's directory (or with `cwd`), with
 
 ```sh
 echo '{"event":"start","session":"s-17"}' | mascc hook --agent generic
-echo '{"event":"pre","session":"s-17","call":"c-4","tool":"read","name":"view","paths":["src/app.py"],"lines":[[10,40]]}' | mascc hook --agent generic
-echo '{"event":"post","session":"s-17","call":"c-4","tool":"read","name":"view","paths":["src/app.py"],"lines":[[10,40]]}' | mascc hook --agent generic
+echo '{"event":"pre","session":"s-17","call":"c-4","tool":"read","name":"load_sales","paths":["sales.csv"],"lines":[null]}' | mascc hook --agent generic
+echo '{"event":"post","session":"s-17","call":"c-4","tool":"read","name":"load_sales","paths":["sales.csv"],"lines":[null]}' | mascc hook --agent generic
 ```
 
 - `event`: `start` (the session started), `prompt` (a user turn starts), `pre` (a tool call is about to run),

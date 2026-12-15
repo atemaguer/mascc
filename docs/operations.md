@@ -2,6 +2,8 @@
 
 ## Choose the deployment
 
+For task queues, requests and decisions, start with the [board](board.md). For agents working on Git-tracked files, choose a stig deployment below. If your system uses both, plan backups for each store and keep the mapping between board tasks and stig work in your application.
+
 | Stig deployment | What reaches another participant | What happens while disconnected |
 |---|---|---|
 | Worktrees on one machine | One store orders recorded hook and SDK accesses by revision. | Local checks still work while the machine has the repository and store. |

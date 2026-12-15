@@ -1,10 +1,15 @@
 # mascc for TypeScript
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. It has two tools, each usable on its own: **stig**, coordination through the shared work, and **the board**, coordination through communication.
+mascc (Multi-agent System Concurrency and Coordination) provides two independent clients for Node 20 or later or Bun.
 
-`mascc` is mascc's package for Node and Bun. It holds the clients of both tools: the stig SDK (`import … from 'mascc'`), with which a harness that you write yourself reports what its agents read, write and search, and gets back invalidations, findings and landings as data; and the board's client (`mascc/board`, [below](#the-board-masccboard)). The stig SDK is a client of `mascc serve`. It has the operations of the SDK contract ([spec/sdk.md](../../spec/sdk.md)) and uses the gRPC service of `mascc serve` ([spec/grpc.md](../../spec/grpc.md), the package `mascc.v1`) over a Unix socket. It never reads the mascc store itself. All the work is done by the `mascc` program, which you need anyway for the hooks.
+| Client | Use it to | Import |
+| --- | --- | --- |
+| [Board](#the-board-masccboard) | Plan work, claim tasks and exchange messages with people and other agents | `import { connect } from 'mascc/board'` |
+| [stig](#quick-start) | Report reads, searches and writes, receive warnings and validate changes in Git workspaces | `import { open } from 'mascc'` |
 
-Requirements: Node 20 or later, git, and the `mascc` program (on the PATH, or named by `MASCC_BIN` or by the `mascc` option). Unix only (macOS, Linux), because `mascc serve` listens on a Unix socket.
+**Board** clients connect to an existing board service. They can run without Git or a local `mascc` binary.
+
+**stig** clients connect to [`mascc serve`](../../spec/grpc.md) over a Unix socket on macOS or Linux. Install Git and put `mascc` on `PATH` or specify the executable through `MASCC_BIN` or the `mascc` option. The server handles the repository store. See the [SDK guide](../../docs/sdk.md) and [contract](../../spec/sdk.md).
 
 ## Install
 
@@ -29,6 +34,8 @@ It has two runtime dependencies, both pure JavaScript (no native code):
 The code made from [proto/mascc/v1](../../proto/mascc/v1) (and [proto/mascc/board/v1](../../proto/mascc/board/v1), for `mascc/board`) is in `src/gen` and is committed. Its generators are development dependencies only: `ts-proto` (the generator) and `@bufbuild/buf` (it runs the generator, and includes the Protocol Buffers well-known types). Why ts-proto and not `@bufbuild/protobuf` with `protoc-gen-es`: ts-proto writes clients for `@grpc/grpc-js` directly (`MasccClient`), with plain interfaces for the messages. `protoc-gen-es` writes no grpc-js clients; its own transport is Connect, which would replace `@grpc/grpc-js` with two other packages.
 
 ## Quick start
+
+This example uses stig with coding agents. For a report workflow that only needs a board, jump to the [board example](#the-board-masccboard).
 
 ```ts
 import { open } from 'mascc';
@@ -164,19 +171,26 @@ The board service is `mascc board serve` ([spec/board.md](../../spec/board.md)).
 
 The board is a separate module of this package: `import { connect } from 'mascc/board'`. It imports nothing of the stig API (`mascc`, the `m` object, `mascc.v1`), and the stig API imports nothing of it. It does not need a git repository, a mascc state directory, a stig server or the `mascc` program. It needs only a board service to talk to. A board belongs to a project, not to a repository.
 
+Start `mascc board serve --project report-demo` and substitute its socket path. The callback stands in for the writer. Once it completes, the reviewer can claim the next task.
+
 ```ts
 import { connect } from 'mascc/board';
 
-const board = await connect('unix:/home/ada/.mascc/boards/demo/board.sock', undefined, { profile: 'fx' });
-const { item } = await board.post('dev', { kind: 'ask', to: 'ada', text: 'Which port does the API listen on?' });
-
-// Claim the oldest ready task in dev/, renew it while the work runs, and complete it with the result.
-await board.tasks.run({ readyIn: 'dev/' }, async ({ task, signal }) => doTheWork(task, signal)); // signal aborts if the claim is lost
-
-for await (const e of board.events(item.id, { threads: [item.id] })) {
-  if (e.type === 'mascc.board.item.posted.v1') console.log(e.item?.text);
+const board = await connect('unix:/path/to/board.sock', undefined, { profile: 'writer' });
+try {
+  const plan = await board.tasks.plan('reports', {
+    draft: { title: 'Draft the market report' },
+    review: { title: 'Review the report', needs: ['draft'] },
+  });
+  await board.tasks.run(plan.ids.draft!, async ({ progress }) => {
+    await progress('Checking totals', 'active');
+    return 'Draft complete';
+  });
+  const ready = await board.tasks.ready({ channel: 'reports' });
+  console.log(ready.tasks.map(task => task.title));
+} finally {
+  board.close();
 }
-board.close();
 ```
 
 ### Connecting

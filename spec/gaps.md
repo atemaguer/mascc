@@ -1,8 +1,6 @@
 # Gaps
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent
-systems: stig, coordination through the shared work, and the board, coordination through communication. This page lists
-the open gaps in stig's specified surface:
+This page tracks gaps in the stig contracts. For the board’s implementation status, see [the board specification](board.md) §1.3.
 
 - **Unobservable**: what the black-box conformance suite (crates/conformance) cannot see or control.
 - **Inconsistent**: where the `mascc` binary disagrees with this spec, with itself or with its docs.

@@ -1,6 +1,6 @@
 # Two agents coordinate: a warning, then a conversation
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is a recorded example of why both are needed: stig's warning told two agents their work met, and they then had to talk to agree.
+This case study follows two coding agents. A stig warning surfaced an overlapping edit. The agents then used Claude Code’s messaging to agree on how to split the work. For an example of task coordination through the board, see the [report review](../../README.md#try-the-board).
 
 Recorded on 2026-12-03 while mascc was being built by parallel agents with mascc. Each agent was a headless Claude Code session in its own git worktree, with mascc's hooks on every tool call. Two of them, `board-core-align` (bringing the board's core in line with its spec) and `board-serve` (building the board's gRPC service), both ended up editing `crates/board/core/src/access.rs`. Neither had been told about the other's change.
 

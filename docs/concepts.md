@@ -1,51 +1,34 @@
 # stig concepts
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about stig: the words it uses, how it sees agents, and how it works inside. (The board has its own page, [board.md](board.md).) For the commands, see [commands.md](commands.md). Below, "mascc" in a command or a warning is stig at work.
+stig tracks how agents use files in a Git repository. Your application reports reads, searches and writes through the [SDK](sdk.md) or [hooks](generic-hook.md). stig uses those observations to warn agents about changes and check work before it reaches a shared branch.
+
+For task assignment and decisions, see the [board](board.md). For workspace and landing commands, see the [CLI guide](commands.md).
 
 ## Why concurrency control
 
-Separate workspaces stop agents from overwriting each other's files, but they don't keep the work consistent: a clean merge can still break the code, agents work from old information, and conflicts are found late as in the [billing example](../README.md#example-with-coding-agents).
+A writer reads `sales.csv` and drafts a report in `summary.md`. A researcher corrects the sales data in another workspace. Git can merge those files cleanly even though the report may now quote an old figure.
 
-stig handles this as a concurrency control problem, the same way a database does:
-- Each workspace is a **snapshot** of the code.
-- Landing work on the integration branch is like a database **commit**, and mascc checks the work first.
-- Agents are warned about conflicting work early, while they can still change their own work.
+If stig observed the read and the edit, it can flag the changed input. The writer or a check supplied by your application must decide whether the conclusion still holds. The [billing example](../README.md#example-with-coding-agents) shows the same problem when a coding agent changes a function that another agent calls.
 
-The commands use simpler words: agents work in workspaces, get warnings while they work, and their work is checked when it lands. The database words stay in the design and in the research tools (`mascc history`, `mascc metrics`).
-
-## The measured result (stig, on code)
-
-Measured on parallel feature work with deliberate conflicts ([the long workload](../bench/README.md#wasted-work-and-time-to-awareness-the-long-workload-2026-11-07), Claude, 3 seeds):
-
-| | without mascc | warnings only | warnings + landing check |
-|---|---|---|---|
-| agent spending wasted on work that was thrown away | 31% | 15% | 0% |
-| the affected agent learned of the change | 27 s after it, from a broken main | 0.35 s after it, before it landed | 1.1 s after it, before it landed |
-| agents that adjusted before integrating | 0 of 6 | 4 of 6 | 6 of 6 |
-| total cost | $0.76 per run | $0.77 | $0.56 (−27%) |
-
-The machine was busy during this sweep, so the times are indicative; the counts are not affected. A merge queue without mascc also reached 15% waste, but it tells the agent only after the work is finished.
-
-The live benchmark measures wasted agent runs, seconds and dollars, and how long it takes an agent to learn about a conflicting change. It compares the same tasks and seeds with and without warnings; integration safety is measured separately.
+- A **workspace** gives an agent its own copy of the files.
+- A **transaction** groups the observations and changes for one piece of work.
+- A **warning** gives the agent a chance to respond while it works.
+- **Landing** checks the candidate against the current integration branch before advancing it.
 
 ## Which agents
 
-The agents work on the same repository at the same time. They can be:
-- the subagents and agent teams of one harness, for example Claude Code subagents with `isolation: worktree`, Claude Code background sessions, or the workspaces of the Codex app;
-- several agent sessions that you start yourself.
-
-mascc connects to each harness through the harness's hooks. It doesn't run inside one harness. Because of this, it also works across different harnesses. A Claude Code agent and a Codex agent in the same repository receive warnings about each other's changes, respect each other's write locks, and land their work through the same landing check. To mascc, they are all one team. If you write your own harness, you can also build mascc into it as a library, without hooks (see [sdk.md](sdk.md)).
+Any agent whose application can report file accesses can participate. An analysis pipeline can use the [SDK](sdk.md) directly. A runtime that observes tool calls can send [generic hook events](generic-hook.md). Claude Code and Codex have built-in adapters. Agents using different adapters can share one repository and receive warnings about each other’s work. This includes separate sessions, Claude Code subagents using `isolation: worktree` and workspaces created by the Codex app.
 
 ## What mascc does
 
-- **Records** each agent's tool calls through hooks: which files and lines it read, searched and wrote, and which version of each file it saw.
-- **Warns** an agent when another agent changes code it read or is editing, in the agent's own context, as often as it is worth it. What would waste the agent's work interrupts at its next prompt or tool call: another agent changed lines it is changing, a change breaks code it calls, main changed lines it changed, a function its code uses changed or was removed, mascc's sync conflicts. What it only read waits for a natural break (a commit, a passing test run, the end of its turn), and what is no longer true by then (the other work was dropped, or landed) is only recorded. Several warnings about the same other work come as one message.
-- **Shows** another agent's current code (`mascc diff --uncommitted`, and the `Now:`, `Returns:` and `Diff:` lines of a warning), so an agent can build on it before it lands. mascc remembers what the agent built on, whichever way it saw the code: if the agent then writes code that uses it, its work lands after the other agent's, and it is warned at once, with the new code, if that code changes again or is dropped. Seeing the code alone never makes an agent wait.
+- **Records** observations from hooks and SDKs, including which files and lines each agent read, searched and wrote, and which version of each file it saw.
+- **Warns** an agent when another agent changes a file it read or is editing, in the agent's own context, as often as it is worth it. What would waste the agent's work interrupts at its next prompt or tool call: another agent changed lines it is changing, a change breaks code it calls, main changed lines it changed, a function its code uses changed or was removed, mascc's sync conflicts. What it only read waits for a natural break (a commit, a passing test run, the end of its turn), and what is no longer true by then (the other work was dropped, or landed) is only recorded. Several warnings about the same other work come as one message.
+- **Shows** another agent's unlanded changes (`mascc diff --uncommitted`, and the `Now:`, `Returns:` and `Diff:` lines of a warning), so an agent can build on it before it lands. mascc remembers what the agent built on, whichever way it saw the code: if the agent then writes code that uses it, its work lands after the other agent's, and it is warned at once, with the new code, if that code changes again or is dropped. Seeing the code alone never makes an agent wait.
 - **Brings landed work in.** When work that concerns an agent lands, mascc merges the integration branch into the agent's workspace after its next tool call, if the merge is clean (the agent's uncommitted changes are kept), and tells the agent which of its calls still use the old version. If the merge would conflict, it changes nothing and tells the agent to merge, with the files (see [When the change lands](commands.md#when-the-change-lands-mascc-brings-it-into-your-workspace); `automation.sync`).
-- **Validates** a branch against everything that changed since the branch started. It finds edits to the same lines, calls to functions whose signature changed, reads of code that has since changed, searches whose results would now be different, and calls on the integration branch that the branch's change of a function would break.
+- **Validates** a branch against everything that changed since the branch started. It finds edits to the same lines, calls to functions whose signature changed, reads of files that have since changed, searches whose results would now be different, and calls on the integration branch that the branch's change of a function would break.
 - **Lands** work through the landing check (`mascc land`). It validates the branch, builds a test merge, runs your checks on it, and then moves your branch forward in one atomic step. If only some commits of a branch have problems, it can land the other commits and hold back the ones with problems.
 - **Creates** workspaces for agents from the correct branch. It also takes over workspaces that harnesses create themselves.
-- **Works across harnesses.** Claude Code agents, Codex agents and their subagents are one system to mascc. mascc tracks each agent separately, down to each subagent.
+- **Works across harnesses.** stig can track agents and subagents separately, including when different applications report their activity to the same store.
 
 Some agents share one checkout, for example two sessions started in the same directory, Claude Code agent teams, or subagents without workspace isolation. These agents are not isolated from each other. mascc tells each session once that another agent works in the same checkout, warns both when they change the same file (they can overwrite each other's edits), and reports the shared checkout as an isolation problem at landing. For full protection, give each agent its own workspace: with `isolation: worktree`, with `workspaces.shared: "steer"` (mascc then gives a second session its own workspace), or with `mascc worktree new`.
 
@@ -134,12 +117,12 @@ The read-version check ignores prose, comments and literal text, and follows nam
 
 ## Terms
 
-mascc uses the usual words of database concurrency control. In mascc, a "database" is the code in a repository, and a "transaction" is one agent's work.
+mascc uses the usual words of database concurrency control. In mascc, a "database" is the set of files in a repository, and a "transaction" is one agent's work.
 
 - **Transaction:** a group of reads and writes that should act as one unit: either all of it is applied, or none of it. In mascc, a transaction is one piece of work (one branch in one workspace, see [Work](#work)); landing it is the commit.
 - **Read set:** everything a transaction read: here, the files, lines and functions an agent read or searched, and the version of each that it saw. `landing.reads: "read-set"` (the default) checks each changed line against the version in the read set that it was written from.
 - **Read uncommitted:** reading another transaction's changes before they are committed. `mascc diff --uncommitted` lets an agent do this on purpose: it shows another agent's uncommitted (not yet landed) code, and mascc remembers it.
-- **Stale read:** a read of a version that has since changed. The reader may act on code that is no longer true (`stale_read`).
+- **Stale read:** a read of a version that has since changed. The reader may act on outdated information (`stale_read`).
 - **Dirty read:** a read of another transaction's uncommitted change. If that change changes again or is thrown away, the reader built on something that never lands (`dirty_read`).
 - **Write skew:** two transactions each read something the other one changes, and each change is fine alone, but the two together are wrong. For example, one agent changes what a function returns while another adds new calls that use the old return value (`write_skew`).
 - **Phantom:** a search that would now return different results, because another transaction added, removed or renamed files that match it (`phantom`).
@@ -178,3 +161,18 @@ Every rule that says "your code uses S" (live warnings, `dirty_read`, `write_ske
 - **Sync.** After a tool call, the hook checks (from files, without git) whether the integration branch moved since the work last looked. Only then does it run git: it checks whether what changed concerns the work, and whether the merge is clean, without touching the workspace (`git merge-tree`, on the workspace's own state as a tree). Then it moves the workspace, `HEAD` and the index in three steps, and undoes them all if one fails. It never runs during a tool call, and it gives up if it can't finish within 3 seconds.
 - **Validation and landing** run in the `mascc` command line tool (or in your harness, through the SDK) and read git directly. The hooks start git processes only for a sync and for automation at boundaries.
 - **SDK.** The crate `mascc-stig-sdk` (crates/stig/sdk) is the public interface. The hooks (crates/stig/hooks) and the commands `check`, `prepare`, `abort` and `land` (crates/cli) are adapters over the same code (crates/stig/check and crates/stig/store).
+
+## The measured result (stig, on code)
+
+Measured on parallel feature work with deliberate conflicts ([the long workload](../bench/README.md#wasted-work-and-time-to-awareness-the-long-workload-2026-11-07), Claude, 3 seeds):
+
+| | without mascc | warnings only | warnings + landing check |
+|---|---|---|---|
+| agent spending wasted on work that was thrown away | 31% | 15% | 0% |
+| the affected agent learned of the change | 27 s after it, from a broken main | 0.35 s after it, before it landed | 1.1 s after it, before it landed |
+| agents that adjusted before integrating | 0 of 6 | 4 of 6 | 6 of 6 |
+| total cost | $0.76 per run | $0.77 | $0.56 (−27%) |
+
+These results describe this coding workload. The machine was busy, so the timings are indicative. Measure your own workload before using the numbers to estimate savings. A merge queue without mascc also reached 15% waste, but it tells the agent only after the work is finished.
+
+The live benchmark measures wasted agent runs, seconds and dollars, and how long it takes an agent to learn about a conflicting change. It compares the same tasks and seeds with and without warnings; integration safety is measured separately.

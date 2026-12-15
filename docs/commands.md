@@ -1,12 +1,17 @@
 # Commands
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. Both are run with one program, `mascc`. This page walks through stig's commands by task, with a short tour of the board's at the end ([The board](#the-board); the board's own page is [board.md](board.md)). The exact options of every command are in [spec/cli.md](../spec/cli.md). Every command has `--help`, for example `mascc land --help`. Most commands accept `--json`. The words used here (integration branch, work, findings) are explained in [concepts.md](concepts.md).
+The `mascc` binary includes two independent command families.
+
+- [Board and task commands](#the-board) coordinate messages, decisions, dependencies and claims in a project. They work outside Git. [Run a review workflow](../README.md#try-the-board).
+- [stig commands](#setup) track work in Git repositories. Use them to inspect changes, respond to warnings and check work before landing it. See [stig concepts](concepts.md) for the terminology.
+
+Use `--help` on a command for its options. Most commands support `--json`. The [CLI specification](../spec/cli.md) documents output and exit codes.
 
 - [Setup](#setup)
 - [Workspaces and sessions](#workspaces-and-sessions)
 - [Observing](#observing)
 - [Conflicts](#conflicts)
-- [Other agents' code](#other-agents-code)
+- [Other agents' changes](#other-agents-changes)
 - [Landing](#landing)
 - [Boundaries and automatic landing](#boundaries-and-automatic-landing)
 - [Warnings and write locks](#warnings-and-write-locks)
@@ -241,9 +246,12 @@ A finding **blocks** when it would stop `mascc land`: by default, a `high` findi
 
 `--json` (or `--format json`) prints the reports, with `"blocking"`: the number of blocking findings. `--format sarif` prints a SARIF 2.1.0 log: one run, one rule for each kind of finding (with a link to its explanation), and one result for each finding, with its file and line. The level is `error` for `high`, `warning` for `medium`, `note` for `low`, and `none` for `info`; `properties.blocking` says whether the finding blocks.
 
-## Other agents' code
+<a id="other-agents-code"></a>
+
+## Other agents' changes
 
 ```bash
+mascc diff --uncommitted sales.csv                # inspect a corrected source file before it lands
 mascc diff --uncommitted pkg/h0.py:h0             # a function of one file: the changed lines inside it
 mascc diff --uncommitted h0                       # a function, class or variable of any file
 mascc diff --uncommitted pkg/h0.py                # a file (relative to the current directory): the diff of the file
@@ -477,7 +485,7 @@ When an agent changes code that another agent's work depends on, the other agent
   See their current code: `mascc diff --uncommitted pkg/h0.py:h0`
 ```
 
-A warning about a definition the agent depends on shows the new code: the new signature (`Now:`), the new return statement if it changed (`Returns:`), and a diff of the definition if it is 8 lines or fewer. The last line says how to see the other agent's current code ([`mascc diff --uncommitted`](#other-agents-code)); `warn.uncommitted: false` leaves it out, and so does an agent that can't run mascc (`warn.commands`, [configuration.md](configuration.md)): the warning carries what it needs without it. The first line of the block says how many warnings follow.
+A warning about a definition the agent depends on shows the new code: the new signature (`Now:`), the new return statement if it changed (`Returns:`), and a diff of the definition if it is 8 lines or fewer. The last line says how to see the other agent's current code ([`mascc diff --uncommitted`](#other-agents-changes)); `warn.uncommitted: false` leaves it out, and so does an agent that can't run mascc (`warn.commands`, [configuration.md](configuration.md)): the warning carries what it needs without it. The first line of the block says how many warnings follow.
 
 By default (`warn.relevance: auto`), mascc decides by symbols for Python, TypeScript and JavaScript, and by names for
 every other text file (see below). By symbols, a warning reaches an agent when another agent:
@@ -551,7 +559,7 @@ If the merge would conflict, mascc leaves the workspace as it is and gives the o
 
 **Why after the tool call, and not before it.** Before a tool call (`PreToolUse`), the agent has already decided what the call does: an edit made against the old text of a file would fail, or a whole-file write would undo the merge. After the call (`PostToolUse`), the agent's next decision is made with the new code and the warning in front of it.
 
-A merge by mascc counts the same as a merge by the agent: calls written after it are checked against the new version at landing, and it ends a wait for code the agent built on ([`mascc diff --uncommitted`](#other-agents-code)). `mascc check` shows how many syncs of a work mascc made (`2 syncs, 1 by mascc`).
+A merge by mascc counts the same as a merge by the agent: calls written after it are checked against the new version at landing, and it ends a wait for code the agent built on ([`mascc diff --uncommitted`](#other-agents-changes)). `mascc check` shows how many syncs of a work mascc made (`2 syncs, 1 by mascc`).
 
 `automation.sync: advise` gives the warning with the advice to merge, as before; `off` says only what landed. `MASCC_SYNC=off|advise|auto` in an agent's environment overrides the policy for that agent. Through the SDK, `txn.sync()` does it when your harness asks (see [sdk.md](sdk.md)).
 

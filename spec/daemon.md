@@ -1,5 +1,7 @@
 # The daemon
 
+This page covers stig. For the independent board server, see [board.md](board.md).
+
 Part A is the contract of `mascc daemon`, the background runner (normative). Part B points to the contract of `mascc serve`, which is [grpc.md](grpc.md).
 
 ## A. `mascc daemon` today: the background runner

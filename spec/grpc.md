@@ -1,6 +1,6 @@
 # `mascc serve` and its gRPC service (mascc.v1)
 
-`mascc serve` serves the store of one repository with the gRPC service `mascc.v1.Mascc` on a Unix socket, and with `--listen` also over TCP with TLS and bearer tokens for clients on other machines: one global revision (the store's), leases with keep-alive, watch from a revision, compare-and-swap on commit, the SDK's operations and the hook's events. This file is normative. The definition is the `.proto` files; this text says what they mean.
+`mascc serve` exposes the stig store of one repository with the gRPC service `mascc.v1.Mascc` on a Unix socket, and with `--listen` also over TCP with TLS and bearer tokens for clients on other machines: one global revision (the store's), leases with keep-alive, watch from a revision, compare-and-swap on commit, the SDK's operations and the hook's events. This file is normative. The definition is the `.proto` files; this text says what they mean.
 
 Reference: [proto/mascc/v1](../proto/mascc/v1) (the definition), crates/shared/proto (the Rust code generated from it), crates/stig/server (the server; the service is `src/server/grpc.rs`), crates/stig/hooks `src/serve.rs` (the client side the hook uses), crates/stig/sdk `src/wire.rs` and `src/client.rs` (the SDK's client backend), crates/conformance `tests/serve_grpc.rs`.
 

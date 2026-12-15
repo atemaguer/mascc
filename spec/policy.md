@@ -1,6 +1,6 @@
 # Policy
 
-The policy says what mascc does on a conflict, what blocks a landing, and what mascc automates. It is JSON. The exact shape is [`schemas/policy.json`](schemas/policy.json) (JSON Schema, with every default); this file says where the policy is read from, how layers combine, and how errors are reported.
+The stig policy controls how agents handle conflicting changes, what blocks a landing and what stig automates. Configure the [board](board.md) separately. It is JSON. The exact shape is [`schemas/policy.json`](schemas/policy.json) (JSON Schema, with every default); this file says where the policy is read from, how layers combine, and how errors are reported.
 
 ## Files and layers
 

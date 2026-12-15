@@ -1,6 +1,6 @@
 # The store
 
-The store is one SQLite database per repository. Every workspace of the repository, every hook process, every CLI command and the background runner (`mascc daemon`) open the same file. This file says where it is, what is in it, how processes share it, and which parts other tools may read.
+stig uses one SQLite database per repository. Its workspaces, hook processes, repository commands and background runner (`mascc daemon`) share that file. The [board](board.md) has a separate store. This file says where it is, what is in it, how processes share it, and which parts other tools may read.
 
 Words: **MUST** is a requirement on any build of mascc; **contract** means that other programs may depend on it; **internal** means that a build may change it freely.
 

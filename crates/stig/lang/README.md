@@ -1,10 +1,6 @@
 # mascc-stig-lang
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent
-systems: stig, coordination through the shared work, and the board, coordination through communication. This crate
-is stig's language layer: tree-sitter parsing, symbols and signatures, name references, call shapes and the callers of a
-changed definition, symbol-level diffs, the shell-line parser, and tool calls → observed accesses. It is synchronous and
-uses no store and no git: it runs in the hook and in the landing check.
+This crate turns tool calls into observed file accesses for stig. It parses shell commands and uses tree-sitter for language-specific analysis of source code, including symbols, signatures, call shapes, callers, name references and symbol-level diffs. It runs synchronously in hooks and landing checks without accessing the store or Git.
 
 | Module | Main API |
 |---|---|

@@ -1,6 +1,6 @@
 # Findings
 
-A **finding** is a problem that validation found in one transaction (one agent's work in one workspace). `mascc check`, `mascc prepare` and `mascc land` produce findings; the hook turns some of them into warnings for agents.
+A **finding** is a problem that stig detected while validating a transaction (one agent's work in one workspace). `mascc check`, `mascc prepare` and `mascc land` produce findings; the hook turns some of them into warnings for agents.
 
 Every finding has a **kind**. Each kind except the notification-only ones is also a **rule** (as in ESLint): the policy gives the rule a level (`spec/policy.md`). The JSON form of one finding is `spec/schemas/finding.json`.
 

@@ -1,6 +1,6 @@
 # Several machines, one coordinator
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about running stig's agents on several machines.
+Use one stig coordinator when agents on different machines need to see changes to shared files as they work. To distribute tasks independently of those files, see [running a shared board](board.md#running-a-shared-board-on-postgres).
 
 stig's facts about a repository (who read and wrote what,
 the warnings, the landings) live in one store, on one machine: the **coordinator**. This page shows how agents on

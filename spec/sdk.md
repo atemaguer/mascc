@@ -1,6 +1,6 @@
 # The SDK
 
-The SDK is stig, mascc's tool for coordination through the shared work, as a library: a harness reports what its agents read, write and search, and gets invalidations, findings and landings back as data. The hooks and the CLI commands `check`, `prepare`, `abort` and `land` work on the same store with the same code. Reference: the Rust crate `mascc-stig-sdk` (`crates/stig/sdk`: `lib.rs`, the API; `types.rs`, the types; `local.rs`, the in-process implementation; `backend.rs`, the `Backend` trait a daemon client implements). User guide: [docs/sdk.md](../docs/sdk.md).
+This contract covers the stig SDK. An application reports what its agents read, write and search in Git workspaces. It receives invalidations, findings and landing results as data. The [board contract](board.md) covers the separate clients for tasks and messages. The hooks and the CLI commands `check`, `prepare`, `abort` and `land` work on the same store with the same code. Reference: the Rust crate `mascc-stig-sdk` (`crates/stig/sdk`: `lib.rs`, the API; `types.rs`, the types; `local.rs`, the in-process implementation; `backend.rs`, the `Backend` trait a daemon client implements). User guide: [docs/sdk.md](../docs/sdk.md).
 
 The same operations, with the same meaning, are offered by `mascc serve`'s gRPC service ([grpc.md](grpc.md)), which is built on this API. This file is the contract for those operations. Names are given in camelCase, as the JSON forms of the types use them; the Rust names are listed in [Rust names](#rust-names).
 

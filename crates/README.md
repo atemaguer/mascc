@@ -1,8 +1,6 @@
 # Rust crates
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent
-systems. It has two tools, each usable on its own: stig, coordination through the shared work, and the board,
-coordination through communication. This page is the map of its Rust code.
+mascc (Multi-agent System Concurrency and Coordination) ships two independent tools in one binary. Start in `board/` for tasks, messages and decisions. Start in `stig/` for observations and validation across Git workspaces. The shared crates provide infrastructure for both.
 
 This cargo workspace builds one binary, `mascc`, plus the bench binary `mascc-bench` and the library crates below. It
 is laid out as the suite is: two tools on a few shared parts.

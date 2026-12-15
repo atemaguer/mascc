@@ -1,8 +1,6 @@
 # Distributed coordination
 
-Several hosts work on one repository and see each other's work as if they shared one store. This file is the
-contract of that: the model, the layout on the shared backend, ids and clocks, what each operation guarantees, the
-content policy, liveness and upkeep, what a host system needs, and the decisions behind them.
+This specification describes how stig exchanges observations between hosts working on one Git repository. Independent stores are experimental. A disconnected host sees its own state until it receives updates. For a shared live view, use [one coordinator](../docs/several-machines.md). The [board](board.md) has a separate service for coordinating tasks across hosts.
 
 Words: **MUST** is a requirement on any build of mascc; **contract** means other programs may depend on it. A section
 marked *(planned)* states the design that later work builds; what is built today is marked **built**, with its tests.

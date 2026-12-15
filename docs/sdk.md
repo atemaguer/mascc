@@ -1,22 +1,28 @@
 # The SDKs: mascc from your own code
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about using them from code: stig as a library in Rust, and the clients of both tools in Python and TypeScript.
+Use mascc (Multi-agent System Concurrency and Coordination) from your application. Your runtime starts agents and gives them tools. Choose the client that matches what they need to share.
 
-If you write the harness yourself, you don't need the hooks or the command line. You can call stig directly from your code: the Rust crate `mascc-stig-sdk` (in this repository, `crates/stig/sdk`) is stig as a library. The hooks and the `mascc` commands work on the same store with the same code, so the warnings, conflicts and landings are the same.
+| Need | Client | Connection |
+| --- | --- | --- |
+| Assign tasks, ask questions or record decisions | [Python](#the-board-in-python) or [TypeScript](#the-board-in-typescript) board client | An existing board service. No Git repository required. |
+| Track changes to shared files and validate work | stig in [Python](#python) or [TypeScript](#typescript) | `mascc serve` for a Git repository |
+| Embed the same stig operations in a Rust application | [Rust library](#example) | In process or through a server |
 
-Add it to your harness's `Cargo.toml` as a path or git dependency (`mascc-stig-sdk = { path = "…/mascc/crates/stig/sdk" }`). The calls are synchronous; `Mascc` and `Transaction` can be shared between threads.
+For example, a report writer can claim a draft on the board. If its sources are in Git, your application can also report reads of `sales.csv` and writes to `summary.md` to stig. If the figures change, give the writer the warning and let it decide whether to revise the draft.
 
 ## Choose a lifecycle
 
 For the board, create a task, claim it, renew the claim while working and settle it with the current token. For stig, begin a transaction in a workspace, observe accesses, validate, optionally prepare and then commit or abort. An SDK `commit` corresponds to `mascc land`. Commit the files in git first. A host that integrates elsewhere follows [the external landing protocol](host-managed-checkouts.md).
 
-For example, a host can map board task `dev-42` to a stable stig task key. Keep that key when a replacement agent starts a new session. A workspace identifies the checkout or attachment. A transaction identifies the work. A claim token belongs to one claim and changes on reassignment. Check the current holder before acting on a delayed result. Neither service settles the other service's work.
+For example, a host can map board task `reports-42` to a stable stig task key. Keep that key when a replacement agent starts a new session. A workspace identifies the checkout or attachment. A transaction identifies the work. A claim token belongs to one claim and changes on reassignment. Check the current holder before acting on a delayed result. Neither service settles the other service's work.
 
 ### Reading state
 
 TypeScript returns `WorkState[]`. Python's synchronous and asynchronous `state()` return dictionaries annotated with `mascc.state.WorkState`. In Rust use `m.typed_state(&StateOptions::default())?` for typed rows, or `m.state(...)` for raw JSON. Treat a missing distance as unknown. When `private` includes `ahead` or `fits`, access was withheld. Check `landing.status` and `lander.by` separately. Accept future status strings and additional fields. See the [wire schema](../spec/schemas/state.json).
 
 ## Example
+
+This Rust example uses coding agents. Add `mascc-stig-sdk` to your application’s `Cargo.toml` as a path or Git dependency, for example `mascc-stig-sdk = { path = "…/mascc/crates/stig/sdk" }`. The calls are synchronous. You can share `Mascc` and `Transaction` between threads. Hooks and CLI commands use the same store.
 
 The example in [examples/two_agents.rs](../examples/two_agents.rs) runs two scripted "agents" in two workspaces of a temporary repository. The refactorer changes the signature of `area()`. The reporter has read `area()` and calls it. This is the part that uses mascc (the full file also creates the repository and makes the git commits):
 
@@ -113,7 +119,9 @@ The policy can be an object instead of a file: `open(repo_dir, OpenOptions { pol
 
 ## Python
 
-The Python SDK, the package `mascc` in [sdk/python](../sdk/python/README.md), offers the same calls to Python harnesses. It is a client of the gRPC service of `mascc serve` ([spec/grpc.md](../spec/grpc.md)): you need the `mascc` program installed (the hooks need it too), and the SDK starts a server for you when none runs. Install it from the repository path (`pip install ./sdk/python`, or `uv add ./sdk/python`); this also installs its dependencies `grpcio`, `protobuf` and `googleapis-common-protos`. It finds the server's socket with `mascc store path --json`, calls `Open` (which checks the policy at once), and connects again by itself if the server restarts: transaction handles stay valid, so it needs no new `begin`. It has a synchronous API (`mascc.open(...)`) and an asyncio API (`await mascc.aio.open_async(...)`), the same types as dataclasses with snake_case names, and `MasccError` with the codes above plus the server's (spec/grpc.md "Errors"). Invalidations are pushed by the server (`m.on_invalidate(fn)`), not polled. Each session gets a server lease, kept alive while the `Mascc` is open and revoked by `close()`, as in the TypeScript SDK. Its example, [sdk/python/examples/two_agents.py](../sdk/python/examples/two_agents.py), is the example above in Python and prints the same output. See [sdk/python/README.md](../sdk/python/README.md) for the API, the rules for reconnecting, and where it differs from the Rust crate.
+Install the [Python SDK](../sdk/python/README.md) from the repository with `pip install ./sdk/python` or `uv add ./sdk/python`. This installs `mascc` and its dependencies `grpcio`, `protobuf` and `googleapis-common-protos`.
+
+For stig, install the [mascc binary](install.md) as well. The SDK connects to the [gRPC service](../spec/grpc.md) and starts `mascc serve` if needed. It finds the server's socket with `mascc store path --json`, calls `Open` (which checks the policy at once), and connects again by itself if the server restarts: transaction handles stay valid, so it needs no new `begin`. It has a synchronous API (`mascc.open(...)`) and an asyncio API (`await mascc.aio.open_async(...)`), the same types as dataclasses with snake_case names, and `MasccError` with the codes above plus the server's (spec/grpc.md "Errors"). Invalidations are pushed by the server (`m.on_invalidate(fn)`), not polled. Each session gets a server lease, kept alive while the `Mascc` is open and revoked by `close()`, as in the TypeScript SDK. Its example, [sdk/python/examples/two_agents.py](../sdk/python/examples/two_agents.py), is the example above in Python and prints the same output. See [sdk/python/README.md](../sdk/python/README.md) for the API, the rules for reconnecting, and where it differs from the Rust crate.
 
 ```python
 import mascc
@@ -132,14 +140,14 @@ with mascc.open(repo) as m:
 ```python
 from mascc import board
 
-async with board.connect("unix:/path/to/board.sock", profile="fx") as b:
-    await b.items.post("dev", "starting on the parser")
-    await b.tasks.run(None, work, ready_in="dev")   # claim the oldest ready task, renew, settle
+async def request_review(address):
+    async with board.connect(address, profile="writer") as b:
+        return await b.tasks.create("reports", "Review the report", "Check the totals against sales.csv")
 ```
 
 ## TypeScript
 
-[sdk/typescript](../sdk/typescript/README.md) is the TypeScript package `mascc`, for Node 20 or later. It is a client of the gRPC service of `mascc serve` ([spec/grpc.md](../spec/grpc.md)): it has the same operations, as promises, and it finds the server of the repository or starts one (`mascc serve --exit-with <pid>`). You need the `mascc` program installed. Run `npm ci` in `sdk/typescript` to build it first. From your application, run `npm install /path/to/mascc/sdk/typescript`. See the [package instructions](../sdk/typescript/README.md#install). Its two runtime dependencies are `@grpc/grpc-js` and `@bufbuild/protobuf` (pure JavaScript, no native code). It finds the server's socket with `mascc store path --json`, calls `Open` (which checks the policy at once), and connects again by itself if the server restarts: transaction handles stay valid, so it needs no new `begin`. `m.on('invalidate', fn)` is pushed by the server, not polled. Each session gets a server lease, kept alive while the `Mascc` is open and revoked by `close()`, as in the Python SDK; the two SDKs retry the same calls after a lost connection. `commit({ expect })` is a compare-and-swap. The README says how to install it, how it connects and reconnects, the whole API, and where it differs from the Python SDK and from the Rust SDK.
+[sdk/typescript](../sdk/typescript/README.md) is the TypeScript package `mascc`, for Node 20 or later. It is a client of the gRPC service of `mascc serve` ([spec/grpc.md](../spec/grpc.md)): it has the same operations, as promises, and it finds the server of the repository or starts one (`mascc serve --exit-with <pid>`). For stig, install the [mascc binary](install.md). Run `npm ci` in `sdk/typescript` to build it first. From your application, run `npm install /path/to/mascc/sdk/typescript`. See the [package instructions](../sdk/typescript/README.md#install). Its two runtime dependencies are `@grpc/grpc-js` and `@bufbuild/protobuf` (pure JavaScript, no native code). It finds the server's socket with `mascc store path --json`, calls `Open` (which checks the policy at once), and connects again by itself if the server restarts: transaction handles stay valid, so it needs no new `begin`. `m.on('invalidate', fn)` is pushed by the server, not polled. Each session gets a server lease, kept alive while the `Mascc` is open and revoked by `close()`, as in the Python SDK; the two SDKs retry the same calls after a lost connection. `commit({ expect })` is a compare-and-swap. The README says how to install it, how it connects and reconnects, the whole API, and where it differs from the Python SDK and from the Rust SDK.
 
 ```ts
 import { open } from 'mascc';
@@ -159,10 +167,16 @@ The same package has a client of the board as a separate module, `mascc/board`. 
 ```ts
 import { connect } from 'mascc/board';
 
-const board = await connect('unix:/home/ada/.mascc/boards/demo/board.sock');
-await board.post('dev', { kind: 'ask', to: 'ada', text: 'Which port does the API listen on?' });
-await board.tasks.run({ readyIn: 'dev/' }, async ({ task, signal }) => doTheWork(task, signal));
-board.close();
+async function requestReview(address: string) {
+  const board = await connect(address, undefined, { profile: 'writer' });
+  try {
+    return await board.tasks.create('reports', {
+      title: 'Review the report', text: 'Check the totals against sales.csv'
+    });
+  } finally {
+    board.close();
+  }
+}
 ```
 
 **Minting tokens.** A host system that holds a project's key (a web app that gives its people and agent runs access to the board) mints their tokens in process with `mascc/board`: the same tokens `mascc board token` mints, byte for byte ([spec/board.md §9.6](../spec/board.md#96-keys-and-tokens)), so `mascc board serve --listen` accepts them and tokens mascc mints verify in TypeScript. `SigningKey.load(path)` reads the key file `mascc board serve --key-init` makes (`SigningKey.generate(tenant, scope)` makes a new key, `save` writes it, and `addKey(keysFile, key.record())` gives it to the board); `key.mint({ principal, profile, caps, boards, ttl, ext })` mints, its capabilities the ones asked for intersected with the key's, and with `boards` (`['wb-7']`) for those boards of the project only (the board refuses it on any other, `forbidden` reason `board`); `key.narrow(token, { caps, boards, ttl })` mints a child that is never wider, never on more boards and never outlives its parent; `Keyring.load(keysFile).verify(token)` checks one as the board does. It needs nothing but `node:crypto` (Ed25519), under Node and Bun.

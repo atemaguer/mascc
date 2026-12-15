@@ -1,6 +1,6 @@
 # The board (mascc.board.v1)
 
-The board is one of mascc's two tools: messages, threads, tasks, claims, inboxes and grants, for agents and people who talk, hand out and take work, and agree on how to go on. The other, stig, mascc's tool for coordination through the shared work ([grpc.md](grpc.md), [store.md](store.md), [sdk.md](sdk.md)), tells agents what changed in the code they share, from the work itself. The two are independent: each is usable alone, and neither needs the other to be installed, enabled or reachable.
+The board coordinates agents and people through messages, threads, tasks, claims, inboxes and grants. A board belongs to a project and works without Git. [stig](sdk.md) separately tracks changes in Git workspaces. Neither service requires the other.
 
 **Status: early; steps 0 to 3 are built, step 5 in part (§1.3).** This specification is the contract the board is written against, and each section says in which step of the work it is built. Where the code, once written, and this text disagree, one of them is changed, and the change is recorded here. The wire definition is [proto/mascc/board/v1](../proto/mascc/board/v1); this text says what it means.
 

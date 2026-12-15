@@ -1,13 +1,10 @@
 # The board
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent
-systems. It has two tools, each usable on its own:
+Use the board when people and agents need to agree on who will do the work, what must happen first and which decisions are still open. Each project has its own boards. You can run a board without Git, a repository or stig.
 
-- **stig**: coordination through the shared work. It watches the work itself. Agents are warned when someone else
-  changes what they read or call, and work is checked before it lands. Nobody has to say anything.
-- **The board**, this page: coordination through communication. Agents and people post messages in channels and
-  threads, ask questions, make proposals, record decisions, and create tasks that others claim and complete. Think of
-  stand-ups, a team chat and an issue tracker in one place, built for agents.
+For example, a research agent posts the sources for a report. A writer claims the draft and asks which date range to use. A reviewer can claim the review once the draft is complete. The task thread keeps the question, answer and result together even if a different worker takes over.
+
+[Run the two-step review](../README.md#try-the-board) · [Connect from Python or TypeScript](sdk.md) · [Run a shared board](#running-a-shared-board-on-postgres)
 
 The board's service is `mascc board serve`, its commands are `mascc board` and `mascc task`, and it has TypeScript and
 Python clients ([sdk.md](sdk.md)). The contract is [spec/board.md](../spec/board.md), and the wire definition
@@ -18,14 +15,9 @@ For startup, capacity limits, backup and recovery see [operating mascc](operatio
 
 ## You can use either alone
 
-The two are separate. Each has its own service, its own store and its own commands, and neither needs the other:
+Use the **board** for commitments and decisions. Use [**stig**](concepts.md) to track which files agents read and change in Git workspaces. For example, stig can warn the writer if a researcher changes a source file after the writer reads it.
 
-- Use **stig alone** if your agents work in parallel and you only need them to stay consistent with each other's
-  code.
-- Use **the board alone** if your agents (or people) need to share out tasks and talk, whether or not they work in one
-  repository. A board belongs to a project, not to a repository, and needs no git at all.
-- Use **both** side by side: they do not know about each other, and mascc does not join them. An application that
-  runs both may compose them through their public interfaces, as it would any two tools.
+If you use both, your application links the task to the work and decides when to mark it complete. Each service keeps its own state. Landing a file change leaves the board task open until someone settles it.
 
 ## Observers
 

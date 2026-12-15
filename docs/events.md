@@ -1,6 +1,6 @@
 # Following what stig does: the event stream
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about stig's event stream.
+Use the stig event stream to follow changes in Git workspaces. A review dashboard can show when a writer reads a source file, when another agent changes it and whether the draft has landed. For task claims and decisions, follow the separate [board stream](board.md).
 
 A UI, a relay or a dashboard needs to know what stig does as it happens, without polling: who began work where, what each agent read and changed, where two pieces of work meet, what landed and why something was rejected. stig gives one ordered stream of events per repository (the board has its own, [board.md](board.md)). The contract is in [spec/grpc.md](../spec/grpc.md#events); this page shows how to use it.
 

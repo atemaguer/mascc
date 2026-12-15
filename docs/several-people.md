@@ -1,7 +1,6 @@
 # Several people, each with agents, on one repository
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about stig between people: it is for a team where each person works on their own branch, on their own machine, with several agents, and
-everybody pushes to one shared repository (GitHub, GitLab, or a bare repository on a server).
+Use stig branch summaries when each person runs agents on a separate branch and everyone pushes to the same Git remote. Each team member can work locally between pushes. Other machines learn about published changes when they fetch.
 
 stig works on two levels here:
 

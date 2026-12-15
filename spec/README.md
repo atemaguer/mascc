@@ -1,16 +1,21 @@
 # mascc specification
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems. It has two tools, each usable on its own: stig, coordination through the shared work, which every file here but [board.md](board.md) specifies, and the board, coordination through communication, which [board.md](board.md) specifies. The two are independent: neither reads the other's data or calls the other.
+mascc stands for **Multi-agent System Concurrency and Coordination**. Its two tools have independent contracts and stores.
+
+- The [board](board.md) coordinates tasks, messages and decisions for a project. It has its own service and requires no repository.
+- [stig](sdk.md) records file accesses and checks changes across Git workspaces. Applications can use the [service](grpc.md), the library or [hooks](hooks.md). Coding agents are one example of a client.
+
+The [CLI](cli.md) exposes both tools. Applications that combine them own the relationship between board tasks and stig transactions.
 
 This directory specifies mascc's public surface: what any build of mascc must do, independent of how it does it. It is normative. The reference is the `mascc` binary (crates/); where the two disagree, [gaps.md](gaps.md) says which one is right.
 
 | File | What it specifies |
 |---|---|
 | [cli.md](cli.md) | Every command, subcommand and option; the working directory; exit codes; stdout and stderr; which schema each `--json` output has. |
-| [hooks.md](hooks.md) | The hook protocol for Claude Code and Codex: events, the stdin fields mascc reads, its answer (shape, size, when), the time budget, "a hook never fails the agent", how the harness is detected. |
+| [hooks.md](hooks.md) | The generic hook protocol and the Claude Code and Codex adapters: events, the stdin fields mascc reads, its answer (shape, size, when), the time budget, "a hook never fails the agent", how the harness is detected. |
 | [policy.md](policy.md) | The policy file: every key, type and default; `rules` and the `isolation` presets; committed and local policy and how they layer. Schema: [schemas/policy.json](schemas/policy.json). |
 | [findings.md](findings.md) | Every finding id (rule), its fields, when it fires, when it blocks; the diagnostic text; the SARIF mapping. Schema: [schemas/finding.json](schemas/finding.json). |
-| [store.md](store.md) | Where the store lives, its SQLite schema and migrations, locking, and which parts other tools may read. |
+| [store.md](store.md) | Where the stig store lives, its SQLite schema and migrations, locking, and which parts other tools may read. |
 | [sdk.md](sdk.md) | The SDK (`open`, `Transaction`): methods, arguments, results, errors, events. |
 | [daemon.md](daemon.md) | The background runner (`mascc serve` is in grpc.md). |
 | [grpc.md](grpc.md) | `mascc serve` and its gRPC service mascc.v1 ([proto/mascc/v1](../proto/mascc/v1)): running it, the socket, revisions, the calls, connection options, handles, leases, watch, compare-and-swap, errors, JSON names, compatibility, generating clients, what the hook does with a server, the hook's cost. |

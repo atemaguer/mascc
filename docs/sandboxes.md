@@ -1,6 +1,6 @@
 # Sandboxes: a gateway as the only link out
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about running stig's agents in sandboxes.
+Use a stig gateway when agents work on repository files in isolated environments and need to report activity to a shared coordinator. Your application controls what runs inside each sandbox.
 
 A **sandbox** is an isolated machine (a container, a VM) where an agent works. It has no network of its own. Its only
 link to the outside is a **gateway** that you, the operator, run outside the sandboxes. stig's gateway is `mascc gateway`. It gives each sandbox one Unix socket, and on that

@@ -1,6 +1,6 @@
 # Hook protocol
 
-A coding agent's harness (Claude Code, Codex) runs `mascc hook` at each hook event (a host that normalises its harnesses' events sends them in a generic form instead: section 12). mascc reads one JSON object on stdin, records what the event means, and may print one JSON answer on stdout. This file is the contract between a harness and mascc. The reference is crates/stig/hooks (`hook.rs`, `settings.rs`, `payload.rs`).
+An agent runtime can report file access and session events to stig through `mascc hook`. A host can send the [generic format](../docs/generic-hook.md) defined in section 12. Claude Code and Codex have dedicated adapters for their native events. Each invocation reads one JSON object on stdin and may write one JSON answer on stdout. This file defines the protocol. See `crates/stig/hooks` (`hook.rs`, `settings.rs`, `payload.rs`) for the implementation.
 
 Words: **MUST**, **SHOULD** and **MAY** have their usual meaning (RFC 2119). "The work" is the open transaction of the session's workspace.
 

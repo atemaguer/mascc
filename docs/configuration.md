@@ -1,8 +1,8 @@
 # Configuration
 
-mascc (Multi-agent System Concurrency and Coordination) is a suite of concurrency and coordination tools for multi-agent systems, two independent tools, each usable alone: **stig**, coordination through the shared work, and **the board**, coordination through communication. This page is about stig's configuration: its policy file, and what each setting does. (The board is configured by its server's options: [board.md](board.md).)
+The stig policy controls which changes trigger warnings, which checks block integration and when work can land automatically. For example, a report pipeline can run a check that compares a draft’s totals with the current source data. Configure the [board](board.md) separately through its server options.
 
-mascc needs git 2.38 or newer. Every command, `mascc serve` and the hook check it; with an older git, commands and the server refuse with an error that names the version needed, and the hook does nothing, says so once in `errors.log` and tells the agent once ([spec/cli.md](../spec/cli.md), "Requirements"). With git 2.38 and 2.39, the sync of a workspace with uncommitted changes takes one step more (git 2.40 has the option it uses).
+stig needs Git 2.38 or newer. Repository commands, `mascc serve` and the hook check it; with an older git, commands and the server refuse with an error that names the version needed, and the hook does nothing, says so once in `errors.log` and tells the agent once ([spec/cli.md](../spec/cli.md), "Requirements"). With git 2.38 and 2.39, the sync of a workspace with uncommitted changes takes one step more (git 2.40 has the option it uses).
 
 ## Where the policy is
 

@@ -1,9 +1,6 @@
 # Installing mascc from a release
 
-mascc (Multi-agent System Concurrency and Coordination) is one program, `mascc`. A machine that builds mascc from
-source runs `cargo install --path crates/cli` ([README.md](../README.md#development)). A machine that
-builds nothing (a host system's Worker Host, a container image) installs a release binary instead. This page says what
-a release contains, how to verify and pin one, what a host needs, and how a release is made.
+One release binary provides both tools in mascc (Multi-agent System Concurrency and Coordination). Run `mascc board` and `mascc task` to coordinate people and agents in a project. Use stig to track changes in Git workspaces. See [host requirements](#what-a-host-needs) before deploying or [build from source](../README.md#development).
 
 The [GitHub release page](https://github.com/atemaguer/mascc/releases/latest) also carries `install.sh` if the short URL is unavailable. For persistent deployments record the commit and capabilities from `mascc version --json` and follow the [upgrade checklist](operations.md#upgrade-and-restore).
 
@@ -114,8 +111,7 @@ mascc version --json
 ```
 
 `built` is the commit's time (or the build's `SOURCE_DATE_EPOCH`), so two builds of one commit say the same.
-`git.ok` false means the git on `PATH` is older than `min_git` (or there is none): mascc's commands refuse to run
-then. A host refuses to attach when `features` lacks a name it uses. `mascc --version` prints only
+When `git.ok` is false, Git is missing or older than `min_git`. Repository operations require a supported version. Board and task commands still work. A host refuses to attach when `features` lacks a name it uses. `mascc --version` prints only
 `mascc <version> (<commit>)`. The fields: [spec/cli.md](../spec/cli.md#mascc-version),
 [spec/schemas/version.json](../spec/schemas/version.json).
 
@@ -154,10 +150,11 @@ this table names every one.
 
 ## What a host needs
 
-- **git 2.38 or newer**, first on mascc's `PATH`. mascc's newest git requirement is `git merge-tree --write-tree`
+- **Board and task commands** run without Git. Applications that connect to an existing board through a client library can also run without a local `mascc` executable.
+- **stig requires Git 2.38 or newer**, first on mascc's `PATH`. mascc's newest git requirement is `git merge-tree --write-tree`
   (git 2.38), for the sync, the candidate merge of `check`, `prepare` and `land`, and the branch summaries. With git
   2.40 or newer, the sync of a workspace with uncommitted changes uses `git merge-tree --merge-base`; 2.38 and 2.39
-  get the same result another way. With an older git, or none, every command but `version`, `uninstall`,
+  get the same result another way. With an older git, or none, every stig command but `version`, `uninstall`,
   `test-status` and `store` refuses at start with one line (`mascc: mascc needs git 2.38 or newer (for `git
   merge-tree --write-tree`), and the git on PATH (/usr/bin/git) is 2.34.1; ...`, exit 1; `workspace attach`: exit 2),
   and the hook records nothing and says so once (spec/cli.md, "Requirements"). Debian 12's git is 2.39, Ubuntu
