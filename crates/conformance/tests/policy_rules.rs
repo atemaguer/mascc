@@ -178,7 +178,7 @@ fn defaults_no_rule_warn_a_30_minute_lease_a_minimal_file_keeps_the_defaults_of_
     let got: Vec<Value> = p.rule_test(&["x"]).iter().map(|x| json!([x["action"], x["leaseTtlMs"], x["ruleIndex"]])).collect();
     assert_eq!(stable(&Value::Array(got)), stable(&json!([["warn", 1_800_000, null]])));
     let s = p.show(&json!({"version": 1, "warn": {"max_per_delivery": 7}}));
-    assert_eq!(stable(&s["warn"]), stable(&json!({"enabled": true, "max_per_delivery": 7, "relevance": "auto", "uncommitted": true, "other_users": "all", "commands": "auto"})));
+    assert_eq!(stable(&s["warn"]), stable(&json!({"enabled": true, "max_per_delivery": 7, "relevance": "auto", "uncommitted": true, "other_users": "all", "commands": "auto", "idle_after_ms": 7_200_000, "dormant_after_ms": 86_400_000, "reads_fade_after_ms": 7_200_000})));
     assert_eq!(s["source"], p.repo_policy().s());
     assert_eq!(s["default_action"], "warn");
 }
@@ -399,7 +399,7 @@ fn comment_a_string_or_an_array_of_strings_is_allowed_and_ignored() {
     }));
     assert_eq!(stable(&s["path_rules"]), stable(&json!([{"paths": ["a"]}])));
     assert_eq!(stable(&json!([s["rules"]["ww"]["level"], s["rules"]["ww"]["source"]])), stable(&json!(["error", "rules"])));
-    assert_eq!(stable(&s["warn"]), stable(&json!({"enabled": true, "max_per_delivery": 5, "relevance": "auto", "uncommitted": true, "other_users": "all", "commands": "auto"})));
+    assert_eq!(stable(&s["warn"]), stable(&json!({"enabled": true, "max_per_delivery": 5, "relevance": "auto", "uncommitted": true, "other_users": "all", "commands": "auto", "idle_after_ms": 7_200_000, "dormant_after_ms": 86_400_000, "reads_fade_after_ms": 7_200_000})));
     assert_eq!(p.err(&json!({"$comment": "one line", "version": 1})), "");
     assert_match(&p.err(&json!({"$comment": 5, "version": 1})), r"^\$comment: expected a string or an array of strings");
     assert_match(&p.err(&json!({"$comment": ["a", 1], "version": 1})), r"\$comment");
