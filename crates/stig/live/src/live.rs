@@ -1530,7 +1530,7 @@ pub fn select_with(db: &SqliteStore, policy: &Policy, session_id: &str, now: i64
     let mut leveled: Vec<(NotificationRow, &'static str, &'static str)> = Vec::with_capacity(pending.len());
     let mut moot: Vec<(i64, &'static str)> = Vec::new();
     let mut shared_first = false;
-    for n in pending {
+    for mut n in pending {
         if let Some(f) = &o.filter {
             if !f.matches_row(&n) {
                 continue;
@@ -1550,6 +1550,10 @@ pub fn select_with(db: &SqliteStore, policy: &Policy, session_id: &str, now: i64
         if let (Some(why), "silent") = (tier.moot, level) {
             moot.push((n.id, why));
             continue;
+        }
+        // About the change of a work nothing was heard of for a while (spec/store.md §5.4): at most `low`.
+        if class == "idle" && sev_rank(&n.severity) > sev_rank("low") {
+            n.severity = "low".into();
         }
         // "Another agent is in this checkout" interrupts once: the later ones of this delivery wait for the digest.
         if class == "shared_checkout_first" {

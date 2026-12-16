@@ -561,19 +561,13 @@ pub struct Abandoned {
 
 /// When the attachment's work was last heard of: its attach, its sessions' events, its open work's calls, its begin,
 /// re-attaches, prepares, holds and resumes, and the end (`--until`) of its last hold.
-fn last_heard(db: &Db, a: &Attachment, txn: Option<&TxnRow>) -> Result<i64> {
+fn last_heard(db: &Db, a: &Attachment, txn: Option<&TxnRow>, now: i64) -> Result<i64> {
     let mut last = a.attached_at;
     let seen: Option<Option<i64>> = db.one("SELECT MAX(last_seen_at) FROM session WHERE workspace_id = ?", [&a.id])?;
     last = last.max(seen.flatten().unwrap_or(0));
     if let Some(t) = txn {
-        // Its own news only (not what mascc recorded about it: an expiry, a background probe).
-        let ev: Option<Option<i64>> = db.one("SELECT MAX(ts) FROM txn_event WHERE txn_id = ? AND kind IN ('begin', 'attach', 'prepare', 'unprepare', 'hold', 'resume')", [t.id])?;
-        let call: Option<Option<i64>> = db.one("SELECT MAX(COALESCE(ts_post, ts_pre)) FROM call WHERE txn_id = ?", [t.id])?;
-        last = last.max(ev.flatten().unwrap_or(0)).max(call.flatten().unwrap_or(0)).max(t.began_at.unwrap_or(0));
-        // A hold whose --until passed: idle from then (a hold that still holds is never abandoned).
-        if let Some(u) = mascc_stig_store::lease::last_hold(db, t.id)?.and_then(|h| h.until) {
-            last = last.max(u);
-        }
+        // Its own news (spec/store.md §5.4), the same as others' warnings judge its liveness by.
+        last = last.max(mascc_stig_store::lease::last_heard(db, t, now)?);
     }
     Ok(last)
 }
@@ -603,7 +597,7 @@ pub fn abandon_idle_except(db: &Db, ctx: &RepoContext, after_ms: i64, now: i64, 
                 continue;
             }
         }
-        let last = last_heard(db, &a, txn.as_ref())?;
+        let last = last_heard(db, &a, txn.as_ref(), now)?;
         if now - last < after_ms {
             continue;
         }

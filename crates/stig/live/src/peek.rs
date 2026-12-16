@@ -573,7 +573,7 @@ pub fn plain_name(db: Option<&SqliteStore>, w: &PeerWork) -> StoreResult<String>
     Ok(if inner.is_empty() { ws } else { format!("{ws} ({})", inner.join(", ")) })
 }
 
-/// "just now", "12 s ago", "3 min ago", "2 h ago".
+/// "just now", "12 s ago", "3 min ago", "2 h ago", "3 d ago" (from two days).
 pub fn ago(ms: Option<f64>, now: i64) -> String {
     let Some(ms) = ms else { return "unknown".into() };
     let s = crate::util::js_round((now as f64 - ms) / 1000.0).max(0);
@@ -583,9 +583,24 @@ pub fn ago(ms: Option<f64>, now: i64) -> String {
         format!("{s} s ago")
     } else if s < 7200 {
         format!("{} min ago", crate::util::js_round(s as f64 / 60.0))
-    } else {
+    } else if s < 172_800 {
         format!("{} h ago", crate::util::js_round(s as f64 / 3600.0))
+    } else {
+        format!("{} d ago", crate::util::js_round(s as f64 / 86_400.0))
     }
+}
+
+/// How long a work has been idle, in words: "40 minutes", "5 hours", "3 days" (from two days).
+pub fn idle_for(ms: i64) -> String {
+    let m = (ms.max(0) as f64 / 60_000.0).round() as i64;
+    let (n, unit) = if m < 120 {
+        (m.max(1), "minute")
+    } else if m < 48 * 60 {
+        ((m as f64 / 60.0).round() as i64, "hour")
+    } else {
+        ((m as f64 / 1440.0).round() as i64, "day")
+    };
+    format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
 }
 
 /// The facts of a peer's section: its state, when it last changed, its last passing tests.
@@ -1275,5 +1290,10 @@ mod tests {
         assert_eq!(ago(Some(0.0), 1000), "just now");
         assert_eq!(ago(Some(0.0), 30_000), "30 s ago");
         assert_eq!(ago(Some(0.0), 600_000), "10 min ago");
+        assert_eq!(ago(Some(0.0), 3 * 3_600_000), "3 h ago");
+        assert_eq!(ago(Some(0.0), 179 * 3_600_000), "7 d ago");
+        assert_eq!(idle_for(60_000), "1 minute");
+        assert_eq!(idle_for(5 * 3_600_000), "5 hours");
+        assert_eq!(idle_for(179 * 3_600_000), "7 days");
     }
 }

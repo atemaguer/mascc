@@ -21,6 +21,7 @@
 //! they need from the store.
 
 use mascc_stig_core::policy::TIER_EXCEPTIONS;
+pub use mascc_stig_store::lease::Liveness;
 use mascc_stig_core::{NotificationRow, Policy};
 use mascc_stig_store::{rusqlite::params, SqliteStore, Store, StoreResult};
 use regex::Regex;
@@ -44,6 +45,9 @@ pub struct Facts {
     /// A live warning about the source work's change to the file (`ww`, `stale_read`): the source work is open and its
     /// copy of the file is now byte for byte its integration branch's (it undid its change, or the branch has it too).
     pub no_change: bool,
+    /// The source work's liveness (spec/store.md §5.4), when it is open: idle or dormant when nothing was heard of it
+    /// for `warn.idle_after` or `warn.dormant_after`. None: not known (a replay), or no source work.
+    pub liveness: Option<Liveness>,
 }
 
 /// The tier of one queued warning: its class and, when moot, why.
@@ -80,8 +84,30 @@ const OWN_KINDS: &[&str] = &["refresh", "checkpoint", "landing", "subscription",
 /// Refresh outcomes that mean the sync could not bring the target in.
 const SYNC_FAILED: &[&str] = &["not_clean", "git_failed", "unkept", "workspace_broken"];
 
-/// The tier class of a queued warning.
+/// The classes a warning about an idle work leaves for `idle` (spec/policy.md "Tiers"): what another work's change
+/// means for this one. Not the exceptions about the target or a landing (`landed_over`, `cannot_land`), nor the notices
+/// about this work or a shared checkout.
+const IDLE_DEMOTES: &[&str] = &["ww", "breaks", "uses", "stale_read", "phantom", "duplicate", "duplicate_same_file", "other"];
+
+/// Is the warning about what the source work changed (not about its fate: an abort, an expiry), so that the source
+/// work's liveness decides how it is told?
+fn about_source_change(n: &NotificationRow, d: &Value) -> bool {
+    !OWN_KINDS.contains(&n.kind.as_str()) && d.get("aborted").is_none() && d.get("expired").is_none()
+}
+
+/// The tier class of a queued warning: `idle` when the work it is about is idle and the warning is about its change
+/// ([`IDLE_DEMOTES`]); else its own.
 pub fn class_of(n: &NotificationRow, f: &Facts) -> &'static str {
+    let class = own_class(n, f);
+    let idle = matches!(f.liveness, Some(Liveness::Idle { .. } | Liveness::Dormant { .. }));
+    if idle && IDLE_DEMOTES.contains(&class) && about_source_change(n, &detail(n)) {
+        return "idle";
+    }
+    class
+}
+
+/// The tier class of a queued warning by what it says, whatever the liveness of its source.
+fn own_class(n: &NotificationRow, f: &Facts) -> &'static str {
     let d = detail(n);
     let msg = n.message.as_str();
     let blocks = d.get("level").and_then(Value::as_str) == Some("error");
@@ -229,6 +255,10 @@ pub fn moot_of(n: &NotificationRow, class: &str, f: &Facts) -> Option<&'static s
     if status == Some("aborted") {
         return Some("aborted");
     }
+    // Nothing was heard of the other work for `warn.dormant_after`: nobody is told about it until it is active again.
+    if matches!(f.liveness, Some(Liveness::Dormant { .. })) && status == Some("open") {
+        return Some("dormant");
+    }
     let read_based = matches!(class, "stale_read" | "phantom") || n.kind == "dirty_read";
     let live = n.dedupe_key.starts_with("live:");
     if read_based && live && status == Some("committed") {
@@ -300,6 +330,7 @@ pub fn facts(db: &SqliteStore, policy: &Policy, n: &NotificationRow) -> StoreRes
     if let Some(t) = n.source_txn {
         if let Some(src) = db.get_txn(t)? {
             f.source_status = Some(src.status.clone());
+            f.liveness = Some(mascc_stig_store::lease::liveness(db, &src, mascc_stig_core::clock::now_ms(), policy.warn.idle_after_ms, policy.warn.dormant_after_ms)?);
             if let Some(r) = n.recipient_txn.map(|r| db.get_txn(r)).transpose()?.flatten() {
                 f.same_checkout = r.workspace.id == src.workspace.id;
             }

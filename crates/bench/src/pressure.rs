@@ -654,7 +654,7 @@ impl Store {
         let reread = n.path.as_deref().is_some_and(|p| self.accs(&session, p).iter().any(|a| !a.write && a.ts > n.created && a.ts < at));
         mascc_stig_live::tiers::Facts { lands: self.ix.lands.contains(&session) || self.ix.lands.is_empty(), shared_told: told, source_status, same_checkout, reread,
             // A replay has the store, not the works' files: it can't tell a copy equal to the target.
-            no_change: false }
+            no_change: false, liveness: None }
     }
 }
 

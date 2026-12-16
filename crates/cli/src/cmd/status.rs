@@ -279,7 +279,14 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
                     }
                     None => Value::Null,
                 };
-                leases.push(json!({"txnId": t.id, "branch": t.branch, "workspace": t.workspace.locator, "state": l.state, "expiresAt": l.expires_at, "renewedAt": l.renewed_at, "paused": paused}));
+                // Idle or dormant for others' warnings (spec/store.md §5.4): since when nothing was heard of it.
+                let (idle_after, dormant_after) = policy.as_ref().map_or((Some(mascc_stig_core::policy::DEFAULT_IDLE_AFTER_MS), Some(mascc_stig_core::policy::DEFAULT_DORMANT_AFTER_MS)), |p| (p.warn.idle_after_ms, p.warn.dormant_after_ms));
+                let live = mascc_stig_store::lease::liveness(&db, &t, now, idle_after, dormant_after)?;
+                let idle = match live.since() {
+                    Some(since) => json!({"state": live.word(), "since": since, "text": format!("{} {}", mascc_stig_store::lease::work_name(&db, t.id)?, idle_words(live, now))}),
+                    None => Value::Null,
+                };
+                leases.push(json!({"txnId": t.id, "branch": t.branch, "workspace": t.workspace.locator, "state": l.state, "expiresAt": l.expires_at, "renewedAt": l.renewed_at, "paused": paused, "idle": idle}));
             }
             let count = |sql: &str| -> crate::Result<i64> { Ok(db.one::<i64>(sql, [])?.unwrap_or(0)) };
             totals = Some([
@@ -846,6 +853,17 @@ fn needing_hooks<'a>(workspaces: &'a [Wt], hooks: &[HookFile]) -> Vec<&'a Wt> {
 }
 
 /// The default view: who works where, what landed, what waits, and whether the hooks are in place.
+/// `is idle (nothing since 5 h ago): others' warnings about it say so` / `is dormant (nothing since 3 d ago): others are
+/// not told about it until it is active again; land or abort it`.
+fn idle_words(l: mascc_stig_store::lease::Liveness, now: i64) -> String {
+    let since = mascc_stig_live::peek::ago(l.since().map(|t| t as f64), now);
+    if l.is_dormant() {
+        format!("is dormant (nothing since {since}): others are not told about it until it is active again; land or abort it")
+    } else {
+        format!("is idle (nothing since {since}): others' warnings about it say so")
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn brief(report: &Value, g: &Gathered, hooks: &[HookFile], hooks_by_harness: Option<&str>, errors: Option<&(String, i64, Option<String>)>, c: &Colors, now: i64, workspaces: &[Wt]) -> String {
     let n_workspaces = workspaces.len();
@@ -902,6 +920,15 @@ fn brief(report: &Value, g: &Gathered, hooks: &[HookFile], hooks_by_harness: Opt
     for l in report["leases"].as_array().into_iter().flatten().filter(|l| l["paused"].is_object()) {
         let p = &l["paused"];
         o.push(format!("  {} {}", p["text"].as_str().unwrap_or_default(), c.dim(&format!("(held {})", fmt_age(p["since"].as_i64(), now)))));
+    }
+    // Works nothing was heard of for a while (spec/store.md §5.4): others' warnings say so, or no longer name them.
+    let idle: Vec<&Value> = report["leases"].as_array().into_iter().flatten().filter(|l| l["idle"].is_object()).collect();
+    if !idle.is_empty() {
+        o.push(String::new());
+        o.push(c.bold("Idle"));
+        for l in idle {
+            o.push(format!("  {}", c.dim(l["idle"]["text"].as_str().unwrap_or_default())));
+        }
     }
     o.push(String::new());
     o.push(c.bold("Waiting to land"));

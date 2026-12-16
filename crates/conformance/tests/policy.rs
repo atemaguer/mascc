@@ -258,7 +258,7 @@ fn layering_the_local_policy_overrides_scalars_and_warn_fields_and_its_path_rule
         }),
     );
     assert_eq!(p["target"], "develop");
-    assert_eq_json(&p["warn"], &json!({"enabled": true, "max_per_delivery": 10, "relevance": "lines", "uncommitted": true, "other_users": "all", "commands": "auto"}));
+    assert_eq_json(&p["warn"], &json!({"enabled": true, "max_per_delivery": 10, "relevance": "lines", "uncommitted": true, "other_users": "all", "commands": "auto", "idle_after_ms": 7_200_000, "dormant_after_ms": 86_400_000}));
     assert_eq!(p["default_action"], "warn");
     assert_eq!(p["lease"]["ttl_ms"], json!(2 * 3_600_000));
     assert_eq!(p["path_rules"].as_array().unwrap().len(), 2);
@@ -339,7 +339,7 @@ fn end_to_end_defaults_init_show_test_the_local_policy_errors_usage() {
     assert_eq!(run(&["validate"], &main).stdout, "ok\n");
     let d = sb.json(&argv![cmd::POLICY, "show"], &sb.main);
     assert_eq!(d["source"], Value::Null);
-    assert_eq_json(&d["warn"], &json!({"enabled": true, "max_per_delivery": 5, "relevance": "auto", "uncommitted": true, "other_users": "all", "commands": "auto"}));
+    assert_eq_json(&d["warn"], &json!({"enabled": true, "max_per_delivery": 5, "relevance": "auto", "uncommitted": true, "other_users": "all", "commands": "auto", "idle_after_ms": 7_200_000, "dormant_after_ms": 86_400_000}));
     assert_eq!(d["default_action"], "warn");
     assert_eq!(d["lease"]["ttl_ms"], json!(30 * 60_000));
     assert!(d.get("target").is_none(), "no target: {}", d["target"]);
