@@ -32,6 +32,10 @@ fn create(r: &TestRepo, o: &NewWorktree<'_>) -> Result<CreatedWorktree, Workspac
 fn creates_a_worktree_from_the_integration_branch_outside_the_repo() {
     let r = make_repo(DEFAULT_FILES, &[]);
     git(&r.main, &["checkout", "-q", "-b", "feat"]);
+    // The main checkout's branch alone is not the integration branch: main is.
+    assert_eq!(create(&r, &NewWorktree { name: Some("plain"), ..new_opts() }).unwrap().target, "main");
+    // The configured target (the policy's, or the one setup recorded): feat.
+    let new_opts = || NewWorktree { configured_target: Some("feat"), ..new_opts() };
     let w = create(&r, &NewWorktree { task: Some("T-1"), ..new_opts() }).unwrap();
     assert_eq!(w.branch, "mascc/t-1");
     assert_eq!(w.name, "t-1");

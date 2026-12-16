@@ -202,7 +202,8 @@ fn workspace_prune_ignores_untracked_local_hooks_but_keeps_a_workspace_with_othe
 fn workspace_new_creates_a_workspace_from_the_integration_branch_landing_goes_back_into_it() {
     let sb = no_workspaces();
     git(&sb.main, &["checkout", "-q", "-b", "feat"]);
-    assert_eq!(sb.mascc(cmd::SETUP, &sb.main).code, 0);
+    // Developing on feat: say so (the branch checked out is not the integration branch by itself).
+    assert_eq!(sb.mascc(&argv![cmd::SETUP, "--target", "feat"], &sb.main).code, 0);
     let w = workspace_new(&sb, &sb.main, &["--task", "T-1"]);
     assert_eq!(w["branch"], "mascc/t-1");
     assert_eq!(w["target"], "feat");
@@ -447,6 +448,8 @@ fn adopting_a_detached_head_is_put_on_a_branch_when_it_lands() {
 fn adopting_a_workspace_from_history_the_integration_branch_lacks_is_rejected_unless_allowed() {
     let sb = no_workspaces();
     git(&sb.main, &["checkout", "-q", "-b", "feat"]);
+    // You develop on feat, and said so.
+    assert_eq!(sb.mascc(&argv![cmd::SETUP, "--no-hooks", "--target", "feat"], &sb.main).code, 0);
     // Upstream moved on; Claude Code's default workspace base is the remote's default branch, not the branch you're on.
     git(&sb.main, &["checkout", "-q", "main"]);
     sb.write_file(&sb.main, "UPSTREAM.md", "upstream\n");

@@ -304,7 +304,7 @@ fn find(ctx: &RepoContext, db: &SqliteStore, given: &str) -> crate::Result<Optio
 }
 
 /// One workspace as `list` and `show` show it.
-fn describe(ctx: &RepoContext, db: &SqliteStore, ws: &Workspace, rec: Option<&WorkspaceRow>, configured: Option<&str>) -> crate::Result<Value> {
+fn describe(ctx: &RepoContext, db: &SqliteStore, ws: &Workspace, rec: Option<&WorkspaceRow>, configured: &(Option<String>, Option<String>)) -> crate::Result<Value> {
     let local = ws.kind == GIT_WORKTREE && ws.is_here();
     let head = if local {
         find_repo(&ws.locator).map(|r| read_head(&r)).unwrap_or_default()
@@ -318,7 +318,7 @@ fn describe(ctx: &RepoContext, db: &SqliteStore, ws: &Workspace, rec: Option<&Wo
     let is_main = local && main.as_deref() == Some(Path::new(&ws.locator));
     let target = integration_target(
         &ctx.repo,
-        &TargetHints { recorded: rec.and_then(|r| r.target.as_deref()), configured, branch: branch.as_deref(), ..Default::default() },
+        &TargetHints { recorded: rec.and_then(|r| r.target.as_deref()), configured: configured.0.as_deref(), setup: configured.1.as_deref(), branch: branch.as_deref(), ..Default::default() },
     );
     let base = rec.and_then(|r| r.base_commit.clone()).or_else(|| txn.as_ref().and_then(|t| t.base_commit.clone()));
     let foreign = match &target {
@@ -334,13 +334,11 @@ fn describe(ctx: &RepoContext, db: &SqliteStore, ws: &Workspace, rec: Option<&Wo
     }))
 }
 
-fn configured(ctx: &RepoContext, db: &SqliteStore) -> crate::Result<Option<String>> {
+/// The repository's configured targets: the policy's `target`, and the one `mascc setup` recorded.
+fn configured(ctx: &RepoContext, db: &SqliteStore) -> crate::Result<(Option<String>, Option<String>)> {
     let here = locate(cwd(), &ctx.workspaces).map(|l| l.workspace_root).unwrap_or_else(|| ctx.repo.workspace_root.clone());
     let policy = load_policy(Some(&here), &ctx.repo.common_dir)?;
-    Ok(match policy.target {
-        Some(t) => Some(t),
-        None => db.get_meta("target")?,
-    })
+    Ok((policy.target, db.get_meta("target")?))
 }
 
 /// Every workspace: the local kind's ones git lists (the main checkout first), then the store's others (not removed).
@@ -351,12 +349,12 @@ fn list(ctx: &RepoContext, db: &SqliteStore, json_out: bool) -> crate::Result<i3
     for root in &ctx.workspaces {
         let ws = ctx.workspace_at(root);
         let rec = db.get_workspace(&ws.id)?;
-        rows.push(describe(ctx, db, &ws, rec.as_ref(), configured.as_deref())?);
+        rows.push(describe(ctx, db, &ws, rec.as_ref(), &configured)?);
         seen.insert(ws.id);
     }
     for r in db.list_workspaces(false)? {
         if seen.insert(r.workspace.id.clone()) && !(r.workspace.kind == GIT_WORKTREE && r.workspace.is_here()) {
-            rows.push(describe(ctx, db, &r.workspace, Some(&r), configured.as_deref())?);
+            rows.push(describe(ctx, db, &r.workspace, Some(&r), &configured)?);
         }
     }
     if json_out {
@@ -423,7 +421,7 @@ fn show(ctx: &RepoContext, db: &SqliteStore, given: Option<&str>, json_out: bool
     };
     let rec = db.get_workspace(&ws.id)?;
     let configured = configured(ctx, db)?;
-    let row = describe(ctx, db, &ws, rec.as_ref(), configured.as_deref())?;
+    let row = describe(ctx, db, &ws, rec.as_ref(), &configured)?;
     if json_out {
         out(&format!("{}\n", mascc_stig_core::json::pretty(&row)));
         return Ok(0);
@@ -849,8 +847,9 @@ fn join(p: &crate::args::Parsed) -> crate::Result<i32> {
 /// pushed to it). What a machine without the coordinator clones (`mascc workspace join --remote`).
 fn remote(ctx: &RepoContext, db: &SqliteStore, p: &crate::args::Parsed) -> crate::Result<i32> {
     let policy = load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir)?;
-    let configured = policy.target.clone().or(db.get_meta("target")?);
-    let Some(target) = p.str("target").map(str::to_string).or_else(|| integration_target(&ctx.repo, &TargetHints { configured: configured.as_deref(), ..Default::default() })) else {
+    let setup = db.get_meta("target")?;
+    let hints = TargetHints { configured: policy.target.as_deref(), setup: setup.as_deref(), ..Default::default() };
+    let Some(target) = p.str("target").map(str::to_string).or_else(|| integration_target(&ctx.repo, &hints)) else {
         eprintln!("mascc workspace remote: no integration branch found (pass --target <branch>)");
         return Ok(1);
     };

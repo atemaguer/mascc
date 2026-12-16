@@ -1,6 +1,7 @@
 usage: mascc setup [--agent claude-code|codex|all] [--scope local|project|user] [--dry-run] [--verbose]
                    [--no-workspaces] [--no-git-hooks] [--no-policy] [--no-hooks] [--print] [--force]
-                   [--pre-push] [--landing on-done|on-turn|auto|manual] [--store <dir>] [--remote-id <id>]
+                   [--pre-push] [--landing on-done|on-turn|auto|manual] [--target <branch>]
+                   [--store <dir>] [--remote-id <id>]
 
 Enable stig in the current Git repository. For an SDK or a custom agent that sends
 generic hook events, use `mascc setup --no-hooks`. The board and task commands
@@ -25,6 +26,9 @@ By default, setup configures the built-in integrations and Git hooks as follows:
     .mascc/policy.json) out of git status: one marked line each in the repository's local exclude
     (.git/info/exclude, shared by every worktree), not for a file git tracks or the repository
     already ignores; `mascc uninstall` removes these lines;
+  - records the integration branch, where work lands: the repository's default branch (origin/HEAD,
+    else main, else master), never just the branch the checkout happens to be on; the policy's
+    target still wins;
   - says which landing mode is in effect (automation.landing) and what it means.
 Running it again changes nothing that is up to date, and replaces hooks of older versions.
 
@@ -46,6 +50,8 @@ options:
              .mascc/policy.json): on-done (the default: committed work lands when its session
              ends), on-turn (at the end of each turn), auto (as soon as it is ready), manual
              (only `mascc land`: for a coordinator who lands)
+  --target   record <branch> as the integration branch (instead of the default branch, or the one
+             recorded by an earlier setup); the policy's target still wins
   --no-hooks only enable the repository: no agent hooks, git hooks or policy (with --git-hooks: the
              git hooks too)
   --git-hooks, --workspaces  accepted for older scripts (these are on by default; --workspaces also

@@ -1698,15 +1698,7 @@ pub fn refresh_maybe_due(db: &SqliteStore, ctx: &RepoContext, cwd: &str, file: O
             Some(t) => Some(t),
             None => db.get_meta("target")?,
         };
-        let target = recorded.or_else(|| {
-            if read_ref(&repo, "refs/heads/main").is_some() {
-                Some("main".into())
-            } else if read_ref(&repo, "refs/heads/master").is_some() {
-                Some("master".into())
-            } else {
-                None
-            }
-        });
+        let target = recorded.or_else(|| mascc_stig_git::git::default_target(cwd, None));
         if refresh_due(db, ctx, &txn, target.as_deref(), &here.locator)?.is_some() {
             return Ok(true);
         }

@@ -408,7 +408,8 @@ fn apply_txn(ctx: &RepoContext, db: &SqliteStore, e: &Entry) -> Result<(), Strin
                 .map(str::to_string)
                 .or_else(|| e.body.get("work").and_then(|w| w.get("workspace")).and_then(|w| w.get("target")).and_then(Value::as_str).map(str::to_string))
                 .or_else(|| {
-                    let hints = mascc_stig_git::target::TargetHints { configured: policy.target.as_deref(), branch: t.branch.as_deref(), ..Default::default() };
+                    let setup = db.get_meta("target").ok().flatten();
+                    let hints = mascc_stig_git::target::TargetHints { configured: policy.target.as_deref(), setup: setup.as_deref(), branch: t.branch.as_deref(), ..Default::default() };
                     mascc_stig_git::target::integration_target(&ctx.repo, &hints)
                 });
             let Some(target) = target else { return Ok(()) };

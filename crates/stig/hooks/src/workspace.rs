@@ -130,9 +130,8 @@ pub fn adopt_workspace(ctx: &RepoContext, db: &SqliteStore, policy: &Policy, roo
     }
     // git first, outside the store transaction (it must not hold the write lock); the record, in one.
     let Some(head) = gw::adopt_head(root) else { return Ok(None) };
-    let meta_target = db.get_meta("target").map_err(|e| e.to_string())?;
-    let configured = policy.target.clone().or(meta_target);
-    let target = integration_target(&ctx.repo, &TargetHints { configured: configured.as_deref(), branch: head.branch.as_deref(), ..Default::default() });
+    let setup = db.get_meta("target").map_err(|e| e.to_string())?;
+    let target = integration_target(&ctx.repo, &TargetHints { configured: policy.target.as_deref(), setup: setup.as_deref(), branch: head.branch.as_deref(), ..Default::default() });
     let open_base: Option<String> = db
         .one(
             "SELECT base_commit FROM txn WHERE workspace_id = ? AND status = 'open' AND base_commit IS NOT NULL ORDER BY id LIMIT 1",
@@ -512,21 +511,21 @@ pub struct NewClone<'a> {
 
 /// Create a clone of the repository's shared remote, record it, and give it this checkout's agent hooks.
 pub fn create_clone(ctx: &RepoContext, db: Option<&SqliteStore>, policy: &Policy, o: &NewClone<'_>) -> Result<(CreatedWorkspace, mascc_stig_core::Workspace, String), String> {
-    let meta_target = match db {
+    let setup = match db {
         Some(db) => db.get_meta("target").map_err(|e| e.to_string())?,
         None => None,
     };
-    let configured = policy.target.clone().or(meta_target);
     // As for a git worktree: a clone made from a branch lands into that branch (`--from feature/alice`), unless
-    // `--target` or the policy names another.
+    // `--target` or the policy names another (it beats the target setup recorded, as a branch created from a named one).
     let from_branch = o
         .from
-        .filter(|f| configured.is_none() && mascc_stig_git::git::rev_parse(&ctx.repo.workspace_root, &format!("refs/heads/{f}")).is_some())
+        .filter(|f| policy.target.is_none() && mascc_stig_git::git::rev_parse(&ctx.repo.workspace_root, &format!("refs/heads/{f}")).is_some())
         .map(str::to_string);
     let target = match (o.target, from_branch) {
         (Some(t), _) => t.to_string(),
         (None, Some(f)) => f,
-        (None, None) => integration_target(&ctx.repo, &TargetHints { configured: configured.as_deref(), ..Default::default() }).ok_or("no integration branch found (pass --target <branch>)")?,
+        (None, None) => integration_target(&ctx.repo, &TargetHints { configured: policy.target.as_deref(), setup: setup.as_deref(), ..Default::default() })
+            .ok_or("no integration branch found (pass --target <branch>)")?,
     };
     let rules = policy.workspaces.for_kind(mascc_stig_core::workspace::CLONE);
     let name = o.name.map(slug).or_else(|| o.task.map(slug)).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("clone-{}", &mascc_stig_core::home::sha1_hex(format!("{}{}", o.now, std::process::id()).as_bytes())[..6]));
@@ -568,9 +567,10 @@ pub fn create_clone(ctx: &RepoContext, db: Option<&SqliteStore>, policy: &Policy
 /// Register a clone a harness made (its `origin` is the repository's shared remote): see mascc-stig-git
 /// `clone::create::adopt`. Its row is recorded (origin `registered`) unless it has one.
 pub fn register_clone(ctx: &RepoContext, db: &SqliteStore, policy: &Policy, path: &Path, owner: Option<&str>, now: i64) -> Result<mascc_stig_core::Workspace, String> {
-    let configured = policy.target.clone().or(db.get_meta("target").map_err(|e| e.to_string())?);
+    let setup = db.get_meta("target").map_err(|e| e.to_string())?;
     let branch = mascc_stig_git::find_repo(path).map(|r| mascc_stig_git::gitinfo::read_head(&r).branch).unwrap_or_default();
-    let target = integration_target(&ctx.repo, &TargetHints { configured: configured.as_deref(), branch: branch.as_deref(), ..Default::default() }).ok_or("no integration branch found")?;
+    let target = integration_target(&ctx.repo, &TargetHints { configured: policy.target.as_deref(), setup: setup.as_deref(), branch: branch.as_deref(), ..Default::default() })
+        .ok_or("no integration branch found")?;
     let ws = mascc_stig_git::clone::create::adopt(&ctx.repo, &ctx.data_dir, path, &target).map_err(|e| e.to_string())?;
     copy_git_hooks(ctx, Path::new(&ws.locator));
     db.with_tx(|db| {

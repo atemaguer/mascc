@@ -153,8 +153,10 @@ fn target_of(db: &Db, ctx: &RepoContext, ws_id: &str, given: Option<&str>) -> Re
     if let Some(t) = db.get_workspace(ws_id)?.and_then(|w| w.target) {
         return Ok(Some(t));
     }
-    let configured = db.get_meta("target")?;
-    Ok(mascc_stig_git::target::integration_target(&ctx.repo, &mascc_stig_git::target::TargetHints { configured: configured.as_deref(), ..Default::default() }))
+    let setup = db.get_meta("target")?;
+    let policy = crate::check::policy_for(ctx, None).ok();
+    let configured = policy.as_ref().and_then(|p| p.target.as_deref());
+    Ok(mascc_stig_git::target::integration_target(&ctx.repo, &mascc_stig_git::target::TargetHints { configured, setup: setup.as_deref(), ..Default::default() }))
 }
 
 /// Attach `dir` (a directory its host manages, whose files are the repository at `base` plus edits) to `task`: the

@@ -1541,10 +1541,11 @@ impl<'a> Hook<'a> {
             Some(id) => self.db.get_workspace(id)?.and_then(|w| w.target),
             None => None,
         };
-        let configured = self.db.get_meta("target")?;
+        let setup = self.db.get_meta("target")?;
+        let configured = self.policy.as_ref().unwrap_or(&self.lease_policy).target.as_deref();
         Ok(mascc_stig_git::target::integration_target(
             &self.ctx.repo,
-            &mascc_stig_git::target::TargetHints { recorded: recorded.as_deref(), configured: configured.as_deref(), branch: self.here.branch.as_deref(), ..Default::default() },
+            &mascc_stig_git::target::TargetHints { recorded: recorded.as_deref(), configured, setup: setup.as_deref(), branch: self.here.branch.as_deref(), ..Default::default() },
         ))
     }
 

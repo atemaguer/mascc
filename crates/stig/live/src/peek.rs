@@ -218,11 +218,11 @@ fn target_name(db: Option<&SqliteStore>, ctx: &RepoContext, workspace: &Workspac
         Some(db) => db.get_workspace(&workspace.id)?.and_then(|x| x.target),
         None => None,
     };
-    let configured = match db {
+    let setup = match db {
         Some(db) => db.get_meta("target")?,
         None => None,
     };
-    Ok(integration_target(&ctx.repo, &TargetHints { recorded: recorded.as_deref(), configured: configured.as_deref(), branch, ..Default::default() }))
+    Ok(integration_target(&ctx.repo, &TargetHints { recorded: recorded.as_deref(), setup: setup.as_deref(), branch, ..Default::default() }))
 }
 
 /// Whether another work's copy of `rel` (in its workspace, committed or not) is byte for byte what its integration

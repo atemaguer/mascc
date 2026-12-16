@@ -183,7 +183,7 @@ impl Local {
         let meta = st.db.get_meta("target")?;
         Ok(integration_target(
             &st.ctx.repo,
-            &TargetHints { explicit, recorded: recorded.as_deref(), configured: configured.as_deref().or(meta.as_deref()), branch },
+            &TargetHints { explicit, recorded: recorded.as_deref(), configured: configured.as_deref(), setup: meta.as_deref(), branch },
         ))
     }
 
@@ -611,8 +611,8 @@ impl Local {
         self.with(|st| {
             let machine = mascc_stig_core::workspace::machine_or_default(Some(machine));
             let policy = mascc_stig_core::policy::load_policy(Some(&st.ctx.repo.workspace_root), &st.ctx.repo.common_dir).unwrap_or_else(|_| default_policy());
-            let configured = policy.target.clone().or(st.db.get_meta("target")?);
-            let target = integration_target(&st.ctx.repo, &TargetHints { configured: configured.as_deref(), ..Default::default() }).ok_or_else(no_target)?;
+            let setup = st.db.get_meta("target")?;
+            let target = integration_target(&st.ctx.repo, &TargetHints { configured: policy.target.as_deref(), setup: setup.as_deref(), ..Default::default() }).ok_or_else(no_target)?;
             mascc_stig_git::clone::create::shared_remote(&st.ctx.repo, &st.ctx.data_dir, None, &target).map_err(|e| not_a_workspace(e.to_string()))?;
             let ws = mascc_stig_core::Workspace {
                 id: mascc_stig_core::workspace::derive_id(kind, &machine, clone_id),

@@ -227,8 +227,9 @@ pub enum BoundaryAct {
 pub fn on_boundary(db: &SqliteStore, ctx: &RepoContext, policy: &Policy, sig: &Signal, now: i64) -> StoreResult<Vec<BoundaryAct>> {
     let mut done = vec![];
     let Some(target) = target_of(db, ctx, policy, &id_at(&sig.workspace_root), sig.branch.as_deref())? else { return Ok(done) };
-    // Work directly on the integration branch isn't a transaction mascc lands: nothing to checkpoint or land.
-    if sig.branch.as_deref() == Some(target.as_str()) {
+    // Work directly on the integration branch isn't a transaction mascc lands: nothing to checkpoint or land. Nor is the
+    // main checkout's own work on another branch: only `mascc land` run there lands it.
+    if sig.branch.as_deref() == Some(target.as_str()) || mascc_stig_check::autoland::is_main_checkout(&sig.workspace_root) {
         return Ok(done);
     }
     let auto = policy.automation.landing == "auto";
@@ -329,6 +330,9 @@ pub fn on_done(db: &SqliteStore, ctx: &RepoContext, policy: &Policy, workspace_r
         crate::workspace::publish(ctx, &ws, Some(policy), true);
     }
     match target_of(db, ctx, policy, &id_at(root), branch.as_deref())? {
+        Some(t) if branch.as_deref() != Some(t.as_str()) && mascc_stig_check::autoland::is_main_checkout(root) => {
+            return Ok(Err(format!("the main checkout is on {}, not {t}: its own work is not landed automatically", branch.as_deref().unwrap_or("a detached HEAD"))));
+        }
         Some(t) if branch.as_deref() != Some(t.as_str()) => {
             match mascc_stig_git::kinds::local_status(root) {
                 None => return Ok(Err("git status failed".into())),

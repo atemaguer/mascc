@@ -36,13 +36,18 @@ An error inside mascc never stops an agent: if a hook fails, the agent continues
 
 ## Integration branch
 
-mascc lands work into the branch that the agents' workspaces were created from. If you work on `main`, this is `main`. If you work on a feature branch, it is that feature branch; you then open the pull request to `main` yourself. mascc chooses the integration branch in this order:
+mascc lands work into the repository's integration branch, usually `main`. `mascc setup` records it: the remote's default branch (`origin/HEAD`), else `main`, else `master`. It never follows the branch your checkout happens to be on: if your main checkout sits on an old branch for a while, agents' work still lands into `main`, `mascc status` says once that the main checkout is elsewhere, and mascc doesn't land the main checkout's own commits by itself.
+
+To have agents land into a feature branch, name it: `target` in the policy (the local policy, for this machine only), `mascc setup --target feature-x`, `mascc worktree new --target feature-x`, or create the agent's branch from it by name (`git worktree add -b agent ../agent feature-x`). You then open the pull request to `main` yourself.
+
+mascc chooses the integration branch of a piece of work in this order:
 1. `--target`;
 2. the branch that mascc recorded when it created the workspace;
 3. `target` in the policy;
-4. the branch that the workspace's branch was created from;
-5. the branch checked out in the main checkout;
-6. `main` or `master`.
+4. the branch that the workspace's branch was created from, by name;
+5. the branch `mascc setup` recorded;
+6. the remote's default branch, else `main`, else `master`;
+7. only if the repository has none of these, the branch checked out in the main checkout.
 
 ## Work
 

@@ -44,7 +44,7 @@ fn feat_repo(from_feat: bool) -> (TestRepo, std::path::PathBuf) {
 }
 
 #[test]
-fn workspaces_created_from_a_feature_branch_integrate_into_it() {
+fn workspaces_created_from_a_named_feature_branch_integrate_into_it_never_the_main_checkouts_branch() {
     for from_feat in [true, false] {
         let (r, a) = feat_repo(from_feat);
         let repo = find_repo(&a).unwrap();
@@ -52,19 +52,45 @@ fn workspaces_created_from_a_feature_branch_integrate_into_it() {
         assert_eq!(main_workspace_branch(&repo).as_deref(), Some("feat"));
         assert_eq!(branch_at(&a).as_deref(), Some("agent-a"));
         let t = integration_target(&repo, &TargetHints { branch: Some("agent-a"), ..Default::default() });
-        assert_eq!(t.as_deref(), Some("feat"), "from_feat={from_feat}");
+        // Created from HEAD (the main checkout's feat): the repository's default branch, not what HEAD has checked out.
+        assert_eq!(t.as_deref(), Some(if from_feat { "feat" } else { "main" }), "from_feat={from_feat}");
+        // The target setup recorded comes after a branch named at creation, before the default branch.
+        let t = integration_target(&repo, &TargetHints { branch: Some("agent-a"), setup: Some("release"), ..Default::default() });
+        assert_eq!(t.as_deref(), Some(if from_feat { "feat" } else { "release" }), "from_feat={from_feat}");
         drop(r);
     }
+}
+
+#[test]
+fn the_default_branch_is_the_remotes_then_main_then_master_and_the_main_checkouts_only_without_them() {
+    let r = make_repo(&[("README.md", "# demo\n")], &[]);
+    let repo = find_repo(&r.main).unwrap();
+    git(&r.main, &["branch", "trunk"]);
+    git(&r.main, &["checkout", "-q", "-b", "old-side"]);
+    assert_eq!(mascc_stig_git::git::default_target(&r.main, None).as_deref(), Some("main"));
+    // origin/HEAD names the remote's default branch: it wins over main when the repository has that branch.
+    let tip = git(&r.main, &["rev-parse", "HEAD"]);
+    git(&r.main, &["update-ref", "refs/remotes/origin/trunk", tip.trim()]);
+    git(&r.main, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+    assert_eq!(mascc_stig_git::git::remote_default_branch(&r.main, "origin").as_deref(), Some("trunk"));
+    assert_eq!(integration_target(&repo, &TargetHints::default()).as_deref(), Some("trunk"));
+    git(&r.main, &["branch", "-D", "trunk"]);
+    assert_eq!(integration_target(&repo, &TargetHints::default()).as_deref(), Some("main"), "origin/HEAD names a branch this repository lacks");
+    // No origin/HEAD, main or master: the main checkout's branch is the only guess left.
+    git(&r.main, &["branch", "-D", "main"]);
+    assert_eq!(integration_target(&repo, &TargetHints::default()).as_deref(), Some("old-side"));
 }
 
 #[test]
 fn resolution_order() {
     let (r, a) = feat_repo(true);
     let repo = find_repo(&a).unwrap();
-    let all = TargetHints { explicit: Some("x"), recorded: Some("y"), configured: Some("z"), branch: Some("agent-a") };
+    let all = TargetHints { explicit: Some("x"), recorded: Some("y"), configured: Some("z"), setup: Some("s"), branch: Some("agent-a") };
     assert_eq!(integration_target(&repo, &all).as_deref(), Some("x"));
     assert_eq!(integration_target(&repo, &TargetHints { explicit: Some(""), ..all }).as_deref(), Some("y"));
     assert_eq!(integration_target(&repo, &TargetHints { explicit: None, recorded: None, ..all }).as_deref(), Some("z"));
+    assert_eq!(integration_target(&repo, &TargetHints { explicit: None, recorded: None, configured: None, ..all }).as_deref(), Some("feat"), "created from feat, by name");
+    assert_eq!(integration_target(&repo, &TargetHints { explicit: None, recorded: None, configured: None, branch: None, ..all }).as_deref(), Some("s"));
     // The main workspace's own branch is not its own target: main, else master.
     let main_repo = find_repo(&r.main).unwrap();
     assert_eq!(integration_target(&main_repo, &TargetHints { branch: Some("feat"), ..Default::default() }).as_deref(), Some("main"));

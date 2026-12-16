@@ -719,8 +719,8 @@ impl<'a> Work<'a> {
     /// The integration branch of this workspace's work (src/sdk.ts conflictsTarget).
     pub fn target(&self, branch: Option<&str>) -> StoreResult<Option<String>> {
         let recorded = self.db.get_workspace(&self.workspace.id)?.and_then(|w| w.target);
-        let configured = self.db.get_meta("target")?;
-        Ok(integration_target(&self.ctx.repo, &TargetHints { recorded: recorded.as_deref(), configured: configured.as_deref(), branch, ..Default::default() }))
+        let setup = self.db.get_meta("target")?;
+        Ok(integration_target(&self.ctx.repo, &TargetHints { recorded: recorded.as_deref(), setup: setup.as_deref(), branch, ..Default::default() }))
     }
 
     /// The target to consider bringing in, when the policy allows it and something new is there (no git process).
