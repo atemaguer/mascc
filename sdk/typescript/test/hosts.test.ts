@@ -105,3 +105,48 @@ test("a warning about another host's work names its host and global id in the en
   const text = m.format(ws);
   assert.ok(!text.includes(who.work!), `no text names the global id: ${text}`);
 });
+
+test('an agent that reports only through observe() is warned about on the other host, both ways', async () => {
+  // Work reported through the SDK alone (begin and observe, no hook) is in its host's log and syncs, as hook events do
+  // (spec/distributed.md §3 "The log format", spec/sdk.md). Both agents stay at work, their SDKs open: a closed SDK
+  // ends its sessions' leases, and an expired work's undelivered warnings are withdrawn, on one machine as on two.
+  const sb = new Sandbox({ files: { 'src/x.txt': X, 'README.md': '# demo\n' }, workspaces: [], setup: false });
+  sandboxes.push(sb);
+  const remote = path.join(sb.base, 'remote.git');
+  git(sb.base, ['clone', '-q', '--bare', sb.main, remote]);
+  const base = git(remote, ['rev-parse', 'main']);
+  const ha = new Host(sb, remote, 'ha');
+  const hb = new Host(sb, remote, 'hb');
+  const alice = { ...ha.attach(base, 't/alice-x', 'alice'), agent: 'alice' };
+  const bob = { ...hb.attach(base, 't/bob-x', 'bob'), agent: 'bob' };
+
+  const edit = async (m: Mascc, w: typeof alice) => {
+    const t = await m.begin({ workspace: w.ws, agent: w.agent, task: `t/${w.agent}-x`, session: `s-${w.agent}` });
+    await t.observe({ kind: 'read', path: 'src/x.txt', content: X });
+    const now = X.replace('line 12 of x\n', `${w.agent} rewrote line 12\n`);
+    sb.write(w.dir, 'src/x.txt', now);
+    await t.observe({ kind: 'write', path: 'src/x.txt', before: X, after: now });
+    return t;
+  };
+  const mb = await hb.open();
+  const tb = await edit(mb, bob);
+  const ma = await ha.open();
+  const ta = await edit(ma, alice);
+  // ha pushes alice's log; hb applies it and pushes bob's; ha applies bob's.
+  ha.mascc(['sync', '--once']);
+  hb.mascc(['sync', '--once']);
+  ha.mascc(['sync', '--once']);
+
+  const told = async (m: Mascc, t: typeof tb, other: string, host: string) => {
+    const ws = await t.invalidations({ digest: true });
+    const w = ws.find((x) => x.path === 'src/x.txt');
+    assert.ok(w?.envelope, `${t.agent} is told about ${other}'s work: ${JSON.stringify(ws)}`);
+    const who = w.envelope.who;
+    assert.equal(who.agent, other, JSON.stringify(who));
+    assert.equal(who.host, host, JSON.stringify(who));
+    assert.match(who.work ?? '', new RegExp(`^${host}:\\d+$`), JSON.stringify(who));
+    assert.ok(!m.format(ws).includes(who.work!), m.format(ws));
+  };
+  await told(mb, tb, 'alice', 'ha');
+  await told(ma, ta, 'bob', 'hb');
+});

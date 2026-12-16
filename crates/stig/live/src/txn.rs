@@ -12,7 +12,7 @@ use mascc_stig_check::RepoContext;
 use mascc_stig_core::agent::agent_label;
 use mascc_stig_core::types::{AccessMode, CallEnd, CallPre, ResourceKey};
 use mascc_stig_core::{AccessRecord, NotificationRow, Policy, TxnRow};
-use mascc_stig_git::gitinfo::{find_repo, locate, read_head};
+use mascc_stig_git::gitinfo::{find_repo, locate, read_head, real_path_loose};
 use mascc_stig_git::target::{integration_target, TargetHints};
 use mascc_stig_store::rusqlite::OptionalExtension;
 use mascc_stig_store::{SqliteStore, Store, StoreResult};
@@ -899,12 +899,15 @@ impl<'a> Work<'a> {
 
     /// An observation as accesses (as the hooks record the same tool calls), the texts it carries, its tool and input.
     fn to_accesses(&self, o: &Observation) -> (Vec<AccessRecord>, Vec<String>, String, Value) {
-        let roots = self.ctx.workspaces.clone();
+        // Every root a path may be in, the attached directories too (an attached work's own files are of its workspace,
+        // never `external`: an external access is dropped from the log, so another host would never learn of it).
+        let roots = self.ctx.roots();
         let abs = |p: &str| if p.starts_with('/') { mascc_stig_lang::extract::resolve("/", p) } else { mascc_stig_lang::extract::resolve(self.root(), p) };
         // A workspace of another machine (a clone joined to this coordinator): its paths name its own files, which are
         // not among this machine's directories (and are never read here).
         let elsewhere = !self.workspace.is_here();
         let own_root = format!("{}/", self.root().trim_end_matches('/'));
+        let own_real = real_path_loose(self.root());
         let file_at = |p: &str| -> (ResourceKey, Option<String>) {
             let a = abs(p);
             if elsewhere {
@@ -912,7 +915,16 @@ impl<'a> Work<'a> {
                     return (ResourceKey::file("repo", rel), Some(self.workspace.id.clone()));
                 }
             }
-            match locate(&a, &roots) {
+            let found = locate(&a, &roots);
+            // The work's own directory, which a context made before it was attached doesn't know (a long-lived
+            // server's): its files are its own, unless a workspace nested inside it holds the path.
+            if !found.as_ref().is_some_and(|l| l.workspace_root.starts_with(&own_real)) {
+                if let Ok(rel) = real_path_loose(&a).strip_prefix(&own_real) {
+                    let rel = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
+                    return (ResourceKey::file("repo", &rel), Some(self.workspace.id.clone()));
+                }
+            }
+            match found {
                 Some(l) => (ResourceKey::file("repo", &l.rel), Some(self.ctx.workspace_at(&l.workspace_root).id)),
                 None => (ResourceKey::file("external", &a), None),
             }

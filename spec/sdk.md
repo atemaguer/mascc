@@ -69,7 +69,7 @@ The store holds at most one open transaction per workspace at a time from the SD
 
 ### `observe(o: Observation): void`
 
-Records one thing the agent did, as one tool call in the store, and queues warnings for other transactions at once. Then, if `automation.sync` is `auto`, it may merge the target into the workspace (as `sync()`, within a 3 s budget), when something that landed concerns this transaction. Errors from that sync go to `error` listeners (else they are thrown).
+Records one thing the agent did, as one tool call in the store, and queues warnings for other transactions at once. The call is in the host's event log as a hook event's is, so other hosts learn it at their next sync ([distributed.md](distributed.md) §3 "What is logged, whatever the entry point"); keep the `Mascc` open while the agent works: closing it expires its work, and the warnings others were not yet given about it are withdrawn. Then, if `automation.sync` is `auto`, it may merge the target into the workspace (as `sync()`, within a 3 s budget), when something that landed concerns this transaction. Errors from that sync go to `error` listeners (else they are thrown).
 
 | Kind | Fields |
 |---|---|

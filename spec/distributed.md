@@ -274,7 +274,41 @@ host needs to record it as this one did, never reading its workspace):
 - `workspace`: `{id, kind, machine, locator}` (`locator`: in the store only; an export drops it, §7 "Machine-local
   identifiers").
 
-An SDK `observe` (including over gRPC) uses this same entry with `--agent sdk` and a completed `PostToolUse` call. Its captured accesses, session and work identity travel together. The synthetic payload omits tool inputs, source text and responses. Older readers can apply the accesses but may display the default harness label. A direct SDK `read` of another work's uncommitted version is a separate local dependency.
+An SDK `observe` (including over gRPC) uses this same entry with `--agent sdk` and a completed `PostToolUse` call. Its captured accesses, session and work identity travel together. The synthetic payload omits tool inputs, source text and responses. Older readers can apply the accesses but may display the default harness label.
+
+**What is logged, whatever the entry point** (built). The log is the one path by which another host, an export and a
+replay learn a store's events, so every access and every event of a work is in it, in the store transaction that
+records it, however it came in:
+
+| Entry point | Logged as |
+|---|---|
+| a harness's hook, a generic host's (`mascc hook`), `Mascc.hook` through the server, a clone's event a coordinator applied | `hook` |
+| an SDK `observe` (Rust in process, Python and TypeScript over gRPC) | `hook` (`--agent sdk`, above) |
+| `begin`'s first call, `commit`, `prepare`, `abort`, an expiry, `workspace attach`, `hold`, `resume`, `land`, a sync's `refresh`: every `txn_event` | `txn` |
+| a work's published state under `metadata` | `state` |
+
+An access is logged as the store records it: of a workspace, with its path relative to the workspace's root. An SDK
+observation in an attached workspace names the workspace's own files, also when the server's view of the repository
+predates the attach; an access outside every workspace of the repository (`scope: external`) never leaves its host (§7
+"Machine-local identifiers"), so it is the agent's own business there.
+
+Not logged, by decision: peeks, the record that an agent looked at another work's uncommitted version (`mascc read`,
+an SDK `read`, a warning that showed a peer's code). They serve the reader's landing check and abort notices
+("you read its uncommitted changes"), and the reader's work is always of the host that recorded the peek, which
+learns the peer's abort or expiry from the peer's log. A session's
+owner (`begin({ owner })`) stays on its host too; the agent label it names travels with each `hook` entry
+(`agentLabel`). Neither costs the hook anything: the log entry of an event is one row in the transaction that records
+it.
+
+An SDK closed (`close()`, or its process gone) revokes its sessions' leases: their open works expire (a logged `txn`
+`expire`), and an expired work's warnings not yet delivered to others are withdrawn, on every host as on one machine.
+A host whose agents report through the SDK keeps it open while they work.
+
+*Tests:* sdk/python `test_hosts.py` and sdk/typescript `hosts.test.ts`
+(`an agent that reports only through observe() is warned about on the other host`: two hosts, an attached work on each,
+`begin` and `observe` only, `mascc sync --once` both ways; each agent's warning names the other's host and global id);
+mascc-stig-sdk `events.rs` (`sdk_observations_replay_once_on_another_store`,
+`an_attached_work_s_observations_are_logged_as_its_files`: a server opened before the attach).
 
 Every hook event recorded in a workspace is logged: of a harness's hook, a generic host's, one a server ran, and a
 clone's event a coordinator applied (the coordinator is the host that recorded it).
