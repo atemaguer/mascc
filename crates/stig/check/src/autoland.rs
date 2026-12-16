@@ -85,9 +85,10 @@ fn sync(db: &Db, ctx: &RepoContext, target: &str) -> Result<()> {
 /// Is `root` the repository's main checkout (not a clone, which has a git directory of its own)? Its own work is never
 /// landed automatically: the main checkout is the operator's, and when it is not on the integration branch it may sit
 /// on any branch (an old preservation branch, a feature branch it opens a pull request from). Only `mascc land`, run
-/// there, lands it (spec/policy.md `automation.landing`).
+/// there, lands it (spec/policy.md `automation.landing`). A clone is told by its own config, whichever machine asks:
+/// the coordinator's background runner lands the clones of other machines, which are not clones of its own machine.
 pub fn is_main_checkout(root: &str) -> bool {
-    mascc_stig_git::find_repo(root).is_some_and(|r| mascc_stig_git::git_worktree::link::is_main_checkout(&r)) && mascc_stig_git::kinds::here_at(root).is_none()
+    mascc_stig_git::find_repo(root).is_some_and(|r| mascc_stig_git::git_worktree::link::is_main_checkout(&r) && mascc_stig_git::clone::config_of(&r).is_none())
 }
 
 /// One run of the background runner for `txn_id`. `sleep` waits (hold_ms, and between deferred attempts).
