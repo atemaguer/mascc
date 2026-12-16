@@ -85,6 +85,13 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
 fn abort_task(p: &crate::args::Parsed, ctx: &mascc_stig_check::RepoContext, db: &mascc_stig_store::SqliteStore, task: &str) -> crate::Result<i32> {
     let now = mascc_stig_core::clock::now_ms();
     let txn = mascc_stig_check::attached::open_work_of_task(db, task).map_err(|e| crate::Error::Msg(e.to_string()))?;
+    // A work another host continues now (or none does): that host aborts it.
+    if let Some(t) = &txn {
+        if let Err(e) = mascc_stig_check::attached::ensure_continued_here(db, task, t, "aborts it, and this host learns it from its log") {
+            eprintln!("mascc abort: {e}");
+            return Ok(2);
+        }
+    }
     let attachment = mascc_stig_check::attached::attachment_of_task(ctx, task);
     if txn.is_none() && attachment.is_none() {
         eprintln!("mascc abort: no open work for task {task}");

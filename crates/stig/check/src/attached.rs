@@ -299,6 +299,22 @@ pub fn open_work_of_task(db: &Db, task: &str) -> Result<Option<TxnRow>> {
     Ok(rows.next().transpose()?)
 }
 
+/// Is the task's open work `txn` this host's to end (land, abort)? Err, naming the host that continues it, when another
+/// host does (its attach of the task continued it: spec/distributed.md "A work's current host"), or none does (it was
+/// released): that host's log ends it, and this host learns it from there. `does` says what that host does
+/// (`records its landing`).
+pub fn ensure_continued_here(db: &Db, task: &str, txn: &TxnRow, does: &str) -> Result<()> {
+    let me = mascc_stig_store::log::store_host(db)?;
+    match txn.current() {
+        Some("") => Err(Error::Msg(format!(
+            "the task {task}'s work ({}) was released, and no host continues it: attach the task on this host first (`mascc workspace attach --task {task}`), which continues it here",
+            txn.global_id()
+        ))),
+        Some(h) if h != me => Err(Error::Msg(format!("the task {task}'s work ({}) is continued by host {h} now, not this one ({me}): that host {does}", txn.global_id()))),
+        _ => Ok(()),
+    }
+}
+
 /// The task's attachment on this machine (None: not attached, or closed): at this machine's id for the task, or at the
 /// id of the task's work that another host began and this one continues.
 pub fn attachment_of_task(ctx: &RepoContext, task: &str) -> Option<Attachment> {
@@ -503,6 +519,10 @@ pub fn record_landing(db: &Db, ctx: &RepoContext, task: &str, commit: &str, targ
                 t.current().unwrap_or("?")
             )));
         }
+    }
+    // A work another host continues now (or none does): its landing is that host's to record.
+    if let Some(t) = &txn {
+        ensure_continued_here(db, task, t, "records its landing (`mascc land --record` there), and this host learns it from its log")?;
     }
     let ws_id = txn.as_ref().map(|t| t.workspace.id.clone()).unwrap_or_else(|| task_workspace(db, ctx, task).unwrap_or_else(|_| kind::id_for(this_machine(), task)));
     let target = target_of(db, ctx, &ws_id, target)?;

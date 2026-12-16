@@ -678,3 +678,72 @@ fn packing_preserves_sequences_revisions_and_payloads_and_rejects_damage() {
     db.conn().execute("UPDATE event_log SET body_zlib=substr(body_zlib,1,12) WHERE seq=1", []).unwrap();
     assert!(log::entries(&db, &host, 0, 1).is_err());
 }
+
+/// An attached workspace of `machine` at `locator`.
+fn attached_ws(machine: &str, locator: &str) -> Workspace {
+    let k = mascc_stig_core::workspace::ATTACHED;
+    Workspace { id: derive_id(k, machine, locator), repository: "r".into(), kind: k.into(), machine: machine.into(), locator: locator.into() }
+}
+
+#[test]
+fn two_hosts_works_of_one_task_begun_before_either_knew_end_as_the_earlier_on_every_host() {
+    use crate::join;
+    let (ta, tb) = (Temp::new(), Temp::new());
+    let (a, b) = (host_store(&ta, "ha"), host_store(&tb, "hb"));
+    log::tick(&a, 1_000, None).unwrap();
+    let on_a = a.with_tx(|s| s.open_txn_for(&attached_ws("ha", "/a"), None, Some("c0"), 1_000, Some("K"))).unwrap();
+    log::tick(&b, 2_000, None).unwrap();
+    let on_b = b.with_tx(|s| s.open_txn_for(&attached_ws("hb", "/b"), None, Some("c0"), 2_000, Some("K"))).unwrap();
+    let (ga, gb) = (format!("ha:{on_a}"), format!("hb:{on_b}"));
+
+    // hb applies ha's log: ha's work began first, but whether it had ended by hb's begin is not known yet (ha's log
+    // here stops before it): undecided.
+    import_all(&b, &log::entries(&a, "ha", 0, 100).unwrap());
+    assert_eq!(b.with_tx(|s| join::join_concurrent(s, 5_000)).unwrap(), vec![], "undecided");
+    // ha's log reached a later clock (its next batch): hb's work joins ha's.
+    b.with_tx(|s| join::saw_clock(s, "ha", 3_000 << log::HLC_SHIFT)).unwrap();
+    let j = b.with_tx(|s| join::join_concurrent(s, 5_000)).unwrap();
+    assert_eq!(j.iter().map(|j| (j.gid.as_str(), j.into.as_str(), j.mine)).collect::<Vec<_>>(), vec![(gb.as_str(), ga.as_str(), true)]);
+    assert_eq!(b.with_tx(|s| join::join_concurrent(s, 5_001)).unwrap(), vec![], "once");
+    assert_eq!(log::last_seq(&b, "hb").unwrap(), 1, "the join is logged by no host");
+
+    // ha applies hb's log, its later event too (hb's, before it learnt of the join): the same answer, never reopened.
+    let eb = log::entries(&b, "hb", 0, 100).unwrap();
+    import_all(&a, &eb[..1]);
+    let j = a.with_tx(|s| join::join_concurrent(s, 6_000)).unwrap();
+    assert_eq!(j.iter().map(|j| (j.gid.as_str(), j.into.as_str(), j.mine)).collect::<Vec<_>>(), vec![(gb.as_str(), ga.as_str(), false)]);
+    let mut late = eb[0].clone();
+    late.seq = 2;
+    late.hlc += 1;
+    late.body["event"] = serde_json::json!("prepare");
+    import_all(&a, &[late]);
+    for (s, gid_b) in [(&a, &gb), (&b, &gb)] {
+        let x = log::txn_of_global(s, gid_b).unwrap().unwrap();
+        let y = log::txn_of_global(s, &ga).unwrap().unwrap();
+        assert_eq!((s.get_txn(x).unwrap().unwrap().status.as_str(), s.get_txn(y).unwrap().unwrap().status.as_str()), ("aborted", "open"));
+        assert_eq!(join::joined_into(s, x).unwrap().as_deref(), Some(ga.as_str()));
+    }
+    assert_eq!(a.txn_events(log::txn_of_global(&a, &gb).unwrap().unwrap(), &["prepare"]).unwrap().len(), 1, "its events are kept");
+    // Its host keeps its work in progress while the task's work is open.
+    let wsb = attached_ws("hb", "/b").id;
+    assert!(join::keeps_wip(&b, &wsb).unwrap());
+    b.conn().execute("UPDATE txn SET status = 'committed' WHERE id = (SELECT id FROM txn WHERE host = 'ha')", []).unwrap();
+    assert!(!join::keeps_wip(&b, &wsb).unwrap());
+}
+
+#[test]
+fn a_task_s_work_that_ended_before_another_host_began_its_own_is_not_joined() {
+    use crate::join;
+    let (ta, tb) = (Temp::new(), Temp::new());
+    let (a, b) = (host_store(&ta, "ha"), host_store(&tb, "hb"));
+    log::tick(&a, 1_000, None).unwrap();
+    let on_a = a.with_tx(|s| s.open_txn_for(&attached_ws("ha", "/a"), None, Some("c0"), 1_000, Some("K"))).unwrap();
+    a.with_tx(|s| s.set_txn_status(on_a, "committed", 1_500, None)).unwrap();
+    log::tick(&b, 2_000, None).unwrap();
+    b.with_tx(|s| s.open_txn_for(&attached_ws("hb", "/b"), None, Some("c0"), 2_000, Some("K"))).unwrap();
+    import_all(&b, &log::entries(&a, "ha", 0, 100).unwrap());
+    import_all(&a, &log::entries(&b, "hb", 0, 100).unwrap());
+    for s in [&a, &b] {
+        assert_eq!(s.with_tx(|s| join::join_concurrent(s, 5_000)).unwrap(), vec![], "a new attempt after the landing");
+    }
+}

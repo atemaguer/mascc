@@ -344,7 +344,25 @@ pub fn apply(ctx: &RepoContext, db: &SqliteStore, text: &str) -> Result<Applied,
         out.applied += 1;
     }
     out.last = slog::last_seq(db, &host).map_err(|e| e.to_string())?;
+    // Applied in full up to the batch's end: the host's clock then, which any later entry of it passes (two works of
+    // one task, mascc_stig_store::join).
+    let header: Option<Value> = text.lines().find(|l| !l.trim().is_empty()).and_then(|l| serde_json::from_str(l).ok());
+    if let Some(h) = header.filter(|h| h.get("to").and_then(Value::as_i64).is_some_and(|to| to <= out.last)) {
+        if let Some(hlc) = h.get("hlc").and_then(Value::as_i64) {
+            db.with_tx(|db| mascc_stig_store::join::saw_clock(db, &host, hlc)).map_err(|e| e.to_string())?;
+        }
+    }
     Ok(out)
+}
+
+/// Two hosts attached one task before either knew of the other's work: the later work joins the earlier, as every
+/// host decides it from the logs it applied (mascc_stig_store::join, spec/distributed.md "Two works of one task"). A
+/// joined work this host continued: its session was superseded (its agent is told at its next event, and nothing more
+/// of it is recorded), and its attachment closes once its work in progress is on the remote (crate::sync). After the
+/// other hosts' logs were applied (a sync exchange, `sync apply`). The works joined.
+pub fn join_works(db: &SqliteStore) -> Result<Vec<mascc_stig_store::join::Joined>, String> {
+    let now = mascc_stig_core::clock::now_ms();
+    db.with_tx(|db| mascc_stig_store::join::join_concurrent(db, now)).map_err(|e| e.to_string())
 }
 
 /// Apply one entry of another host.

@@ -122,6 +122,9 @@ pub struct Report {
     pub states: usize,
     /// Landings recorded before their commit was here, worked out now (`land --record` of an unknown commit).
     pub resolved: usize,
+    /// Works joined into their task's earlier work of another host in this exchange (two hosts attached one task before
+    /// either knew of the other's work).
+    pub joined: Vec<mascc_stig_store::join::Joined>,
 }
 
 impl Report {
@@ -139,6 +142,7 @@ impl Report {
             "content": self.content,
             "states": self.states,
             "resolvedLandings": self.resolved,
+            "joined": self.joined.iter().map(|j| json!({ "work": j.gid, "into": j.into, "here": j.mine })).collect::<Vec<_>>(),
         })
     }
 
@@ -336,6 +340,7 @@ pub fn exchange(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Report> {
     }
     let updates = build_push(ctx, db, &odb, &host, &sid, o.idle_ms, floor, &mut rep)?;
     if updates.is_empty() {
+        close_joined_now(ctx, db, &odb, floor, &mut rep);
         return Ok(rep);
     }
     match send(ctx, &odb, &o.transport, &updates) {
@@ -351,12 +356,21 @@ pub fn exchange(ctx: &RepoContext, db: &SqliteStore, o: &Options) -> R<Report> {
             let again = build_push(ctx, db, &odb, &host, &sid, o.idle_ms, floor, &mut rep)?;
             rep.outcome = send(ctx, &odb, &o.transport, &again).map_err(|e2| SyncError::Msg(format!("{e}; again: {e2}")))?;
             rep.updates = again;
+            close_joined_now(ctx, db, &odb, floor, &mut rep);
             return Ok(rep);
         }
         Err(e) => return Err(e),
     }
     rep.updates = updates;
+    close_joined_now(ctx, db, &odb, floor, &mut rep);
     Ok(rep)
+}
+
+/// [`close_joined`], its error reported.
+fn close_joined_now(ctx: &RepoContext, db: &SqliteStore, odb: &Path, floor: &'static str, rep: &mut Report) {
+    if let Err(e) = close_joined(ctx, db, odb, floor) {
+        rep.errors.push(format!("closing the attachments of joined works: {e}"));
+    }
 }
 
 /// Fetch the remote's refs into the store's object database. False: nothing to fetch from (`--refs-out` alone).
@@ -748,6 +762,14 @@ fn apply_all(ctx: &RepoContext, db: &SqliteStore, odb: &Path, own: &str, rep: &m
         match apply_host(ctx, db, odb, h, &tip) {
             Ok((a, n)) => {
                 rep.applied.extend(a);
+                // Its log is applied up to its tip (a heartbeat's too): its clock then.
+                if n.is_none() {
+                    if let Some(hlc) = trailer(odb, &tip, "Mascc-Hlc").and_then(|v| v.trim().parse::<i64>().ok()) {
+                        if let Err(e) = db.with_tx(|db| mascc_stig_store::join::saw_clock(db, h, hlc)) {
+                            rep.errors.push(format!("host {h}: {e}"));
+                        }
+                    }
+                }
                 newer = n;
             }
             Err(e) => rep.errors.push(format!("host {h}: {e}")),
@@ -764,6 +786,10 @@ fn apply_all(ctx: &RepoContext, db: &SqliteStore, odb: &Path, own: &str, rep: &m
             }
             rep.newer.push(n);
         }
+    }
+    match crate::log::join_works(db) {
+        Ok(j) => rep.joined = j,
+        Err(e) => rep.errors.push(format!("joining the works of one task: {e}")),
     }
 }
 
@@ -840,7 +866,9 @@ fn build_push(ctx: &RepoContext, db: &SqliteStore, odb: &Path, host: &str, sid: 
     };
     if n > 0 || stale {
         let to = since + n;
-        let hlc = slog::clock(db).map_err(|e| e.to_string())?;
+        // The clock now (ticked to the wall time): every later entry of this host passes it, so another host that applied
+        // this log up to here knows what this host had not logged by then (mascc_stig_store::join).
+        let hlc = db.with_tx(|db| slog::tick(db, now, None)).map_err(|e| e.to_string())?;
         let blob = write_blob(odb, text.as_bytes())?;
         let tree = mktree(odb, &format!("100644 blob {blob}\tevents.jsonl\n"))?;
         let msg = format!("mascc log {host} to {to} ({n} entries)\n\nMascc-Host: {host}\nMascc-Store: {sid}\nMascc-From: {}\nMascc-To: {to}\nMascc-Hlc: {hlc}\n", since + 1);
@@ -860,11 +888,16 @@ fn wip_updates(ctx: &RepoContext, db: &SqliteStore, odb: &Path, host: &str, sid:
     let mut out = vec![];
     let mut live: Vec<String> = vec![];
     for a in mascc_stig_git::attached::list(&ctx.data_dir) {
-        let open: Vec<i64> = db
+        let mut open: Vec<i64> = db
             .conn()
             .prepare("SELECT id FROM txn WHERE workspace_id = ? AND status = 'open' AND COALESCE(current_host, host) IS (SELECT value FROM meta WHERE key = 'host')")
             .and_then(|mut st| st.query_map([a.id.as_str()], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>())
             .map_err(|e| e.to_string())?;
+        // A work joined into its task's work of another host: its last state goes to the remote before its attachment
+        // closes ([`close_joined`]), and stays there while that work is open.
+        if open.is_empty() && mascc_stig_store::join::keeps_wip(db, &a.id).map_err(|e| e.to_string())? {
+            open.extend(mascc_stig_store::join::joined_in_workspace(db, &a.id).map_err(|e| e.to_string())?.map(|(id, _)| id));
+        }
         if open.is_empty() || open.iter().any(|t| crate::content::work_policy(db, *t, floor) == mascc_stig_core::policy::CONTENT_METADATA) {
             continue;
         }
@@ -906,9 +939,38 @@ fn wip_updates(ctx: &RepoContext, db: &SqliteStore, odb: &Path, host: &str, sid:
         if open.is_some() {
             continue;
         }
+        // Its work joined its task's work of another host, still open: what this host did of the task stays there.
+        if mascc_stig_store::join::keeps_wip(db, id).map_err(|e| e.to_string())? {
+            continue;
+        }
         out.push(Update { reference: r, old: Some(oid), new: None });
     }
     Ok(out)
+}
+
+/// Close this machine's attachments whose work joined its task's work of another host (crate::log::join_works), once
+/// their last state is the store's work-in-progress ref (pushed, or acknowledged), or there is none to keep (a
+/// `metadata` work, a work whose task's work ended, an attachment that never published). The attachments closed.
+fn close_joined(ctx: &RepoContext, db: &SqliteStore, odb: &Path, floor: &'static str) -> Result<Vec<String>, String> {
+    let mut closed = vec![];
+    for a in mascc_stig_git::attached::list(&ctx.data_dir) {
+        if a.machine != mascc_stig_core::this_machine() {
+            continue;
+        }
+        let Some((id, _)) = mascc_stig_store::join::joined_in_workspace(db, &a.id).map_err(|e| e.to_string())? else { continue };
+        let keep = mascc_stig_store::join::keeps_wip(db, &a.id).map_err(|e| e.to_string())? && crate::content::work_policy(db, id, floor) != mascc_stig_core::policy::CONTENT_METADATA;
+        let published = mascc_stig_git::attached::published_commit(&a);
+        let there = match (&published, rev(odb, &format!("refs/mascc/wip/{}", a.id))) {
+            (None, _) => true,
+            (Some(p), Some(r)) => rev(odb, &format!("{r}^1")).as_deref() == Some(p.as_str()),
+            (Some(_), None) => false,
+        };
+        if !keep || there {
+            mascc_stig_git::attached::detach(&ctx.data_dir, &a.id);
+            closed.push(a.id.clone());
+        }
+    }
+    Ok(closed)
 }
 
 /// Copy the commit `oid` and what it reaches from the repository `src` into the store's database.

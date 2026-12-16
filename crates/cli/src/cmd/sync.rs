@@ -369,8 +369,21 @@ fn apply(p: &crate::args::Parsed, files: &[String]) -> crate::Result<i32> {
             }
         }
     }
+    // Two hosts' works of one task, now that both are known here: the later joins the earlier.
+    let joined = match mascc_stig_hooks::log::join_works(&db) {
+        Ok(j) => j,
+        Err(e) => {
+            eprintln!("mascc sync: joining the works of one task: {e}");
+            return Ok(1);
+        }
+    };
     if p.flag("json") {
-        out(&format!("{}\n", pretty(&json!({ "batches": done }))));
+        let joined: Vec<_> = joined.iter().map(|j| json!({ "work": j.gid, "into": j.into, "here": j.mine })).collect();
+        out(&format!("{}\n", pretty(&json!({ "batches": done, "joined": joined }))));
+    } else {
+        for j in &joined {
+            out(&format!("work {} joined {} (one task, begun on two hosts)\n", j.gid, j.into));
+        }
     }
     Ok(0)
 }

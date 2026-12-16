@@ -162,7 +162,14 @@ there as usual: once that host has synced the first host's log, `mascc workspace
 same work, with the same workspace id (pass it as `MASCC_WORKSPACE`), and the warnings queued for it follow it under
 their ids. The first host learns it at its next sync and stops recording the work (its agent there is told once). One
 task's works on two hosts never warn each other. To hand a work over on purpose, run `mascc workspace release --task <key>` on the host that has it: its
-sessions there end, and the next attach of the task, on any host, continues it.
+sessions there end, and the next attach of the task, on any host, continues it. Only the host that has the work
+ends it: `mascc land --record` or `mascc abort --task` on another host is refused and names the host that has it.
+
+If two hosts attach one task before either has synced the other's log, each starts a work of it. Their next syncs
+make them one: the work that began first is the task's work, on every host, and the other joins it. The joined work's
+host stops recording it, keeps what it did (its events, and its work in progress on the remote), and tells its agent
+once to stop; attach the task again on that host to continue the task's work there. A task attached again after its
+work landed or was abandoned is a new work, and is not joined.
 
 Hosts may run different mascc releases. `mascc version` names the two versions that matter: the store's schema
 (`store schema`, the host's own: a store a newer mascc wrote is refused by an older one, which says to use that

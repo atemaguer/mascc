@@ -113,6 +113,11 @@ fn with_mode<T>(m: Mode, f: impl FnOnce() -> T) -> T {
     out
 }
 
+/// Run `f` recording a work's events without logging them (an event every host derives alike, crate::join).
+pub(crate) fn recording_only<T>(f: impl FnOnce() -> T) -> T {
+    with_mode(Mode::Importing, f)
+}
+
 /// Run `f` while applying another host's hook entry `e` (see [`applying`]).
 pub fn with_applying<T>(e: Entry, f: impl FnOnce() -> T) -> T {
     with_mode(Mode::Applying(e), f)
@@ -264,6 +269,11 @@ pub fn release(db: &SqliteStore, txn_id: i64, ts: i64, detail: Option<&Value>) -
 /// came after that (by its clock)? Such an entry is the earlier host's, made before it learnt of the handoff: it is
 /// recorded as applied and changes nothing (the work's earlier lines, from before the handoff, are applied as ever).
 pub fn stale(db: &SqliteStore, e: &Entry) -> StoreResult<bool> {
+    // A work joined into another (two hosts attached its task before either knew of the other's work): its host's
+    // later entries are its log's, and change nothing here (crate::join).
+    if crate::join::of_joined(db, e)? {
+        return Ok(true);
+    }
     let Some(t) = e.work.as_deref().map(|w| txn_of_global(db, w)).transpose()?.flatten() else { return Ok(false) };
     let Some((cur, hlc)) = current_of(db, t)? else { return Ok(false) };
     Ok(cur != e.host && e.hlc > hlc)
@@ -566,7 +576,8 @@ pub fn import(db: &SqliteStore, e: &Entry) -> StoreResult<Imported> {
     if cur_task != task && task.is_some() {
         db.conn().execute("UPDATE txn SET task_key = ? WHERE id = ?", params![task, id])?;
     }
-    if cur_status != status {
+    // A work joined into another (crate::join) is never reopened by its host's entries made before it learnt of it.
+    if cur_status != status && !(status == "open" && crate::join::joined_into(db, id)?.is_some()) {
         db.conn().execute("UPDATE txn SET status = ?, ended_at = ? WHERE id = ?", params![status, i(work, "endedAt"), id])?;
     }
     // Its content policy, as its host recorded it (only ever tightened).
