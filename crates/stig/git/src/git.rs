@@ -688,13 +688,41 @@ pub fn touches(r: Range, h: Range) -> bool {
     r.0 <= h.1 && h.0 <= r.1
 }
 
-/// Default target branch: an explicit value, else `main`, else `master`.
+/// Default target branch: an explicit value, else the repository's default branch: the remote's
+/// (`refs/remotes/origin/HEAD`, when this repository has a branch of that name), else `main`, else `master`. Never the
+/// branch a checkout has checked out.
 pub fn default_target(cwd: impl AsRef<Path>, explicit: Option<&str>) -> Option<String> {
     if let Some(e) = explicit.filter(|e| !e.is_empty()) {
         return Some(e.to_string());
     }
     let cwd = cwd.as_ref();
-    ["main", "master"].iter().find(|b| rev_parse(cwd, &format!("refs/heads/{b}")).is_some()).map(|b| b.to_string())
+    // Read from the files (the hook asks at every tool call), unless the refs are in a reftable.
+    let repo = crate::gitinfo::find_repo(cwd).filter(|r| !r.common_dir.join("reftable").exists());
+    let has = |b: &str| match &repo {
+        Some(r) => crate::gitinfo::read_ref(r, &format!("refs/heads/{b}")).is_some(),
+        None => rev_parse(cwd, &format!("refs/heads/{b}")).is_some(),
+    };
+    if let Some(b) = remote_default_branch(cwd, "origin").filter(|b| has(b)) {
+        return Some(b);
+    }
+    ["main", "master"].iter().find(|b| has(b)).map(|b| b.to_string())
+}
+
+/// The remote's default branch as this repository last saw it: the branch `refs/remotes/<remote>/HEAD` points to
+/// (`git clone` sets it; `git remote set-head <remote> --auto` refreshes it). Read from its file (no git process) unless
+/// the repository keeps its refs in a reftable.
+pub fn remote_default_branch(cwd: impl AsRef<Path>, remote: &str) -> Option<String> {
+    let cwd = cwd.as_ref();
+    let name = format!("refs/remotes/{remote}/HEAD");
+    let full = match crate::gitinfo::find_repo(cwd) {
+        Some(r) if !r.common_dir.join("reftable").exists() => {
+            let text = std::fs::read_to_string(r.common_dir.join(&name)).ok()?;
+            text.trim().strip_prefix("ref:")?.trim().to_string()
+        }
+        _ => git_maybe(cwd, &["symbolic-ref", "-q", &name])?,
+    };
+    let b = full.strip_prefix(&format!("refs/remotes/{remote}/"))?;
+    (!b.is_empty() && b != "HEAD").then(|| b.to_string())
 }
 
 /// Copy a git index to `dest` keeping the index's own access and modification times (src/refresh.ts).

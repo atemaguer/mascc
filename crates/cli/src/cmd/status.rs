@@ -258,10 +258,12 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     let mut transactions: Vec<Value> = vec![];
     let mut tx_text: Vec<(i64, Option<String>, bool, Option<Map<String, Value>>, Option<(i64, String)>)> = vec![];
     let mut gathered = Gathered { working: vec![], landed: vec![], waiting: vec![], waiting_text: vec![], attached: ctx.attached.len() };
+    let mut target: Option<Value> = None;
     if enabled && ctx.db_path.exists() {
         let res = (|| -> crate::Result<()> {
             let db = crate::context::open_store(&ctx.db_path)?;
             schema_version = Some(db.user_version()?);
+            target = Some(repository_target(&ctx, &db, policy.as_ref())?);
             // The hosts whose logs the sync stopped at a newer log format than this build reads (spec/distributed.md
             // §3 "Versions"); a build that reads it now applies it at its next sync.
             let reads = mascc_stig_hooks::log::log_format();
@@ -413,6 +415,9 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     });
     // The detached mascc processes that run for this repository (mascc-stig-hooks `detached`): publishers, runners, fetches.
     report["background"] = json!(mascc_stig_hooks::detached::list(&ctx.data_dir));
+    if let Some(t) = target {
+        report["target"] = t;
+    }
     // Only when a harness passes the hooks: unset otherwise, so status --json is unchanged for everyone else.
     if let Some(why) = hooks_by_harness {
         report["hooks_by_harness"] = json!(why);
@@ -461,6 +466,18 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         if let Some(e) = &db_error {
             kv(&mut o, "db error", c.red(e));
         }
+    }
+    if let Some(b) = report["target"]["branch"].as_str() {
+        let from = match report["target"]["from"].as_str() {
+            Some("policy") => "the policy's target",
+            Some("setup") => "recorded by mascc setup",
+            _ => "the repository's default branch",
+        };
+        let off = match report["target"]["mainCheckout"].as_str() {
+            Some(m) => c.yellow(&format!("; the main checkout is on {m}, not {b}: work lands into {b}")),
+            None => String::new(),
+        };
+        kv(&mut o, "target", format!("{b} ({from}){off}"));
     }
     if let Some(t) = totals {
         kv(&mut o, "totals", [plural(t[0], "session"), plural(t[1], "call"), plural_with(t[2], "access", "accesses"), plural(t[3], "raw payload")].join(", "));
@@ -829,6 +846,21 @@ fn hooks_by_harness(policy: Option<&Policy>, begun_by_harness: bool) -> Option<&
     }
 }
 
+/// The repository's integration branch, where work lands when its workspace names no other (spec/cli.md `mascc status`):
+/// `{branch, from, mainCheckout}`. `from`: `policy` (its `target`), `setup` (recorded by `mascc setup`) or `default`
+/// (origin/HEAD, main, master). `mainCheckout`: the main checkout's branch when it is not that branch (null otherwise,
+/// and when it is detached or the repository is bare).
+fn repository_target(ctx: &RepoContext, db: &SqliteStore, policy: Option<&Policy>) -> crate::Result<Value> {
+    let setup = db.get_meta("target")?;
+    let (branch, from) = match (policy.and_then(|p| p.target.clone()), setup) {
+        (Some(p), _) => (Some(p), "policy"),
+        (None, Some(s)) => (Some(s), "setup"),
+        (None, None) => (mascc_stig_git::target::integration_target(&ctx.repo, &Default::default()), "default"),
+    };
+    let main = mascc_stig_git::target::main_workspace_branch(&ctx.repo).filter(|m| branch.as_deref().is_some_and(|b| b != m));
+    Ok(json!({"branch": branch, "from": branch.as_ref().map(|_| from), "mainCheckout": main}))
+}
+
 /// The hooks line's words for [`hooks_by_harness`].
 fn harness_hooks_text(why: &str) -> String {
     match why {
@@ -877,6 +909,10 @@ fn brief(report: &Value, g: &Gathered, hooks: &[HookFile], hooks_by_harness: Opt
     } else {
         format!("landing {}, boundaries {}, shared checkouts {}", a["landing"].as_str().unwrap_or(""), a["boundaries"].as_str().unwrap_or(""), report["shared"].as_str().unwrap_or("null"))
     }));
+    let t = &report["target"];
+    if let (Some(target), Some(main)) = (t["branch"].as_str(), t["mainCheckout"].as_str()) {
+        o.push(c.yellow(&format!("the main checkout is on {main}, not the integration branch {target}: work lands into {target}")));
+    }
     for n in report["newerLogs"].as_array().into_iter().flatten() {
         o.push(c.yellow(&format!(
             "host {} writes log format {}; this mascc reads up to {}: upgrade",

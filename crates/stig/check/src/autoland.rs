@@ -60,11 +60,8 @@ pub fn lands_now(policy: &Policy, done: bool) -> bool {
 /// The integration branch for a workspace's transaction, resolved as `mascc land` does (src/auto.ts targetOf).
 pub fn target_of(db: &Db, ctx: &RepoContext, policy: &Policy, workspace_id: &str, branch: Option<&str>) -> mascc_stig_store::StoreResult<Option<String>> {
     let recorded = db.get_workspace(workspace_id)?.and_then(|w| w.target);
-    let configured = match &policy.target {
-        Some(t) => Some(t.clone()),
-        None => db.get_meta("target")?,
-    };
-    Ok(integration_target(&ctx.repo, &TargetHints { recorded: recorded.as_deref(), configured: configured.as_deref(), branch, ..Default::default() }))
+    let setup = db.get_meta("target")?;
+    Ok(integration_target(&ctx.repo, &TargetHints { recorded: recorded.as_deref(), configured: policy.target.as_deref(), setup: setup.as_deref(), branch, ..Default::default() }))
 }
 
 /// The last probe or background landing of a transaction: (detail, kind). Unreadable details are skipped.
@@ -85,6 +82,14 @@ fn sync(db: &Db, ctx: &RepoContext, target: &str) -> Result<()> {
     in_tx(db, |db| sync_lifecycle(db, ctx, target, now_ms()).map(|_| ()))
 }
 
+/// Is `root` the repository's main checkout (not a clone, which has a git directory of its own)? Its own work is never
+/// landed automatically: the main checkout is the operator's, and when it is not on the integration branch it may sit
+/// on any branch (an old preservation branch, a feature branch it opens a pull request from). Only `mascc land`, run
+/// there, lands it (spec/policy.md `automation.landing`).
+pub fn is_main_checkout(root: &str) -> bool {
+    mascc_stig_git::find_repo(root).is_some_and(|r| mascc_stig_git::git_worktree::link::is_main_checkout(&r)) && mascc_stig_git::kinds::here_at(root).is_none()
+}
+
 /// One run of the background runner for `txn_id`. `sleep` waits (hold_ms, and between deferred attempts).
 pub fn run_auto(db: &Db, ctx: &RepoContext, txn_id: i64, done: bool, poll_ms: u64, sleep: &dyn Fn(u64)) -> Result<AutoOutcome> {
     let skip = |reason: &str| Ok(AutoOutcome { action: "skipped", reason: Some(reason.into()), result: None });
@@ -98,6 +103,9 @@ pub fn run_auto(db: &Db, ctx: &RepoContext, txn_id: i64, done: bool, poll_ms: u6
         Some(t) if txn.branch.as_deref() != Some(t.as_str()) => t,
         _ => return skip("no integration branch, or on it"),
     };
+    if is_main_checkout(txn.locator()) {
+        return skip("the main checkout's own work is not landed automatically");
+    }
     // automation.owners: the settings of this work's owner.
     let owned = |p: Policy| mascc_stig_store::shared::for_work_owner(db, p, Some(&txn.workspace.id), None);
     let mut policy = owned(landing_policy(ctx, txn.locator(), &target)?);

@@ -1,16 +1,23 @@
 //! The integration branch: where `mascc land` integrates, and what snapshots and concurrent
 //! work are measured against.
 //!
-//! Agents' workspaces are usually created from the branch the user is developing on, which may be main or a feature
-//! branch that is later merged into main by a pull request. mascc integrates into that branch. Resolution, first match
+//! The integration branch is the repository's, chosen on purpose: never just the branch a checkout happens to have
+//! checked out (the main checkout may sit on an old preservation or side branch for days). Resolution, first match
 //! wins:
 //!   1. explicit: --target;
-//!   2. the target recorded for the workspace when mascc created it (`mascc worktree new`, the WorktreeCreate hook);
+//!   2. the target recorded for the workspace when mascc created or recorded it (`mascc worktree new`, the
+//!      WorktreeCreate hook);
 //!   3. the policy's "target";
-//!   4. the branch the transaction's branch was created from, from its reflog ("branch: Created from feature-x");
-//!   5. the branch checked out in the main workspace (where `git worktree add -b agent …` is usually run, which the
-//!      reflog only records as "Created from HEAD");
-//!   6. main, else master.
+//!   4. the branch the transaction's branch was created from, by name, from its reflog ("branch: Created from
+//!      feature-x"; not "Created from HEAD");
+//!   5. the target `mascc setup` recorded (the store's `meta` `target`: the repository's default branch at setup, or
+//!      `mascc setup --target`);
+//!   6. the repository's default branch: the remote's (`refs/remotes/origin/HEAD`) when this repository has that
+//!      branch, else main, else master;
+//!   7. only when the repository has none of these: the branch checked out in the main checkout.
+//!
+//! A main checkout on another branch than the target changes nothing of this (spec/policy.md "The integration
+//! branch").
 
 use std::fmt;
 
@@ -113,7 +120,10 @@ pub fn main_workspace_branch(repo: &RepoInfo) -> Option<String> {
 pub struct TargetHints<'a> {
     pub explicit: Option<&'a str>,
     pub recorded: Option<&'a str>,
+    /// The policy's `target`.
     pub configured: Option<&'a str>,
+    /// The target `mascc setup` recorded (the store's `meta` `target`).
+    pub setup: Option<&'a str>,
     pub branch: Option<&'a str>,
 }
 
@@ -131,12 +141,15 @@ pub fn integration_target(repo: &RepoInfo, hints: &TargetHints<'_>) -> Option<St
             return Some(from);
         }
     }
-    if let Some(main) = main_workspace_branch(repo) {
-        if Some(main.as_str()) != hints.branch {
-            return Some(main);
-        }
+    if let Some(setup) = nonempty(hints.setup) {
+        return Some(setup.to_string());
     }
-    default_target(cwd, None)
+    if let Some(d) = default_target(cwd, None) {
+        return Some(d);
+    }
+    // A repository with no default branch to find (no origin/HEAD, main or master): the main checkout's branch is the
+    // only guess left.
+    main_workspace_branch(repo).filter(|m| Some(m.as_str()) != hints.branch)
 }
 
 /// A commit with its subject line.

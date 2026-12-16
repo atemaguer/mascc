@@ -95,6 +95,17 @@
       "enum": [null, "lander", "begun"],
       "description": "Whether a harness passes the hooks itself, so that no hook settings file is needed: `lander` (the policy's automation.lander is harness, for the repository or an owner), `begun` (work was begun with a harness: a session the SDK began, or one a harness named an owner for), null (neither)."
     },
+    "target": {
+      "type": "object",
+      "description": "The repository's integration branch (spec/policy.md \"The integration branch\"), where work lands when its workspace names no other. Absent when mascc is not enabled or its store can't be read.",
+      "required": ["branch", "from", "mainCheckout"],
+      "additionalProperties": false,
+      "properties": {
+        "branch": { "type": ["string", "null"], "description": "Null: no branch to land on (an empty repository)." },
+        "from": { "enum": ["policy", "setup", "default", null], "description": "The policy's `target`, the one `mascc setup` recorded, or the repository's default branch (origin/HEAD, main, master)." },
+        "mainCheckout": { "type": ["string", "null"], "description": "The main checkout's branch when it is not `branch`; null when it is, or is detached." }
+      }
+    },
     "newerLogs": {
       "type": "array",
       "description": "Absent unless the last `mascc sync` stopped another host's log at a batch of a log format newer than this build reads (spec/distributed.md §3 \"Versions\"): one per such host, until a build that reads it runs.",

@@ -128,8 +128,6 @@ the README, a shell command) delivers nothing and the warning waits for a later 
 Contract: every delivery checks, as the SDK does.
 
 ### Store
-- **`meta.target` is read in several places but nothing writes it.** Contract: dropped; the target comes from the
-  workspace record or `--target`.
 - **`txn.status = 'validating'` is declared and read but never set.** Contract: `open`, `committed`, `aborted`;
   `validating` is reserved.
 - **The `conflict` table is never written** (a migration still updates it). Contract: a build creates it and may

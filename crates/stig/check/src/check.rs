@@ -271,7 +271,7 @@ pub fn land_target(db: &Db, ctx: &RepoContext, explicit: Option<&str>, here: &st
     let meta = db.get_meta("target")?;
     Ok(integration_target(
         &ctx.repo,
-        &TargetHints { explicit, recorded: recorded.as_deref(), configured: configured.as_deref().or(meta.as_deref()), branch },
+        &TargetHints { explicit, recorded: recorded.as_deref(), configured: configured.as_deref(), setup: meta.as_deref(), branch },
     ))
 }
 

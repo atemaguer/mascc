@@ -24,7 +24,7 @@ Use `--help` on a command for its options. Most commands support `--json`. The [
 ```bash
 mascc setup [--agent claude-code|codex|all] [--scope local|project|user] [--dry-run] [--verbose]
             [--no-workspaces] [--no-git-hooks] [--no-policy] [--no-hooks] [--print] [--force]
-            [--landing on-done|on-turn|auto|manual]
+            [--landing on-done|on-turn|auto|manual] [--target <branch>]
 mascc uninstall [--agent …] [--scope … | --all] [--dry-run] [--git-hooks]
 ```
 
@@ -34,7 +34,8 @@ Run `mascc setup` once in a repository. Without options, it does everything:
 3. For Claude Code, it also installs the `WorktreeCreate` and `WorktreeRemove` hooks (see below). For Codex, it lets git write in each workspace under Codex's sandbox (see below).
 4. It installs git hooks: `post-merge`, `post-rewrite` and `post-commit` warn agents when work lands; `post-checkout` records each new workspace and copies the agent hooks into it. mascc's own git work (a landing's candidate checkouts and commits) runs no git hooks; after a landing, the checkout that has the target checked out runs its `post-merge` once, as `git merge` would. `mascc worktree adopt` refuses a landing's candidate checkout.
 5. It writes `.mascc/policy.json` with the default settings, if the repository has no policy. Landing uses the committed target policy plus local overrides. To activate the generated file for landings, commit it on the integration branch (`git add -f .mascc/policy.json`: see the next step).
-6. It keeps the files it writes into the workspaces out of `git status`, so that an agent does not commit them: `.claude/settings.local.json`, `.codex/hooks.json`, `.codex/config.toml` and `.mascc/policy.json` go into the repository's local exclude file (`.git/info/exclude`, shared by every worktree), each line under a `# mascc …` comment. Only these files, never a whole directory, so your own files in `.codex/` or `.mascc/` still show. A file git tracks, or one your `.gitignore` already ignores, gets no line. The summary says what it added (`Local exclude (<file>): added …`). `mascc uninstall` removes exactly these lines; mascc never changes your `.gitignore`.
+6. It records the integration branch, where agents' work lands: the remote's default branch (`origin/HEAD`), else `main`, else `master`, whatever branch your checkout is on now. A later setup keeps it; `--target <branch>` changes it. The policy's `target` still wins. See [Integration branch](concepts.md#integration-branch).
+7. It keeps the files it writes into the workspaces out of `git status`, so that an agent does not commit them: `.claude/settings.local.json`, `.codex/hooks.json`, `.codex/config.toml` and `.mascc/policy.json` go into the repository's local exclude file (`.git/info/exclude`, shared by every worktree), each line under a `# mascc …` comment. Only these files, never a whole directory, so your own files in `.codex/` or `.mascc/` still show. A file git tracks, or one your `.gitignore` already ignores, gets no line. The summary says what it added (`Local exclude (<file>): added …`). `mascc uninstall` removes exactly these lines; mascc never changes your `.gitignore`.
 
 It prints a short summary and ends with "Done. Start your agents as usual." Run it again at any time: it changes only what is not up to date, and it replaces hooks from older versions. With `--verbose` (and with `--dry-run`), it lists every file.
 

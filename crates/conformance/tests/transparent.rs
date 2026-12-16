@@ -107,7 +107,8 @@ fn setup_both_harnesses_installed_hooks_for_both_git_hooks_a_default_policy_idem
     assert_match(&out.stdout, r"Policy: wrote \.mascc/policy\.json with the default settings");
     assert_match(&out.stdout, r"Landing: on-done \(the default\): ");
     assert_match(&out.stdout, r"Done\. Start your agents as usual\.\n$");
-    assert!(out.stdout.split('\n').count() <= 11, "a short summary (with the landing mode and the local exclude):\n{}", out.stdout);
+    assert_match(&out.stdout, r"Integration branch: main \(the repository's default branch, recorded now\): ");
+    assert!(out.stdout.split('\n').count() <= 13, "a short summary (with the integration branch, the landing mode, the policy summary and the local exclude):\n{}", out.stdout);
     let mut roots = vec![sb.main.clone()];
     roots.extend(sb.workspaces().into_values());
     for root in &roots {

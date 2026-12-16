@@ -246,11 +246,11 @@ fn target_of(db: Option<&SqliteStore>, ctx: &mascc_stig_check::RepoContext, peer
         Some(db) => db.get_workspace(&peer.work.workspace.id)?.and_then(|w| w.target),
         None => None,
     };
-    let configured = match db {
+    let setup = match db {
         Some(db) => db.get_meta("target")?,
         None => None,
     };
-    Ok(integration_target(&ctx.repo, &TargetHints { recorded: recorded.as_deref(), configured: configured.as_deref(), branch: peer.work.branch.as_deref(), ..Default::default() }))
+    Ok(integration_target(&ctx.repo, &TargetHints { recorded: recorded.as_deref(), setup: setup.as_deref(), branch: peer.work.branch.as_deref(), ..Default::default() }))
 }
 
 /// Whether `--from <f>` names this work: its workspace (name or directory), branch, task key or title, or agent.

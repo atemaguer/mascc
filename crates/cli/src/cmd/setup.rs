@@ -119,14 +119,21 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         return Ok(0);
     }
     let agent_given = args.iter().any(|a| a == "--agent" || a.starts_with("--agent="));
-    let (store_arg, args) = match parse_value_arg(args, "--store").and_then(|(s, rest)| parse_value_arg(&rest, "--remote-id").map(|(r, rest)| ((s, r), rest))) {
+    let (store_arg, args) = match parse_value_arg(args, "--store")
+        .and_then(|(s, rest)| parse_value_arg(&rest, "--remote-id").map(|(r, rest)| ((s, r), rest)))
+        .and_then(|(sr, rest)| parse_value_arg(&rest, "--target").map(|(t, rest)| ((sr, t), rest)))
+    {
         Ok(x) => x,
         Err(e) => {
             eprint!("mascc setup: {e}\n\n{USAGE}");
             return Ok(1);
         }
     };
-    let ((store_arg, remote_id), args) = (store_arg, &args[..]);
+    let (((store_arg, remote_id), target_arg), args) = (store_arg, &args[..]);
+    if target_arg.is_some() && args.iter().any(|a| a == "--print") {
+        eprint!("mascc setup: --target records the repository's integration branch, so it cannot be used with --print\n\n{USAGE}");
+        return Ok(1);
+    }
     let parsed = (|| {
         let (agents, rest) = parse_agent_arg(args)?;
         let (landing, rest) = parse_landing_arg(&rest)?;
@@ -244,8 +251,20 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
     let ws_roots: Vec<PathBuf> = if ctx.workspaces.is_empty() { vec![ctx.repo.workspace_root.clone()] } else { ctx.workspaces.clone() };
     let ws_refs: Vec<&Path> = ws_roots.iter().map(PathBuf::as_path).collect();
     let mut excluded: Vec<ExcludeResult> = vec![];
-    if !opts.dry_run {
+    let mut target_line: Option<String> = None;
+    if opts.dry_run {
+        if let Some(t) = &target_arg {
+            target_line = Some(format!("Integration branch: would record {t}."));
+        }
+    } else {
         let db = init_store(&mut ctx)?;
+        match record_target(&ctx, &db, target_arg.as_deref()) {
+            Ok(line) => target_line = Some(line),
+            Err(e) => {
+                eprintln!("mascc setup: --target: {e}");
+                return Ok(1);
+            }
+        }
         if shared || remote_id.is_some() {
             let host = mascc_stig_store::log::store_host(&db)?;
             let explicit = remote_id.clone().or_else(mascc_stig_hooks::sync::env_remote_id);
@@ -421,6 +440,9 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
             }
         }
     }
+    if let Some(line) = &target_line {
+        say(line);
+    }
     say(&landing_line(&ctx, opts.dry_run.then_some(landing).flatten()));
     if !opts.dry_run {
         let summary = super::policy::repository_summary(&ctx);
@@ -446,6 +468,45 @@ pub fn run(args: &[String]) -> crate::Result<i32> {
         say(if no_hooks { "Done." } else { "Done. Start your agents as usual." });
     }
     Ok(if failed { 1 } else { 0 })
+}
+
+/// The integration branch, recorded in the store (`meta` `target`) so that it never follows the branch a checkout
+/// happens to have checked out: `--target` when given (a branch of the repository), else the one recorded already, else
+/// the repository's default branch now (the remote's `origin/HEAD`, else main, else master; with none of them, the
+/// main checkout's branch). The policy's `target` still wins. Returns setup's line about it.
+fn record_target(ctx: &RepoContext, db: &mascc_stig_store::SqliteStore, given: Option<&str>) -> Result<String, String> {
+    use mascc_stig_store::Store;
+    let root = main_root(&ctx.repo).unwrap_or_else(|| ctx.repo.workspace_root.clone());
+    let recorded = db.get_meta("target").map_err(|e| e.to_string())?;
+    let (target, how) = match given {
+        Some(t) => {
+            if mascc_stig_git::git::rev_parse(&root, &format!("refs/heads/{t}")).is_none() {
+                return Err(format!("this repository has no branch {t}"));
+            }
+            let how = if recorded.as_deref() == Some(t) { "already recorded" } else { "recorded now" };
+            (Some(t.to_string()), how)
+        }
+        None => match recorded.clone() {
+            Some(t) => (Some(t), "recorded by an earlier setup"),
+            None => {
+                let t = mascc_stig_git::git::default_target(&root, None).or_else(|| mascc_stig_git::target::main_workspace_branch(&ctx.repo));
+                (t, "the repository's default branch, recorded now")
+            }
+        },
+    };
+    if let Some(t) = &target {
+        if recorded.as_deref() != Some(t.as_str()) {
+            db.set_meta("target", Some(t)).map_err(|e| e.to_string())?;
+        }
+    }
+    let policy = mascc_stig_core::load_policy(Some(&ctx.repo.workspace_root), &ctx.repo.common_dir).ok().and_then(|p| p.target);
+    let change = "change it with `mascc setup --target <branch>`";
+    Ok(match (policy, target) {
+        (Some(p), Some(t)) if p != t => format!("Integration branch: {p} (the policy's target; setup recorded {t}): work lands there, whatever branch a checkout has checked out."),
+        (Some(p), _) => format!("Integration branch: {p} (the policy's target): work lands there, whatever branch a checkout has checked out."),
+        (None, Some(t)) => format!("Integration branch: {t} ({how}): work lands there, whatever branch a checkout has checked out; {change}."),
+        (None, None) => format!("Integration branch: none yet (the repository has no branch); {change} once it has one."),
+    })
 }
 
 /// `<name> <value>` / `<name>=<value>`: the value, and the other arguments.

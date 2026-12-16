@@ -1715,10 +1715,17 @@ pub fn land_txn(db: &Db, ctx: &RepoContext, txn: &TxnRow, here: &str, opts: &Lan
 pub fn close_txn(db: &Db, ctx: &RepoContext, txn: &TxnRow, commit: bool, reason: Option<&str>, release: bool) -> Result<i64> {
     let tip = workspaces::head(&txn.workspace);
     let recorded = db.get_workspace(&txn.workspace.id)?.and_then(|w| w.target);
-    let configured = db.get_meta("target")?;
+    let setup = db.get_meta("target")?;
+    let policy = crate::check::policy_for(ctx, None).ok();
     let target = mascc_stig_git::target::integration_target(
         &ctx.repo,
-        &mascc_stig_git::target::TargetHints { recorded: recorded.as_deref(), configured: configured.as_deref(), branch: txn.branch.as_deref(), ..Default::default() },
+        &mascc_stig_git::target::TargetHints {
+            recorded: recorded.as_deref(),
+            configured: policy.as_ref().and_then(|p| p.target.as_deref()),
+            setup: setup.as_deref(),
+            branch: txn.branch.as_deref(),
+            ..Default::default()
+        },
     );
     let target_tip = target.and_then(|t| rev_parse(ctx.cwd(), &format!("refs/heads/{t}")));
     in_tx(db, |db| {
