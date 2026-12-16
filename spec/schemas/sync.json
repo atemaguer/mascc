@@ -62,7 +62,8 @@
         "push": { "enum": ["pushed", "written", "none"] },
         "content": { "enum": ["full", "metadata"], "description": "The content policy every entry got at least: --content or MASCC_SYNC_CONTENT, tightened by the repository's sync.content (a work recorded metadata is metadata whatever this says)." },
         "states": { "type": "integer", "minimum": 0, "description": "The state entries logged for works under metadata (their files' blob ids, hunks and symbol lists), sent instead of work-in-progress commits." },
-        "resolvedLandings": { "type": "integer", "minimum": 0, "description": "Landings recorded with `land --record` before their commit was here, worked out in this exchange (their commit arrived)." }
+        "resolvedLandings": { "type": "integer", "minimum": 0, "description": "Landings recorded with `land --record` before their commit was here, worked out in this exchange (their commit arrived)." },
+        "joined": { "type": "array", "description": "Works this exchange joined into their task's earlier work of another host (two hosts attached one task before either knew of the other's work: spec/distributed.md \"Two works of one task\").", "items": { "$ref": "#/$defs/joined" } }
       }
     },
     {
@@ -111,11 +112,22 @@
           "type": "array",
           "items": { "$ref": "#/$defs/applied" }
         },
+        "joined": { "type": "array", "items": { "$ref": "#/$defs/joined" } },
         "error": { "type": "string" }
       }
     }
   ],
   "$defs": {
+    "joined": {
+      "type": "object",
+      "required": ["work", "into", "here"],
+      "additionalProperties": false,
+      "properties": {
+        "work": { "type": "string", "description": "The joined work's global id." },
+        "into": { "type": "string", "description": "The global id of the task's one work it joined." },
+        "here": { "type": "boolean", "description": "This host continued the joined work (its attachment here closes once its state is on the remote)." }
+      }
+    },
     "applied": {
       "type": "object",
       "required": ["host", "applied", "skipped", "last"],

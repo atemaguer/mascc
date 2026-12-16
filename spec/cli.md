@@ -293,7 +293,7 @@ Ends this workspace's open work (or `--txn`) without landing it. Releases its wr
 Options: `--txn`, `--task`, `--repo`, `--reason`, `--redo`, `--release`, `--json`, `-h`, `--help`
 Other names: `--uncommitted`
 
-- `--task <key>` (and `--repo`, as for `prepare --task`): the task's open work (as `prepare --task`), from any directory of the repository, and the task's attachment closed ([store.md](store.md) §7.4): its host ended it without landing. A task with an attachment and no open work: only the attachment is closed (exit 0; `--json`: `txnId` null, `aborted` false). Neither: exit 2. `--json` has `task` and `detached`. With `--txn`: wrong usage.
+- `--task <key>` (and `--repo`, as for `prepare --task`): the task's open work (as `prepare --task`), from any directory of the repository, and the task's attachment closed ([store.md](store.md) §7.4): its host ended it without landing. A task with an attachment and no open work: only the attachment is closed (exit 0; `--json`: `txnId` null, `aborted` false). Neither: exit 2. A work another host continues now (or that no host does: released) is that host's to abort: refused, exit 2, `mascc abort: the task <key>'s work (<global id>) is continued by host <h> now, not this one (<me>): that host aborts it, and this host learns it from its log` ([distributed.md](distributed.md#a-works-current-host-built)). `--json` has `task` and `detached`. With `--txn`: wrong usage.
 - `--redo`: keep the task's reservation (the task will be done again). `--release`: the default; accepted.
 - `--json`: [schemas/abort.json](schemas/abort.json).
 - Exit: 0 aborted; 2 wrong usage, not enabled, no open work, an unknown `--txn`.
@@ -384,7 +384,7 @@ Once the repository has clones (kind `clone`, [store.md](store.md) §7.1), every
 Options: `--target`, `--all`, `--txn`, `--accept`, `--force`, `--dry-run`, `--max-attempts`, `--wait`, `--poll`, `--no-defer`, `--record`, `--task`, `--repo`, `--json`, `-h`, `--help`
 
 - **An attached workspace's work** ([store.md](store.md) §7.4) is never landed by mascc: `land --txn` of it is refused, `mascc land: txn #<id> is the work of an attached workspace (<dir>): its host manages that directory and lands its work itself; once it has, it records the landing with `mascc land --record <commit> --task <key>``, exit 2; `--all` skips it; a landing through the SDK (`commit`) or the background runner fails with that sentence.
-- `--record <commit> --task <key>` (both, with only `--repo`, `--target` and `--json` besides; else exit 2; the repository as for `prepare --task`): the host landed the task's work in `<commit>` (its own merge commit, or the work's), from any directory of the repository. The task's open work (as `prepare --task`) is closed as landed there: a `commit_rec` row (`result` `landed`, `cause` `landed`, `candidate` the commit, `target_tip` its first parent, `reason` `recorded by its host (land --record)`), a `commit` event with `via: "record"`, its task's reservation released, the other open works warned about what the landing changed (when `landing.warn`), and the task's attachment closed. Nothing is validated and no ref moves. The target: `--target`, else the attach's, else the integration branch. **A
+- `--record <commit> --task <key>` (both, with only `--repo`, `--target` and `--json` besides; else exit 2; the repository as for `prepare --task`): the host landed the task's work in `<commit>` (its own merge commit, or the work's), from any directory of the repository. The task's open work (as `prepare --task`) is closed as landed there: a `commit_rec` row (`result` `landed`, `cause` `landed`, `candidate` the commit, `target_tip` its first parent, `reason` `recorded by its host (land --record)`), a `commit` event with `via: "record"`, its task's reservation released, the other open works warned about what the landing changed (when `landing.warn`), and the task's attachment closed. Nothing is validated and no ref moves. A work another host continues now (its attach of the task continued it), or that no host does (released), is refused, exit 2, naming that host: `mascc land: the task <key>'s work (<global id>) is continued by host <h> now, not this one (<me>): that host records its landing (`mascc land --record` there), and this host learns it from its log` ([distributed.md](distributed.md#a-works-current-host-built)). The target: `--target`, else the attach's, else the integration branch. **A
   commit the repository lacks** (the host landed the work on the remote and its objects have not reached this host),
   named by its full id with `--target`, is recorded all the same: the work is closed as landed in that commit at once
   (`target_tip` null for now), and what the landing means for the other open works (its first parent, their warnings)
@@ -490,8 +490,10 @@ Options: `--once`, `--transport`, `--command`, `--remote`, `--remote-id`, `--ref
   metadata)` before the `;`; after the hosts, `, <n> of a kind this mascc doesn't know skipped` when there were such
   entries). `--json`: `{host, remoteId, fetched, applied: [{host, applied, skipped, last, unknown}…], errors, newerLogs,
   batch: {from, to, entries} | null, updates: [{ref, old, new}…], push: "pushed" | "written" | "none", content: "full" |
-  "metadata", states, resolvedLandings}` ([schemas/sync.json](schemas/sync.json); `resolvedLandings`: landings recorded with
-  `land --record` before their commit was here, worked out in this exchange because it arrived). **A host of a newer
+  "metadata", states, resolvedLandings, joined: [{work, into, here}…]}` ([schemas/sync.json](schemas/sync.json);
+  `resolvedLandings`: landings recorded with `land --record` before their commit was here, worked out in this exchange
+  because it arrived; `joined`: works this exchange joined into their task's earlier work of another host, `here` true
+  when this host continued the joined work ([distributed.md](distributed.md#two-works-of-one-task-built))). **A host of a newer
   release** ([distributed.md](distributed.md#versions-built)): a batch of a log format newer than this build reads
   stops that host's log there (nothing of it applied; the other hosts' logs are applied and this host's pushed), and is
   said on stderr, once per host, `mascc sync: host <id> writes log format <n>; this mascc reads up to <m>: upgrade`
@@ -545,7 +547,7 @@ Options: `--once`, `--transport`, `--command`, `--remote`, `--remote-id`, `--ref
   that fails, and a batch of a newer log format than this build reads (`host <h> writes log format <n>; this mascc
   reads up to <m>: upgrade`; nothing of it applied). An entry of a kind this build doesn't know is skipped and counted.
   Text: one line per batch, `<file>: host <h>: <n> applied, <m> applied before[, <k> of a kind this mascc doesn't know
-  skipped]; last applied <seq>`. `--json`: `{batches: [{host, applied, skipped, last, unknown}…]}`, with `error` when
+  skipped]; last applied <seq>`, then for each work the batches made join another, `work <global id> joined <global id> (one task, begun on two hosts)`. `--json`: `{batches: [{host, applied, skipped, last, unknown}…], joined: [{work, into, here}…]}`, with `error` when
   one failed.
 - The repository is `--repo`'s, else `MASCC_REPO`'s, else the current directory's. It needs mascc set up; under
   `MASCC_STORE`, `sync --once`, the daemon and `adopt` make the store at its first use, as `mascc setup` does

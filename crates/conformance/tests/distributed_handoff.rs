@@ -337,10 +337,20 @@ fn a_released_work_is_continued_by_the_next_attach_on_any_host() {
     assert_eq!(ha.works(task)[0]["current"].as_str(), Some("hb"), "{:?}", ha.works(task));
 }
 
+/// Which host syncs first after both attached the task.
+#[derive(Clone, Copy)]
+enum First {
+    /// ha (whose work began first) pushes, hb applies it (hb's work joins there first), then ha applies hb's.
+    Earlier,
+    /// hb pushes, ha applies it (ha joins hb's work into its own), then hb learns it from ha's log.
+    Later,
+}
+
 /// Two hosts attach one task before either knows of the other's work (no sync between): two works of one task key,
-/// which are never warned against each other, while a third work still is.
-#[test]
-fn works_of_one_task_key_on_two_hosts_are_never_warned_against_each_other() {
+/// never warned against each other. Once both logs are applied, every host has one work of the task: ha's, which began
+/// first (by clock); hb's joined it (closed, `abort` with `joined.into`, its events and its work-in-progress ref
+/// kept), its attachment on hb closed, its session told once; a third work is warned of ha's attempt only.
+fn race(first: First) {
     let (sb, remote, base) = world();
     let (ha, hb) = (Host::new(&sb, &remote, "ha"), Host::new(&sb, &remote, "hb"));
     let task = "t/twice";
@@ -352,21 +362,123 @@ fn works_of_one_task_key_on_two_hosts_are_never_warned_against_each_other() {
     on_a.start();
     on_a.edit("docs/notes.txt", "the rate is 100", "the rate is 101");
     on_b.start();
-    on_b.edit("docs/notes.txt", "the rate is 100", "the rate is 102");
+    on_b.edit("src/app.py", "return a * 2", "return a * 5");
+    let gid_a = ha.works(task)[0]["gid"].as_str().unwrap().to_string();
+    let gid_b = hb.works(task)[0]["gid"].as_str().unwrap().to_string();
+    assert!(gid_a.starts_with("ha:") && gid_b.starts_with("hb:"), "{gid_a} {gid_b}");
+
+    let reports = match first {
+        First::Earlier => vec![("ha", ha.sync()), ("hb", hb.sync()), ("ha", ha.sync())],
+        First::Later => vec![("hb", hb.sync()), ("ha", ha.sync()), ("hb", hb.sync())],
+    };
+    // Each host joins hb's work once, in the exchange that applied the other's log.
+    for h in ["ha", "hb"] {
+        let joined: Vec<&Value> = reports.iter().filter(|(n, _)| *n == h).flat_map(|(_, r)| r["joined"].as_array().unwrap().iter()).collect();
+        assert_eq!(joined.len(), 1, "{h}: {reports:#?}");
+        assert_eq!((joined[0]["work"].as_str(), joined[0]["into"].as_str(), joined[0]["here"].as_bool()), (Some(gid_b.as_str()), Some(gid_a.as_str()), Some(h == "hb")), "{h}");
+    }
+
+    // The same answer on both hosts: ha's work is the task's one open work, hb's joined it.
+    for h in [&ha, &hb] {
+        let w = h.sql(&format!("SELECT host || ':' || host_id AS gid, COALESCE(current_host, host) AS current, status FROM txn WHERE task_key = '{task}' ORDER BY gid"));
+        assert_eq!(
+            w.iter().map(|w| (w["gid"].as_str().unwrap(), w["current"].as_str().unwrap(), w["status"].as_str().unwrap())).collect::<Vec<_>>(),
+            vec![(gid_a.as_str(), "ha", "open"), (gid_b.as_str(), "hb", "aborted")],
+            "on {}",
+            h.name
+        );
+        let ev = h.sql(&format!(
+            "SELECT e.detail_json AS d FROM txn_event e JOIN txn t ON t.id = e.txn_id WHERE t.host || ':' || t.host_id = '{gid_b}' AND e.kind = 'abort'"
+        ));
+        assert_eq!(ev.len(), 1, "one abort, the join, on {}: {ev:?}", h.name);
+        let d: Value = serde_json::from_str(ev[0]["d"].as_str().unwrap()).unwrap();
+        assert_eq!((d["reason"].as_str(), d["joined"]["into"].as_str()), (Some("joined"), Some(gid_a.as_str())), "on {}", h.name);
+    }
+    // hb's work keeps its events, and no host logged the join.
+    let kept = hb.sql(&format!("SELECT COUNT(*) AS n FROM call c JOIN txn t ON t.id = c.txn_id WHERE t.host || ':' || t.host_id = '{gid_b}' AND c.tool_name = 'Edit'"));
+    assert_eq!(kept[0]["n"], 1, "{kept:?}");
+    for h in [&ha, &hb] {
+        let logged = h.sql(&format!("SELECT COUNT(*) AS n FROM event_log WHERE host = '{}' AND body_json LIKE '%\"joined\"%'", h.name));
+        assert_eq!(logged[0]["n"], 0, "every host derives the join, none logs it");
+    }
+
+    // hb's attachment closed; its session is told once, and nothing more of it is recorded.
+    assert!(!hb.state_dir().join("attached").join(&idb).exists(), "hb's attachment of its work closed");
+    assert!(ha.state_dir().join("attached").join(&ida).exists(), "ha's is not");
+    let s = hb.sql("SELECT end_reason FROM session WHERE id = 's-b'");
+    assert_eq!(s[0]["end_reason"], "superseded", "{s:?}");
+    let told = on_b.edit("src/app.py", "return a * 5", "return a * 6");
+    assert!(told.context.contains("joined") && told.context.contains("host ha") && told.context.contains(task), "hb's agent is told: {}", told.context);
+    assert!(!on_b.read("src/app.py").context.contains("joined"), "once");
+    assert_eq!(hb.sql("SELECT COUNT(*) AS n FROM call WHERE session_id = 's-b'")[0]["n"], 1, "nothing recorded after the join");
+
+    // Neither work is warned of the other, before or after; hb's work in progress stays on the remote.
+    let r = on_a.edit("README.md", "see the notes", "see the notes now");
+    assert!(warning_ids(&r).is_empty() && !r.context.contains("README.md"), "ha's attempt is not told of hb's: {}", r.context);
+    assert!(ha.feed().is_empty() && hb.feed().is_empty(), "ha {:?}, hb {:?}", ha.feed(), hb.feed());
     ha.sync();
     hb.sync();
-    ha.sync();
-    assert_eq!(ha.works(task).len(), 2, "{:?}", ha.works(task));
-    let r = on_b.edit("docs/notes.txt", "the rate is 102", "the rate is 103");
-    assert!(warning_ids(&r).is_empty(), "not warned about its own task's other work: {}", r.context);
-    let r = on_a.read("docs/notes.txt");
-    assert!(warning_ids(&r).is_empty(), "{}", r.context);
-    assert!(ha.feed().is_empty() && hb.feed().is_empty(), "ha {:?}, hb {:?}", ha.feed(), hb.feed());
-    // A third work is warned of both.
-    let dc = ha.dir("carol", &[]);
-    let idc = ha.attach(&dc, &base, "t/carol")["id"].as_str().unwrap().to_string();
-    let carol = ha.agent("s-carol", &dc, &idc, "t/carol");
+    assert_eq!(ref_host(&remote, &format!("refs/mascc/wip/{idb}")).as_deref(), Some("hb"), "what hb did of the task stays");
+    assert_eq!(hb.works(task).len(), 2);
+    assert_eq!(hb.sql(&format!("SELECT status FROM txn WHERE host || ':' || host_id = '{gid_b}'"))[0]["status"], "aborted", "never reopened");
+
+    // A third work, on hb, is warned of the task's one work (ha's lines), and not of hb's joined lines.
+    let dc = hb.dir("carol", &[]);
+    let idc = hb.attach(&dc, &base, "t/carol")["id"].as_str().unwrap().to_string();
+    let carol = hb.agent("s-carol", &dc, &idc, "t/carol");
     carol.start();
-    let told = carol.edit("docs/notes.txt", "the rate is 100", "the rate is 99");
-    assert!(told.context.contains("docs/notes.txt"), "{}", told.context);
+    let c = carol.edit("README.md", "see the notes", "see the notes first");
+    assert!(c.context.contains("README.md"), "ha's README change: {}", c.context);
+    let c = carol.edit("src/app.py", "return a * 2", "return a * 7");
+    assert!(warning_ids(&c).is_empty() && !c.context.contains("app.py"), "not hb's joined change: {}", c.context);
+
+    // hb continues the task's one work by attaching it again (a handoff): ha's work, current host hb.
+    let again = hb.attach(&hb.dir("attempt-b2", &[]), &base, task);
+    assert_eq!(again["id"].as_str(), Some(ida.as_str()), "{again:#}");
+    let w = hb.works(task);
+    assert!(w.iter().any(|w| w["gid"].as_str() == Some(gid_a.as_str()) && w["current"] == "hb" && w["status"] == "open"), "{w:?}");
+}
+
+#[test]
+fn two_hosts_attaching_one_task_before_syncing_end_with_one_work_the_earlier_host_pushing_first() {
+    race(First::Earlier);
+}
+
+#[test]
+fn two_hosts_attaching_one_task_before_syncing_end_with_one_work_the_later_host_pushing_first() {
+    race(First::Later);
+}
+
+/// After a handoff, the host that continued the work before can't end it: `land --record` and `abort --task` there are
+/// refused, naming the host that continues it; that host records the landing, and the former host learns it.
+#[test]
+fn the_former_host_can_t_record_the_landing_of_a_work_another_host_continues() {
+    let (sb, remote, base) = world();
+    let (ha, hb) = (Host::new(&sb, &remote, "ha"), Host::new(&sb, &remote, "hb"));
+    let task = "t/moved";
+    let da = ha.dir("attempt-a", &[]);
+    let ida = ha.attach(&da, &base, task)["id"].as_str().unwrap().to_string();
+    let on_a = ha.agent("s-a", &da, &ida, task);
+    on_a.start();
+    on_a.edit("docs/notes.txt", "the rate is 100", "the rate is 101");
+    ha.sync();
+    hb.sync();
+    hb.attach(&hb.dir("attempt-b", &[("docs/notes.txt", &NOTES.replace("100", "101"))]), &base, task);
+    hb.sync();
+    ha.sync();
+    assert_eq!(ha.works(task)[0]["current"], "hb");
+
+    let r = ha.mascc(&["land", "--record", &base, "--task", task, "--target", "main"]);
+    assert_eq!(r.code, 2, "{}{}", r.stdout, r.stderr);
+    assert!(r.stderr.contains("continued by host hb") && r.stderr.contains("not this one (ha)"), "{}", r.stderr);
+    let r = ha.mascc(&["abort", "--task", task]);
+    assert_eq!(r.code, 2, "{}{}", r.stdout, r.stderr);
+    assert!(r.stderr.contains("continued by host hb"), "{}", r.stderr);
+    assert_eq!(ha.works(task)[0]["status"], "open", "nothing changed on ha");
+
+    let r = hb.mascc(&["land", "--record", &base, "--task", task, "--target", "main"]);
+    assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
+    hb.sync();
+    ha.sync();
+    assert_eq!(ha.works(task)[0]["status"], "committed", "ha learns the landing from hb's log");
 }

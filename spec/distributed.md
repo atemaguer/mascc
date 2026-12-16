@@ -30,6 +30,7 @@ backend. All analysis, warnings and delivery stay the local code they are.
 | The content policy: `sync.content: full\|metadata`, host-enforced (`MASCC_SYNC_CONTENT`, `--content`), per work; `state` entries with symbol lists | **built** (metadata-policy) |
 | Attach with no directory, host-supplied state, read versions (§11 item 6) | **built** |
 | One task key is one work across hosts: another host's attach continues the work, `workspace release --task` (review R9) | **built** (task-handoff) |
+| Two hosts that attached one task before either knew of the other's work end with one work: the later joins the earlier (review R9) | **built** (handoff-merge) |
 | What a host system needs beyond (SuperTag's M3–M9): `land --record` of a commit not here yet, `--refs-in` as a git directory and bundles without the remote's history (`--have`), the store made at its first use under `MASCC_STORE`, hooks that never sync on their own, `sync adopt`, `sync remote-id`, `findings --all --hosts` | **built** (host-followups) |
 | Local packing and Git checkpoints | **built** (explicit maintenance). Liveness and cleanup of dead hosts remain planned. |
 | The database transport | *(later)* |
@@ -143,10 +144,50 @@ is told once that the task's work continues on host B and that its work here is 
 nothing of it is recorded. A warning A's session was shown in the window is A's delivery only: B shows its own copy to
 its session, and A (which no longer continues the work) may keep the work's copy queued in its feed.
 
-**What this does not do.** Two hosts that attach one task before either has applied the other's log make two works of
-the task: they are never warned against each other, and they are not merged. A released work that no host continues
-stays open (no host's clock expires it) until a host attaches its task. Events a former host recorded after the
-handoff, before it learnt of it, are dropped elsewhere (they are its log's still).
+**Ending a work another host continues.** Only the host that continues a work ends it: `land --record` and `abort
+--task` of the task on another host are refused (exit 2) with `the task <key>'s work (<global id>) is continued by host
+<h> now, not this one (<me>): that host records its landing (…)` (`… that host aborts it …`); of a released work, with
+`… was released, and no host continues it: attach the task on this host first (…)`. Nothing changes there; the host that
+continues the work ends it, and the others learn it from its log. (`land --record` of another host's `metadata` work
+keeps its own message, §7.)
+
+#### Two works of one task (built)
+
+Two hosts that attach one task before either has applied the other's log each begin a work of it (each attach found no
+work of the task to continue). They end as one work, on every host:
+
+- **Which is the one work.** A work's **begin clock** is the clock of its first entry in its host's log. Of two works of
+  one task key in attached workspaces, begun by two hosts, the one with the earlier (begin clock, host) is the task's
+  one work; the other **joins** it, unless the earlier had ended (by its log, at an earlier clock) before the later
+  began: a new attempt after a landing or an abort stays a work of its own.
+- **Joining** closes the later work: status `aborted`, an `abort` event with `detail: {"reason": "joined", "joined":
+  {"into": <the one work's global id>}}`, its sessions superseded, the readers of its changes told as for an abort (its
+  undelivered warnings to others withdrawn). Its events stay (its calls, accesses and events, as recorded). Every host
+  derives it alike when it applies the other's log, at the end of a `mascc sync` exchange (`--json` `joined: [{work,
+  into, here}…]`, `here`: this host continued the joined work) or `mascc sync apply`: no host logs it, and the joined
+  work's later entries (its host's, made before it learnt of the join) never reopen it: its `txn` entries are recorded
+  as events, and its `hook` and `state` entries change nothing.
+- **Deciding only what is known.** Whether the earlier work had ended by the later's begin is known once the log of the
+  host that continues it reached a later clock here: an entry of it, or the clock its last batch names (`Mascc-Hlc`,
+  the host's clock when it pushed, ticked to its wall time then, so any later entry of that host passes it). Until
+  then the join waits for a later exchange. So two hosts decide the same whichever applies the other's log first.
+- **On the host of the joined work.** Its session there is superseded, and nothing more of it is recorded. The agent's
+  next event that can carry a message (a session's start, a prompt, a tool's result), in that session or any later one
+  in that workspace, is told once: `[mascc] The task <key> was attached on host <h> too, before this host knew of it, and
+  its work there began first: that is the task's one work, and this session's work here joined it. What it did here is
+  kept, and no longer recorded or checked, and other agents are not told of it. Stop here; attach the task again on
+  this host to continue its work here.` Its attachment closes at the end of the first exchange whose push carried its
+  last state: its work-in-progress ref (`refs/mascc/wip/<its workspace id>`) stays on the remote while the one work is
+  open (its owner deletes it once that work ended, as for any ended work). Attaching the task again on that host
+  continues the one work, as any handoff does (its workspace, current host this host).
+- **The one work** is unchanged: its host keeps continuing it, and is never warned of the joined work (works of one task
+  key on two hosts never are, above), before or after the join.
+
+**What this does not do.** A released work that no host continues stays open (no host's clock expires it) until a host
+attaches its task. Events a former host recorded after the handoff, before it learnt of it, are dropped elsewhere (they
+are its log's still). A joined work that its host landed or aborted before it learnt of the join ends as its log says
+(its status the same on every host; a host that joined it first also keeps the join's `abort` event). The content of
+the joined work is not merged into the one work: what its host did is in its work-in-progress ref and its events.
 
 *Tests:* conformance `distributed_handoff.rs`:
 `an_attempt_moves_from_one_host_to_another_mid_session_and_continues_the_same_work` (two hosts: the attempt moves from
@@ -156,9 +197,18 @@ dropped on hb, where the attempt changing that line is not warned; ha's session 
 attachment closed, the wip ref hb's, nothing more of the work in ha's log; a new clash with the third work has one id
 on both hosts),
 `a_released_work_is_continued_by_the_next_attach_on_any_host`,
-`works_of_one_task_key_on_two_hosts_are_never_warned_against_each_other`; mascc-stig-store `tests.rs`
+`two_hosts_attaching_one_task_before_syncing_end_with_one_work_the_earlier_host_pushing_first` and
+`…_the_later_host_pushing_first` (the two orders of apply: one open work, the earlier, on both hosts; the later joined,
+with its event and its calls kept, logged by no host; never warned against each other; the joined host's attachment
+closed, its agent told once and nothing more recorded; its wip ref kept on the remote; a third work warned of the one
+work's lines and not of the joined one's; an attach on the joined host continues the one work),
+`the_former_host_can_t_record_the_landing_of_a_work_another_host_continues` (`land --record` and `abort --task` refused
+on the former host, naming hb; hb records it, ha learns it); mascc-stig-store `tests.rs`
 (`a_task_s_work_continued_on_another_host_keeps_its_id_and_its_earlier_host_stops_recording_it`,
-`two_hosts_taking_over_one_work_end_the_same_on_every_host`, `works_of_one_task_key_are_never_warned_against_each_other`).
+`two_hosts_taking_over_one_work_end_the_same_on_every_host`, `works_of_one_task_key_are_never_warned_against_each_other`,
+`two_hosts_works_of_one_task_begun_before_either_knew_end_as_the_earlier_on_every_host` (undecided until the earlier
+host's clock is known past the later's begin; never reopened; its events kept),
+`a_task_s_work_that_ended_before_another_host_began_its_own_is_not_joined`).
 
 ### The hybrid logical clock (built)
 
@@ -435,7 +485,7 @@ All under `refs/mascc/`, which a normal clone doesn't fetch (mirrors and `clone 
 
 | Ref | Writer | What | State |
 |---|---|---|---|
-| `refs/mascc/hosts/<host>/log` | that host | commits, each a batch of events: a tree with one file, `events.jsonl` (§3 "Batches"); parent = the previous batch. Subject `mascc log <host> to <seq> (<n> entries)`; trailers `Mascc-Host`, `Mascc-Store` (the store that wrote it), `Mascc-From`, `Mascc-To`, `Mascc-Hlc`. Author and committer `mascc <mascc@localhost>`, dated when it was made: **the heartbeat** (an empty batch, `<n>` 0, when nothing is new and the last batch is older than `sync.idle_interval`) | **built** |
+| `refs/mascc/hosts/<host>/log` | that host | commits, each a batch of events: a tree with one file, `events.jsonl` (§3 "Batches"); parent = the previous batch. Subject `mascc log <host> to <seq> (<n> entries)`; trailers `Mascc-Host`, `Mascc-Store` (the store that wrote it), `Mascc-From`, `Mascc-To`, `Mascc-Hlc` (the host's clock when it pushed, ticked to its wall time then: every later entry of the host has a later clock; a host that applied the log up to that batch keeps it as `meta` `host_clock:<host>`, "Two works of one task"). Author and committer `mascc <mascc@localhost>`, dated when it was made: **the heartbeat** (an empty batch, `<n>` 0, when nothing is new and the last batch is older than `sync.idle_interval`) | **built** |
 | `refs/mascc/wip/<workspace id>` | the work's current host | in-progress content: a commit whose first parent is the work-in-progress commit (store.md §7.1's format: the state, its parent the base) and whose second is the ref's previous commit, so each update is a fast-forward. Trailers `Mascc-Host`, `Mascc-Store`. Deleted by its host once the work is over. None for a work under `sync.content: metadata` (§7): one it had is deleted | **built** (attached works) |
 | `refs/mascc/hosts/<host>/snapshot/<seq>` | that host | compaction: the host's state as of entry `<seq>`; its log continues from there in a new ref, never rewritten | *(planned: compaction-liveness)* |
 | `refs/mascc/locks/<hash of path>` | any host, CAS | holder (host, work, session), lease expiry; updated with `--force-with-lease` | *(planned: cas-locks)* |
@@ -889,6 +939,11 @@ SQLite SQL), so it is not the first step.
   its current host; the takeover is an `attach` entry with `handoff`, ordered by its hybrid logical clock; works of one
   task key never warn each other; `workspace release --task` hands a work over explicitly. A work's id never changes
   with its host, so warning ids, accesses and queues stay the same work's.
+- **Two works of one task end as one** (2026-12-16, handoff-merge, review R9): two hosts that attached a task before
+  either knew of the other's work: the later by (begin clock, host) joins the earlier (closed with an `abort` event
+  `reason: joined`, its events and its wip ref kept), derived alike by every host from the logs, never logged; a host
+  decides only once the other host's log clock passed the later work's begin (`Mascc-Hlc`, ticked at push). Only the
+  host that continues a work ends it (`land --record`, `abort --task`).
 - **SuperTag's requests M3–M9 (2026-12-13), as host-followups built them:** M3 `land --record` of a commit not here
   (with `--target`) closes the work at once, its effects wait for the objects; M4 `--refs-in` as a git directory, and
   bundles whose prerequisites are the remote's branches (refs-in `refs/heads/*`, `--have`); M5 the store made at its

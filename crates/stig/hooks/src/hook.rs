@@ -1049,6 +1049,22 @@ impl<'a> Hook<'a> {
             return Ok(None);
         }
         let (Some(id), Some(sid)) = (env_nonempty("MASCC_WORKSPACE"), self.session_id.as_deref()) else { return Ok(None) };
+        let key = format!("handoff-told:{sid}");
+        // Its work joined the task's work another host began first (both hosts attached the task before either knew
+        // of the other's work): any session in it is told, once (one that began after the join too).
+        if let Some((joined, into)) = mascc_stig_store::join::joined_in_workspace(db, &id)? {
+            if db.get_meta(&key)?.is_some() {
+                return Ok(None);
+            }
+            db.with_tx(|db| db.set_meta(&key, Some(&now.to_string())))?;
+            let t = db.get_txn(joined)?;
+            let task = t.as_ref().and_then(|t| t.task_key.clone()).unwrap_or_else(|| into.clone());
+            let other = mascc_stig_store::log::txn_of_global(db, &into)?.and_then(|o| db.get_txn(o).ok().flatten());
+            let host = other.as_ref().and_then(|o| o.current().map(str::to_string)).filter(|h| !h.is_empty()).or_else(|| into.rsplit_once(':').map(|(h, _)| h.to_string())).unwrap_or_default();
+            return Ok(Some(format!(
+                "[mascc] The task {task} was attached on host {host} too, before this host knew of it, and its work there began first: that is the task's one work, and this session's work here joined it. What it did here is kept, and no longer recorded or checked, and other agents are not told of it. Stop here; attach the task again on this host to continue its work here."
+            )));
+        }
         let ended: Option<Option<String>> = db.one("SELECT end_reason FROM session WHERE id = ? AND workspace_id = ?", params![sid, id])?;
         if !matches!(ended.flatten().as_deref(), Some(mascc_stig_live::takeover::SUPERSEDED) | Some(mascc_stig_live::takeover::RELEASED)) {
             return Ok(None);
@@ -1056,7 +1072,6 @@ impl<'a> Hook<'a> {
         let Some(t) = db.list_txns(Some("open"), Some(&id))?.pop() else { return Ok(None) };
         let me = mascc_stig_store::log::store_host(db)?;
         let Some(cur) = t.current().map(str::to_string).filter(|c| *c != me) else { return Ok(None) };
-        let key = format!("handoff-told:{sid}");
         if db.get_meta(&key)?.is_some() {
             return Ok(None);
         }
@@ -1080,6 +1095,13 @@ impl<'a> Hook<'a> {
         // A session whose work another host continues now is told so, once.
         if self.here.workspace.is_none() && env_nonempty("MASCC_REPO").is_some() {
             return Ok(self.moved_away(now)?.map(|text| append_context(None, event, &text)));
+        }
+        // An attached workspace whose work joined its task's work of another host (its attachment closes at the next
+        // sync, once its state is on the remote): nothing more is recorded, and its session is told once.
+        if let Some(ws) = self.here.workspace.as_ref().filter(|_| self.attached()) {
+            if mascc_stig_store::join::joined_in_workspace(db, &ws.id)?.is_some() {
+                return Ok(self.moved_away(now)?.map(|text| append_context(None, event, &text)));
+            }
         }
         // A clone's own copy of the target follows the coordinator's, before the tool call runs.
         if let (Some(ws), "PreToolUse") = (self.here.workspace.as_ref(), event) {

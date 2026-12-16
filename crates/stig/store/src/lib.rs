@@ -4,6 +4,7 @@
 //! mascc-stig-core's `LiveStore`. The row shapes are mascc-stig-core's types; `FromRow` reads them.
 
 pub mod history;
+pub mod join;
 pub mod land;
 pub mod lease;
 pub mod live;
