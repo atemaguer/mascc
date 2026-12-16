@@ -19,7 +19,8 @@ use mascc_stig_check::RepoContext;
 use mascc_stig_core::types::{AccessMode, AccessRecord, NewNotification};
 use mascc_stig_core::Policy;
 use mascc_stig_store::rusqlite::params;
-use mascc_stig_store::{SqliteStore, Store, StoreResult};
+use mascc_stig_store::lease::Liveness;
+use mascc_stig_store::{SqliteStore, Store, StoreResult, TxnRow};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -115,6 +116,8 @@ pub struct Other {
     pub files: Vec<File>,
     /// Its last write there (open), or its landing (landed), epoch ms.
     pub at: i64,
+    /// An open work nothing was heard of for `warn.idle_after` (spec/store.md §5.4): since when.
+    pub idle_since: Option<i64>,
     /// For a host: `{task, agent, title, for, state}` (spec/schemas/warning.json `other`).
     pub data: Value,
 }
@@ -140,8 +143,9 @@ fn covered(mut ranges: Vec<(i64, i64)>) -> i64 {
 /// The other works whose recorded writes touched files directly in `area`, for the reader's work `txn` in workspace
 /// `ws` (which began at `since`): the open ones, and those that landed since. Not the reader's own work, nor another
 /// work in its workspace (its sessions share it), nor an aborted one; `hidden`: the reader's user when another user's
-/// open work may not be named to it (`warn.other_users: none`).
-pub fn others_in(db: &SqliteStore, txn: i64, ws: &str, since: i64, area: &str, hidden: Option<&str>) -> StoreResult<Vec<Other>> {
+/// open work may not be named to it (`warn.other_users: none`). Nor a dormant work (spec/store.md §5.4: nothing was
+/// heard of it for `warn.dormant_after`); an idle one is marked so. `liveness`: a work's, now.
+pub fn others_in(db: &SqliteStore, txn: i64, ws: &str, since: i64, area: &str, hidden: Option<&str>, liveness: &dyn Fn(&TxnRow) -> StoreResult<Liveness>) -> StoreResult<Vec<Other>> {
     // The candidates first: with no other open work and nothing landed since, the reader is alone (one indexed query).
     let mut st = db.conn().prepare_cached(
         "SELECT id FROM txn WHERE id <> ?1 AND workspace_id IS NOT ?2 AND (status = 'open' OR (status = 'committed' AND ended_at >= ?3))",
@@ -187,13 +191,21 @@ pub fn others_in(db: &SqliteStore, txn: i64, ws: &str, since: i64, area: &str, h
             }
         }
         let landed = row.status == "committed";
+        let liveness = liveness(&row)?;
+        if liveness.is_dormant() {
+            continue;
+        }
         let last_write = files.values().map(|f| f.1).max().unwrap_or(0);
         let mut files: Vec<(String, Writes)> = files.into_iter().collect();
         // The most recently changed first.
         files.sort_by(|a, b| b.1 .1.cmp(&a.1 .1).then(a.0.cmp(&b.0)));
         let files = files.into_iter().map(|(path, (ranges, _))| File { path, lines: (!ranges.is_empty()).then(|| covered(ranges)) }).collect();
         let other = crate::host::other_of(db, t, None, None)?;
-        out.push(Other { txn: t, who: String::new(), landed, files, at: if landed { row.ended_at.unwrap_or(last_write) } else { last_write }, data: other.map(|o| o.json).unwrap_or(Value::Null) });
+        let mut data = other.map(|o| o.json).unwrap_or(Value::Null);
+        if let (Some(i), Value::Object(m)) = (liveness.since(), &mut data) {
+            m.insert("idleSince".into(), json!(i));
+        }
+        out.push(Other { txn: t, who: String::new(), landed, files, at: if landed { row.ended_at.unwrap_or(last_write) } else { last_write }, data, idle_since: liveness.since() });
     }
     // Open works first, then landed ones; the most recent first.
     out.sort_by(|a, b| a.landed.cmp(&b.landed).then(b.at.cmp(&a.at)).then(a.txn.cmp(&b.txn)));
@@ -262,6 +274,8 @@ pub fn sentence(area: &str, others: &[Other], now: i64) -> Option<String> {
             let ago = crate::peek::ago(Some(o.at as f64), now);
             if o.landed {
                 format!("{} landed changes to {files}, {ago}", o.who)
+            } else if o.idle_since.is_some() {
+                format!("{} changed {files}, {ago}, and is idle", o.who)
             } else {
                 format!("{} is changing {files}, {ago}", o.who)
             }
@@ -331,7 +345,8 @@ pub fn arrive(db: &SqliteStore, ctx: &RepoContext, policy: &Policy, r: &Reader, 
     let hidden = crate::privacy::sees_nothing_of_others(db, ctx, r.workspace_id)?;
     let mut queued = 0;
     for area in new {
-        let mut others = others_in(db, r.txn, r.workspace_id, since, &area, hidden.as_deref())?;
+        let live = |t: &TxnRow| mascc_stig_store::lease::liveness(db, t, now, policy.warn.idle_after_ms, policy.warn.dormant_after_ms);
+        let mut others = others_in(db, r.txn, r.workspace_id, since, &area, hidden.as_deref(), &live)?;
         if others.is_empty() {
             continue;
         }
@@ -413,7 +428,7 @@ mod tests {
     }
 
     fn other(who: &str, landed: bool, files: &[(&str, Option<i64>)], at: i64) -> Other {
-        Other { txn: 1, who: who.into(), landed, files: files.iter().map(|(p, l)| File { path: p.to_string(), lines: *l }).collect(), at, data: Value::Null }
+        Other { txn: 1, who: who.into(), landed, files: files.iter().map(|(p, l)| File { path: p.to_string(), lines: *l }).collect(), at, data: Value::Null, idle_since: None }
     }
 
     #[test]
@@ -430,5 +445,8 @@ mod tests {
             sentence("", &four, now).unwrap(),
             "./: Others here: w0 is changing a/1.py (1 line), just now; w1 is changing a/1.py (1 line) and a/2.py (2 lines), just now; w2 is changing a/1.py (1 line), a/2.py (2 lines) and 1 more file, just now; and 1 more work."
         );
+        // An idle work (spec/store.md §5.4) is named as such, not as changing the file now.
+        let idle = Other { idle_since: Some(0), ..other("bob", false, &[("docs/a.md", Some(3))], 0) };
+        assert_eq!(sentence("docs/", &[idle], 5 * 3_600_000).unwrap(), "docs/: Others here: bob changed docs/a.md (3 lines), 5 h ago, and is idle.");
     }
 }

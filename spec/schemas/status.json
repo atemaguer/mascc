@@ -169,6 +169,20 @@
                 }
               }
             ]
+          },
+          "idle": {
+            "description": "Nothing was heard of it for `warn.idle_after` (idle: others' warnings about it say so, at most low, at digest) or `warn.dormant_after` (dormant: no warning or arrival note names it until it is active again), spec/store.md §5.4. null: active, held, or both keys off.",
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object", "required": ["state", "since", "text"], "additionalProperties": false,
+                "properties": {
+                  "state": { "enum": ["idle", "dormant"] },
+                  "since": { "type": "integer", "description": "When it was last heard of, epoch ms." },
+                  "text": { "type": "string", "description": "The line status shows under `Idle`." }
+                }
+              }
+            ]
           }
         }
       }

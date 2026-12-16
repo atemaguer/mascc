@@ -66,7 +66,18 @@ pub struct WarnPolicy {
     /// `warn.commands`: whether texts for agents name the read commands (`mascc diff --uncommitted`, `mascc check
     /// --live`, `mascc status --warnings`): `auto` (where the agent can run them), `on` or `off`.
     pub commands: &'static str,
+    /// `warn.idle_after`: another work nothing was heard of for this long is idle: warnings about it say so, at most
+    /// `low` and at `digest` (spec/store.md §5.4). None (`"off"`): never idle. Default 2 hours.
+    pub idle_after_ms: Option<i64>,
+    /// `warn.dormant_after`: another work nothing was heard of for this long is dormant: no warning or arrival note
+    /// names it until it is active again (spec/store.md §5.4). None (`"off"`): never. Default 24 hours.
+    pub dormant_after_ms: Option<i64>,
 }
+
+/// The default of `warn.idle_after`: 2 hours.
+pub const DEFAULT_IDLE_AFTER_MS: i64 = 2 * 3_600_000;
+/// The default of `warn.dormant_after`: 24 hours.
+pub const DEFAULT_DORMANT_AFTER_MS: i64 = 24 * 3_600_000;
 
 impl WarnPolicy {
     /// How a file's changes are judged: `parsed` is whether a parser reads it.
@@ -168,6 +179,8 @@ pub const TIER_CLASSES: &[(&str, &str)] = &[
     // Interrupt: another open work defines the same new names in the same file, before either landed (`duplicate`):
     // the duplicate is about to be a conflict.
     ("duplicate_same_file", "interrupt"),
+    // Digest: a warning about the change of a work nothing was heard of for `warn.idle_after` (spec/store.md §5.4).
+    ("idle", "digest"),
     // Digest: stale reads, sync notices, later "another agent is in this checkout", phantoms and the other findings,
     // landing notices to an agent that lands.
     ("stale_read", "digest"),
@@ -633,7 +646,7 @@ pub struct EffectiveRule {
 pub fn default_policy() -> Policy {
     Policy {
         target: None,
-        warn: WarnPolicy { enabled: true, max_per_delivery: 5, relevance: "auto", uncommitted: true, other_users: "all", commands: "auto" },
+        warn: WarnPolicy { enabled: true, max_per_delivery: 5, relevance: "auto", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS) },
         signals: SignalsPolicy { delivery: vec![], tier: vec![], budget: DEFAULT_BUDGET, subscriptions: vec![], profile_delivery: vec![], sync_digest: false, arrival: true, events: "all", observers: vec![] },
         default_action: "warn",
         lease_ttl_ms: 30 * 60_000,
@@ -701,7 +714,7 @@ impl Policy {
         o.insert("version".into(), json!(1));
         o.insert(
             "warn".into(),
-            json!({"enabled": self.warn.enabled, "max_per_delivery": self.warn.max_per_delivery, "relevance": self.warn.relevance, "uncommitted": self.warn.uncommitted, "other_users": self.warn.other_users, "commands": self.warn.commands}),
+            json!({"enabled": self.warn.enabled, "max_per_delivery": self.warn.max_per_delivery, "relevance": self.warn.relevance, "uncommitted": self.warn.uncommitted, "other_users": self.warn.other_users, "commands": self.warn.commands, "idle_after_ms": self.warn.idle_after_ms, "dormant_after_ms": self.warn.dormant_after_ms}),
         );
         o.insert(
             "signals".into(),
@@ -899,6 +912,8 @@ pub struct PolicyLayer {
     pub warn_relevance: Option<&'static str>,
     pub warn_other_users: Option<&'static str>,
     pub warn_commands: Option<&'static str>,
+    pub warn_idle_after_ms: Option<Option<i64>>,
+    pub warn_dormant_after_ms: Option<Option<i64>>,
     pub warn_max_per_delivery: Option<i64>,
     pub signals_delivery: Vec<(&'static str, &'static str)>,
     pub signals_tier: Vec<(&'static str, &'static str)>,
@@ -1199,7 +1214,19 @@ pub fn validate_policy(raw: &Value, file: &str) -> Result<PolicyLayer, PolicyErr
         }
     }
     if let Some(v) = top.get("warn") {
-        let n = c.obj(v, "warn", &["enabled", "max_per_delivery", "relevance", "uncommitted", "other_users", "commands"])?;
+        let n = c.obj(v, "warn", &["enabled", "max_per_delivery", "relevance", "uncommitted", "other_users", "commands", "idle_after", "dormant_after"])?;
+        let off_or = |x: &Value, at: &str| -> Result<Option<i64>, PolicyError> {
+            match x {
+                Value::String(t) if t.trim() == "off" => Ok(None),
+                _ => Ok(Some(c.duration_or_zero(x, at)?).filter(|ms| *ms > 0)),
+            }
+        };
+        if let Some(x) = n.get("idle_after") {
+            layer.warn_idle_after_ms = Some(off_or(x, "warn.idle_after")?);
+        }
+        if let Some(x) = n.get("dormant_after") {
+            layer.warn_dormant_after_ms = Some(off_or(x, "warn.dormant_after")?);
+        }
         if let Some(x) = n.get("commands") {
             layer.warn_commands = Some(c.one_of(x, "warn.commands", &["auto", "on", "off"])?);
         }
@@ -1839,6 +1866,12 @@ fn apply_layer(policy: &mut Policy, layer: PolicyLayer) {
     }
     if let Some(v) = layer.lease_ttl_ms {
         policy.lease_ttl_ms = v;
+    }
+    if let Some(v) = layer.warn_idle_after_ms {
+        policy.warn.idle_after_ms = v;
+    }
+    if let Some(v) = layer.warn_dormant_after_ms {
+        policy.warn.dormant_after_ms = v;
     }
     if let Some(v) = layer.lease_abandon_attached_ms {
         policy.lease_abandon_attached_ms = v;

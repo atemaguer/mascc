@@ -63,6 +63,11 @@ pub struct Envelope {
     pub state: Option<&'static str>,
     /// The other agent is still working on it (its work is open and its session was seen in the last 10 minutes).
     pub active: Option<bool>,
+    /// The other work is idle (spec/store.md §5.4): nothing was heard of it since then (epoch ms), for
+    /// `warn.idle_after` at least. The text says so instead of whether it is worked on.
+    pub idle_since: Option<i64>,
+    /// When the envelope was made (epoch ms), for how long it has been idle.
+    pub at: Option<i64>,
     pub why_you: Vec<Touch>,
     pub order: Option<Order>,
     /// The change is already in this agent's workspace (merged by the automatic sync or by the agent).
@@ -96,6 +101,8 @@ impl Envelope {
             commit_message: s(why, "commitMessage"),
             state,
             active: v.get("active").and_then(Value::as_bool),
+            idle_since: v.get("idleSince").and_then(Value::as_i64),
+            at: v.get("at").and_then(Value::as_i64),
             why_you: v
                 .get("whyYou")
                 .and_then(Value::as_array)
@@ -140,6 +147,10 @@ impl Envelope {
         o.insert("why".into(), json!({ "task": self.task, "commitMessage": self.commit_message }));
         o.insert("state".into(), json!(self.state));
         o.insert("active".into(), json!(self.active));
+        if let Some(i) = self.idle_since {
+            o.insert("idleSince".into(), json!(i));
+            o.insert("at".into(), json!(self.at));
+        }
         o.insert(
             "whyYou".into(),
             Value::Array(self.why_you.iter().map(|t| json!({ "path": t.path, "lines": t.lines.map(|(a, b)| json!([a, b])), "how": t.how, "word": t.word })).collect()),
@@ -207,6 +218,9 @@ pub fn text(e: &Envelope, message: &str) -> Vec<String> {
     };
     if e.paused.is_some() {
         // Held by its host: it says why, instead of whether its agent is working now.
+    } else if let (Some(since), Some(true)) = (e.idle_since, e.state.map(|s| s == "uncommitted" || s == "committed")) {
+        // Nothing was heard of it for a while (spec/store.md §5.4): how long, not "not worked on now".
+        state.push_str(&format!(", idle for {}", crate::peek::idle_for(e.at.unwrap_or(since) - since)));
     } else if e.state.is_some_and(|s| s == "uncommitted" || s == "committed") {
         match e.active {
             Some(true) => state.push_str(", still being worked on"),
@@ -307,9 +321,18 @@ pub fn without_hint(todo: &str) -> &str {
 pub struct Memo {
     subjects: HashMap<String, Option<String>>,
     ancestors: HashMap<(String, String), Option<bool>>,
+    idle: Option<(Option<i64>, Option<i64>)>,
 }
 
 impl Memo {
+    /// `warn.idle_after` and `warn.dormant_after` of the repository's policy (the defaults without one).
+    fn idle_after(&mut self, ctx: Option<&RepoContext>) -> (Option<i64>, Option<i64>) {
+        *self.idle.get_or_insert_with(|| {
+            let p = ctx.and_then(|c| mascc_stig_core::load_policy(Some(&c.repo.workspace_root), &c.repo.common_dir).ok()).unwrap_or_else(mascc_stig_core::policy::default_policy);
+            (p.warn.idle_after_ms, p.warn.dormant_after_ms)
+        })
+    }
+
     fn subject(&mut self, ctx: Option<&RepoContext>, range: &str) -> Option<String> {
         let ctx = ctx?;
         if let Some(s) = self.subjects.get(range) {
@@ -423,6 +446,12 @@ pub fn of(db: &SqliteStore, ctx: Option<&RepoContext>, n: &NotificationRow, memo
                     None => None,
                 };
                 e.active = seen.map(|(ended, last)| ended.is_none() && last.unwrap_or(0) > now - ACTIVE_MS);
+                let (idle_after, dormant_after) = memo.idle_after(ctx);
+                if let Some(since) = mascc_stig_store::lease::liveness(db, t, now, idle_after, dormant_after)?.since() {
+                    e.idle_since = Some(since);
+                    e.at = Some(now);
+                    e.active = Some(false);
+                }
                 if let Some(h) = mascc_stig_store::lease::held(db, t.id, now)? {
                     e.paused = Some((format!("{} {}", mascc_stig_store::lease::work_name(db, t.id)?, h.words()), h));
                 }
@@ -572,6 +601,10 @@ mod tests {
         assert_eq!(text(&e, "x\n  See their current code: `mascc diff --uncommitted f`").len(), 2, "no second command");
         assert!(text(&Envelope::default(), "x").is_empty());
         // Another host's work: its host and global id are data in `who`, never in the text.
+        // Idle (spec/store.md §5.4): how long, instead of whether it is worked on.
+        let idle = Envelope { idle_since: Some(0), at: Some(179 * 3_600_000), active: Some(false), ..e.clone() };
+        assert_eq!(text(&idle, "x")[0], "  Their work: user ann; task \"docs\"; uncommitted, idle for 7 days.");
+        assert_eq!(Envelope::from_json(&idle.to_json()).map(|x| (x.idle_since, x.at)), Some((Some(0), Some(179 * 3_600_000))));
         let foreign = Envelope { host: Some("ha".into()), work: Some("ha:7".into()), ..e.clone() };
         let j = foreign.to_json();
         assert_eq!((j["who"]["host"].as_str(), j["who"]["work"].as_str()), (Some("ha"), Some("ha:7")), "{j}");

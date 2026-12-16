@@ -421,11 +421,15 @@ pub mod feed {
         // The text its hook would give the work's agent: without the commands that reader can't or shouldn't run
         // (spec/hooks.md "Commands in agent-facing text"; an attached work's: none).
         let reader = crate::harness::Reader::decide(policy, t.workspace.kind == mascc_stig_core::workspace::ATTACHED);
-        for n in crate::privacy::screen(db, ctx, &t.workspace.id, queued)? {
+        for mut n in crate::privacy::screen(db, ctx, &t.workspace.id, queued)? {
             let (task, agent) = crate::signals::recipient_of(db, &n)?;
             let (level, tier) = crate::signals::level_of(db, policy, &n, task.as_deref(), agent.as_deref())?;
             if level == "silent" {
                 continue;
+            }
+            // About an idle work's change (spec/store.md §5.4): at most `low`, as its hook delivers it.
+            if tier.class == "idle" && crate::live::sev_rank(&n.severity) > crate::live::sev_rank("low") {
+                n.severity = "low".into();
             }
             let mut w = crate::txn::to_warning(db, Some(ctx), &n, &mut memo, now)?;
             w.delivery = level.to_string();

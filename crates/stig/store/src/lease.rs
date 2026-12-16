@@ -355,3 +355,80 @@ pub fn resume(s: &SqliteStore, txn_id: i64, now: i64, ttl_ms: i64, detail: &serd
     s.conn().execute("UPDATE txn SET lease_expires_at = ? WHERE id = ? AND status = 'open' AND lease_expires_at IS NOT NULL", params![now + ttl_ms, txn_id])?;
     Ok(true)
 }
+
+/// A work's liveness, as others' warnings see it (spec/store.md §5.4): `Active`; `Idle` when nothing was heard of it
+/// for `warn.idle_after` (warnings about it say so, at most `low`, at `digest`); `Dormant` after `warn.dormant_after`
+/// (nothing names it until it is active again). `since` is when it was last heard of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Liveness {
+    Active,
+    Idle { since: i64 },
+    Dormant { since: i64 },
+}
+
+impl Liveness {
+    /// When it was last heard of, if it is idle or dormant.
+    pub fn since(&self) -> Option<i64> {
+        match self {
+            Liveness::Active => None,
+            Liveness::Idle { since } | Liveness::Dormant { since } => Some(*since),
+        }
+    }
+
+    pub fn is_idle(&self) -> bool {
+        matches!(self, Liveness::Idle { .. })
+    }
+
+    pub fn is_dormant(&self) -> bool {
+        matches!(self, Liveness::Dormant { .. })
+    }
+
+    /// `active`, `idle` or `dormant`.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Liveness::Active => "active",
+            Liveness::Idle { .. } => "idle",
+            Liveness::Dormant { .. } => "dormant",
+        }
+    }
+}
+
+/// When an open work was last heard of: its begin, its calls (by the times its host recorded, for a work synced from
+/// another host), its own events (`begin`, `attach`, `prepare`, `unprepare`, `hold`, `resume`; not what mascc recorded
+/// about it: an expiry, a background probe, a sync), the last event of any session in its workspace, and the end
+/// (`--until`) of its last hold once it passed.
+pub fn last_heard(s: &SqliteStore, t: &TxnRow, now: i64) -> StoreResult<i64> {
+    let mut last = t.began_at.unwrap_or(0);
+    let ev: Option<i64> = s
+        .conn()
+        .prepare_cached("SELECT MAX(ts) FROM txn_event WHERE txn_id = ? AND kind IN ('begin', 'attach', 'prepare', 'unprepare', 'hold', 'resume')")?
+        .query_row([t.id], |r| r.get(0))?;
+    let call: Option<i64> = s
+        .conn()
+        .prepare_cached("SELECT MAX(MAX(COALESCE(ts_pre, 0), COALESCE(ts_post, 0))) FROM call WHERE txn_id = ?")?
+        .query_row([t.id], |r| r.get(0))?;
+    let seen: Option<i64> = s.conn().prepare_cached("SELECT MAX(last_seen_at) FROM session WHERE workspace_id = ?")?.query_row([&t.workspace.id], |r| r.get(0))?;
+    last = last.max(ev.unwrap_or(0)).max(call.unwrap_or(0)).max(seen.unwrap_or(0));
+    if let Some(u) = last_hold(s, t.id)?.and_then(|h| h.until).filter(|u| *u <= now) {
+        last = last.max(u);
+    }
+    Ok(last)
+}
+
+/// An open work's liveness at `now` for others' warnings, with `warn.idle_after` and `warn.dormant_after` (None: off).
+/// A work that is not open, or that its host holds, is active (its own rules apply: landed, dropped, paused); a
+/// prepared one is idle at most (it waits to land, so what it changes is about to be on the target).
+pub fn liveness(s: &SqliteStore, t: &TxnRow, now: i64, idle_after: Option<i64>, dormant_after: Option<i64>) -> StoreResult<Liveness> {
+    if t.status != "open" || (idle_after.is_none() && dormant_after.is_none()) || held(s, t.id, now)?.is_some() {
+        return Ok(Liveness::Active);
+    }
+    let since = last_heard(s, t, now)?;
+    let quiet = now - since;
+    if dormant_after.is_some_and(|d| quiet >= d) && prepared_state(s, t.id)?.is_none() {
+        return Ok(Liveness::Dormant { since });
+    }
+    if idle_after.is_some_and(|i| quiet >= i) || dormant_after.is_some_and(|d| quiet >= d) {
+        return Ok(Liveness::Idle { since });
+    }
+    Ok(Liveness::Active)
+}
