@@ -118,6 +118,9 @@ pub struct Signal {
     pub trigger: Trigger,
     /// Last write of the transaction when the signal fired: keys the "commit now" note, so it's given once per batch.
     pub last_write: i64,
+    /// subagent: the files it wrote in this workspace since the last boundary. Its finish is a checkpoint only while
+    /// one of them is uncommitted here, never for work it committed, or did in a workspace of its own.
+    pub paths: Vec<String>,
 }
 
 /// Is this hook event a natural break for the digest of warnings (spec/hooks.md "Warning delivery"): a shell call that
@@ -168,11 +171,25 @@ pub fn detect_signal(db: &SqliteStore, policy: &Policy, s: &SignalInput<'_>, age
     };
     let Some(txn_id) = txn else { return Ok(None) };
     let prev = last_boundary(db, txn_id)?;
+    let since = prev.as_ref().map_or(0, |p| p.0);
     let (writes, last): (i64, i64) = db.conn().query_row(
         "SELECT COUNT(*), COALESCE(MAX(a.id), 0) FROM access a JOIN call c ON c.id = a.call_id WHERE c.txn_id = ? AND a.mode = 'write' AND COALESCE(c.rev_post, c.rev_pre) > ?",
-        params![txn_id, prev.as_ref().map_or(0, |p| p.0)],
+        params![txn_id, since],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
+    // A finished subagent is a boundary of its own writes in this workspace, not of the parent's: the parent's
+    // workspace (where Claude Code sends SubagentStop from) is not where a subagent in a worktree of its own worked.
+    let mut paths = vec![];
+    if reason == "subagent" {
+        let mut q = db.conn().prepare(
+            "SELECT DISTINCT r.path FROM access a JOIN call c ON c.id = a.call_id JOIN resource r ON r.id = a.resource_id \
+             WHERE c.txn_id = ? AND c.session_id = ? AND a.mode = 'write' AND r.path != '' AND COALESCE(c.rev_post, c.rev_pre) > ? ORDER BY r.path",
+        )?;
+        paths = q.query_map(params![txn_id, session_id, since], |r| r.get::<_, String>(0))?.collect::<Result<_, _>>()?;
+        if paths.is_empty() {
+            return Ok(None);
+        }
+    }
     // Only a boundary when something happened since the last one: writes, or (for the lifecycle signals) a new HEAD.
     if reason == "green" && writes == 0 {
         return Ok(None);
@@ -199,6 +216,7 @@ pub fn detect_signal(db: &SqliteStore, policy: &Policy, s: &SignalInput<'_>, age
         session_id: session_id.to_string(),
         trigger,
         last_write: last,
+        paths,
     }))
 }
 
@@ -256,6 +274,10 @@ pub fn on_boundary(db: &SqliteStore, ctx: &RepoContext, policy: &Policy, sig: &S
         })
     };
     if !dirty.is_empty() && sig.reason != "commit" {
+        // A subagent none of whose changes are uncommitted here (it committed them, or undid them): no checkpoint.
+        if sig.reason == "subagent" && !sig.paths.iter().any(|p| mascc_stig_check::state::status_paths(&dirty).contains(p)) {
+            return Ok(done);
+        }
         // The harness commits and lands (automation.lander: harness): the agent is not asked to commit.
         if policy.automation.lander == "harness" && policy.automation.boundaries != "autonomous" {
             return Ok(done);

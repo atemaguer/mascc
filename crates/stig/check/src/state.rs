@@ -357,7 +357,7 @@ pub fn lander_of(policy: &Policy) -> Value {
 }
 
 /// The paths of a short status (`M a.py`, `?? b.py`, `R a -> b`).
-fn status_paths(s: &str) -> Vec<String> {
+pub fn status_paths(s: &str) -> Vec<String> {
     let mut out: Vec<String> = s
         .lines()
         .filter(|l| l.len() > 3)

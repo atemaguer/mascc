@@ -20,6 +20,7 @@ systems. This page lists what changes from one release to the next.
   goes on from that batch. An entry of a kind it doesn't know is skipped and counted (`unknown`). A store written by a
   newer schema is refused, as before ([spec/distributed.md](../spec/distributed.md#versions-built)).
 - **Works nobody comes back to stop warning others** (stig): an open work nothing was heard of for `warn.idle_after` (default 2 h) is idle: warnings about its changes come at a break, at most `[low]`, and say "idle for 5 hours"; arrival notes say it "is idle". After `warn.dormant_after` (default 24 h) no warning or arrival note names it until it is active again. `mascc status` lists such works under `Idle` (`--json` `leases[].idle`). Ages from two days read in days (`7 d ago`, not `179 h ago`). See [configuration](configuration.md) and [spec/store.md](../spec/store.md) §5.4.
+- **Checkpoint notes only for a subagent's own uncommitted changes** (stig): "Checkpoint: subagent … finished" comes only when the subagent changed files in the workspace where it finished and some of them are still uncommitted there. A subagent that worked and committed in a worktree of its own no longer asks the parent session to commit the parent's changes.
 
 ## 0.1.0 · 2026-12-15
 

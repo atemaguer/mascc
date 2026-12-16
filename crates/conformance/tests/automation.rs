@@ -257,6 +257,44 @@ fn boundaries_a_finished_subagent_with_writes_is_a_boundary_its_note_arrives_wit
     assert_eq!(stable(&json!([ev["reason"], ev["agent"]])), stable(&json!(["subagent", "Explore"])));
 }
 
+// A subagent that worked in a worktree of its own and committed there: its SubagentStop, whether Claude Code sends it
+// from the parent's workspace or from the subagent's, asks the parent to commit nothing, though the parent's workspace
+// has uncommitted changes of its own. A subagent that left its changes uncommitted in the parent's workspace: it does.
+#[test]
+fn boundaries_a_finished_subagent_is_a_checkpoint_only_for_its_uncommitted_changes_in_the_parents_workspace() {
+    let sb = sb_files();
+    let (a, b) = (sb.wt("a"), sb.wt("b"));
+    let s = ClaudeAgent::new(&sb, "s", &a);
+    s.edit("README.md", "# demo", "# demo, by the parent");
+    let sub = ClaudeAgent::new(&sb, "s", &b).agent_id("sub1");
+    sub.edit("src/app.py", "RATE = 3", "RATE = 4");
+    sub.commit("set the rate");
+    for cwd in [&a, &b] {
+        ClaudeAgent::new(&sb, "s", cwd).event("SubagentStop", json!({"agent_id": "sub1", "agent_type": "Explore"}));
+        assert_no_match(&s.read("README.md").pre.context, "Checkpoint: subagent");
+    }
+    // A subagent that wrote nothing at all, in the parent's workspace where only the parent's changes are uncommitted.
+    s.event("SubagentStop", json!({"agent_id": "sub2", "agent_type": "Plan"}));
+    assert_no_match(&s.read("README.md").pre.context, "Checkpoint: subagent");
+    assert!(notes(&sb, "checkpoint").iter().all(|n| !msg(n).contains("subagent")), "{:?}", notes(&sb, "checkpoint"));
+    assert!(events(&sb, "boundary").iter().all(|e| e["reason"] != "subagent"), "{:?}", events(&sb, "boundary"));
+
+    // A subagent in the parent's workspace whose change is still uncommitted there.
+    ClaudeAgent::new(&sb, "s", &a).agent_id("sub3").edit("src/app.py", "RATE = 3", "RATE = 5");
+    s.event("SubagentStop", json!({"agent_id": "sub3", "agent_type": "general-purpose"}));
+    assert_match(&s.read("README.md").pre.context, r"Checkpoint: subagent `general-purpose` finished\. This is a good point to commit");
+
+    // One that changed a file here and changed it back: nothing of its own to commit.
+    let sub4 = ClaudeAgent::new(&sb, "s", &a).agent_id("sub4");
+    sub4.write("notes.txt", "draft\n");
+    sub4.bash("rm notes.txt", || {
+        fs::remove_file(a.join("notes.txt")).unwrap();
+        String::new()
+    });
+    s.event("SubagentStop", json!({"agent_id": "sub4", "agent_type": "Scratch"}));
+    assert_no_match(&s.read("README.md").pre.context, "Checkpoint: subagent");
+}
+
 // TS: 'the note and the boundary event name the trigger: a long command shortened, a subagent by id, a task, a commit; log and status show it'
 #[test]
 fn boundaries_the_note_and_the_boundary_event_name_the_trigger_log_and_status_show_it() {
@@ -275,7 +313,7 @@ fn boundaries_the_note_and_the_boundary_event_name_the_trigger_log_and_status_sh
     let cmd_shown = cmd_shown.unwrap();
 
     // A subagent without agent_type: its id. A finished task: its subject.
-    s.edit("src/app.py", "RATE = 4", "RATE = 5");
+    ClaudeAgent::new(&sb, "s", &a).agent_id("sub7").edit("src/app.py", "RATE = 4", "RATE = 5");
     s.event("SubagentStop", json!({"agent_id": "sub7"}));
     assert_match(&s.read("README.md").pre.context, r"Checkpoint: subagent `sub7` finished\.");
     s.edit("src/app.py", "RATE = 5", "RATE = 6");
