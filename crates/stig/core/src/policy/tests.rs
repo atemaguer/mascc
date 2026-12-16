@@ -131,7 +131,7 @@ fn loading_and_layering() {
 
     let d = dirs(Some(json!({"version": 1, "warn": {"max_per_delivery": 7}})), None);
     let p = load_policy(Some(&d.root), &d.common).unwrap();
-    assert_eq!(p.warn, WarnPolicy { enabled: true, max_per_delivery: 7, relevance: "auto", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS) });
+    assert_eq!(p.warn, WarnPolicy { enabled: true, max_per_delivery: 7, relevance: "auto", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS), reads_fade_after_ms: Some(DEFAULT_READS_FADE_AFTER_MS) });
     assert_eq!(p.source.as_deref(), Some(d.root.join(".mascc/policy.json").to_str().unwrap()));
 
     let repo = json!({"version": 1, "target": "main", "warn": {"enabled": true, "relevance": "lines", "max_per_delivery": 3}, "default_action": "warn",
@@ -140,7 +140,7 @@ fn loading_and_layering() {
     let d = dirs(Some(repo), Some(local));
     let p = load_policy(Some(&d.root), &d.common).unwrap();
     assert_eq!(p.target.as_deref(), Some("develop"));
-    assert_eq!(p.warn, WarnPolicy { enabled: true, max_per_delivery: 10, relevance: "lines", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS) });
+    assert_eq!(p.warn, WarnPolicy { enabled: true, max_per_delivery: 10, relevance: "lines", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS), reads_fade_after_ms: Some(DEFAULT_READS_FADE_AFTER_MS) });
     assert_eq!(p.lease_ttl_ms, 7_200_000);
     assert_eq!(p.path_rules.len(), 2);
     assert_eq!(p.source, Some(format!("{} + {}", d.root.join(".mascc/policy.json").display(), local_policy_path(&d.common).display())));

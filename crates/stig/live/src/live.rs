@@ -1598,21 +1598,45 @@ pub fn select_with(db: &SqliteStore, policy: &Policy, session_id: &str, now: i64
     let mut size = utf16_len(HEADER);
     let max = usize::try_from(policy.warn.max_per_delivery).unwrap_or(0);
     let total = leveled.len();
+    // Several stale reads of what the work only read are one message (crate::txn consolidate): together they take one
+    // place, so that all of them come at once instead of a few per delivery.
+    let grouped = !mascc_stig_core::policy::tiers_off() && leveled.iter().filter(|(n, _, c)| groups_stale(&n.kind, c, &n.message)).count() >= STALE_GROUP_MIN;
+    // Once full, only the rest of a group already placed is taken.
+    let (mut messages, mut full, mut group_placed) = (0, false, false);
     for (n, level, class) in leveled {
-        if sel.take.len() >= max {
-            break;
+        let member = grouped && groups_stale(&n.kind, class, &n.message);
+        if !(member && group_placed) {
+            if full || messages >= max {
+                full = true;
+                continue;
+            }
+            let line = if member { STALE_GROUP_CHARS } else { utf16_len(&notice_line(&Notice::of(&n))) + 1 };
+            if size + line > MAX_CONTEXT_CHARS && messages > 0 {
+                full = true;
+                continue;
+            }
+            size += line;
+            messages += 1;
+            group_placed |= member;
         }
-        let line = utf16_len(&notice_line(&Notice::of(&n))) + 1;
-        if size + line > MAX_CONTEXT_CHARS && !sel.take.is_empty() {
-            break;
-        }
-        size += line;
         sel.take.push(n);
         sel.levels.push(level);
         sel.classes.push(class);
     }
     sel.rest = total - sel.take.len();
     Ok(Some(sel))
+}
+
+/// How many stale reads of what the work only read, at one delivery, are one message (spec/hooks.md "Warning
+/// delivery").
+pub const STALE_GROUP_MIN: usize = 3;
+/// What one message of grouped stale reads is counted as, in the delivery's size limit.
+const STALE_GROUP_CHARS: usize = 320;
+
+/// Is a queued warning a stale read of what the work only read (tier class `stale_read`: the work's code does not use
+/// what changed, and it does not stop its landing), one of those that are grouped when there are several?
+pub fn groups_stale(kind: &str, class: &str, message: &str) -> bool {
+    kind == "stale_read" && class == "stale_read" && !crate::tiers::rests_on_change(message)
 }
 
 /// The pending notices (`pending`, in id order) that only repeat what session `root` was already told: the same text

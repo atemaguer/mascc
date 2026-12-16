@@ -72,8 +72,14 @@ pub struct WarnPolicy {
     /// `warn.dormant_after`: another work nothing was heard of for this long is dormant: no warning or arrival note
     /// names it until it is active again (spec/store.md §5.4). None (`"off"`): never. Default 24 hours.
     pub dormant_after_ms: Option<i64>,
+    /// `warn.reads_fade_after`: a stale read of a file the work only read, whose newest read by the work came this long
+    /// before the change was queued, is moot (`moot: faded read`): never delivered (spec/policy.md "Moot"). None
+    /// (`"off"`): reads never fade. Default 2 hours.
+    pub reads_fade_after_ms: Option<i64>,
 }
 
+/// The default of `warn.reads_fade_after`: 2 hours.
+pub const DEFAULT_READS_FADE_AFTER_MS: i64 = 2 * 3_600_000;
 /// The default of `warn.idle_after`: 2 hours.
 pub const DEFAULT_IDLE_AFTER_MS: i64 = 2 * 3_600_000;
 /// The default of `warn.dormant_after`: 24 hours.
@@ -646,7 +652,7 @@ pub struct EffectiveRule {
 pub fn default_policy() -> Policy {
     Policy {
         target: None,
-        warn: WarnPolicy { enabled: true, max_per_delivery: 5, relevance: "auto", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS) },
+        warn: WarnPolicy { enabled: true, max_per_delivery: 5, relevance: "auto", uncommitted: true, other_users: "all", commands: "auto", idle_after_ms: Some(DEFAULT_IDLE_AFTER_MS), dormant_after_ms: Some(DEFAULT_DORMANT_AFTER_MS), reads_fade_after_ms: Some(DEFAULT_READS_FADE_AFTER_MS) },
         signals: SignalsPolicy { delivery: vec![], tier: vec![], budget: DEFAULT_BUDGET, subscriptions: vec![], profile_delivery: vec![], sync_digest: false, arrival: true, events: "all", observers: vec![] },
         default_action: "warn",
         lease_ttl_ms: 30 * 60_000,
@@ -714,7 +720,7 @@ impl Policy {
         o.insert("version".into(), json!(1));
         o.insert(
             "warn".into(),
-            json!({"enabled": self.warn.enabled, "max_per_delivery": self.warn.max_per_delivery, "relevance": self.warn.relevance, "uncommitted": self.warn.uncommitted, "other_users": self.warn.other_users, "commands": self.warn.commands, "idle_after_ms": self.warn.idle_after_ms, "dormant_after_ms": self.warn.dormant_after_ms}),
+            json!({"enabled": self.warn.enabled, "max_per_delivery": self.warn.max_per_delivery, "relevance": self.warn.relevance, "uncommitted": self.warn.uncommitted, "other_users": self.warn.other_users, "commands": self.warn.commands, "idle_after_ms": self.warn.idle_after_ms, "dormant_after_ms": self.warn.dormant_after_ms, "reads_fade_after_ms": self.warn.reads_fade_after_ms}),
         );
         o.insert(
             "signals".into(),
@@ -914,6 +920,7 @@ pub struct PolicyLayer {
     pub warn_commands: Option<&'static str>,
     pub warn_idle_after_ms: Option<Option<i64>>,
     pub warn_dormant_after_ms: Option<Option<i64>>,
+    pub warn_reads_fade_after_ms: Option<Option<i64>>,
     pub warn_max_per_delivery: Option<i64>,
     pub signals_delivery: Vec<(&'static str, &'static str)>,
     pub signals_tier: Vec<(&'static str, &'static str)>,
@@ -1214,7 +1221,7 @@ pub fn validate_policy(raw: &Value, file: &str) -> Result<PolicyLayer, PolicyErr
         }
     }
     if let Some(v) = top.get("warn") {
-        let n = c.obj(v, "warn", &["enabled", "max_per_delivery", "relevance", "uncommitted", "other_users", "commands", "idle_after", "dormant_after"])?;
+        let n = c.obj(v, "warn", &["enabled", "max_per_delivery", "relevance", "uncommitted", "other_users", "commands", "idle_after", "dormant_after", "reads_fade_after"])?;
         let off_or = |x: &Value, at: &str| -> Result<Option<i64>, PolicyError> {
             match x {
                 Value::String(t) if t.trim() == "off" => Ok(None),
@@ -1226,6 +1233,9 @@ pub fn validate_policy(raw: &Value, file: &str) -> Result<PolicyLayer, PolicyErr
         }
         if let Some(x) = n.get("dormant_after") {
             layer.warn_dormant_after_ms = Some(off_or(x, "warn.dormant_after")?);
+        }
+        if let Some(x) = n.get("reads_fade_after") {
+            layer.warn_reads_fade_after_ms = Some(off_or(x, "warn.reads_fade_after")?);
         }
         if let Some(x) = n.get("commands") {
             layer.warn_commands = Some(c.one_of(x, "warn.commands", &["auto", "on", "off"])?);
@@ -1872,6 +1882,9 @@ fn apply_layer(policy: &mut Policy, layer: PolicyLayer) {
     }
     if let Some(v) = layer.warn_dormant_after_ms {
         policy.warn.dormant_after_ms = v;
+    }
+    if let Some(v) = layer.warn_reads_fade_after_ms {
+        policy.warn.reads_fade_after_ms = v;
     }
     if let Some(v) = layer.lease_abandon_attached_ms {
         policy.lease_abandon_attached_ms = v;
