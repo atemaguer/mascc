@@ -37,7 +37,7 @@ MASCC_HOOK=1 '/…/mascc' hook --agent codex         # Codex
 | `SessionStart` | yes | yes | Records the session; adopts an unknown workspace; may steer the session into its own workspace or enter shared mode; tells it about an automatic landing that was rejected. |
 | `SessionEnd` | yes | yes | Ends the session; closes its pending calls (and its subagents'); lands committed work (`automation.landing: on-done`); removes clean workspaces made for its subagents. |
 | `SubagentStart` | yes | yes | Records the subagent session; adopts its workspace. |
-| `SubagentStop` | yes | yes | Ends the subagent session; boundary signal; on-done landing of its workspace. |
+| `SubagentStop` | yes | yes | Ends the subagent session; boundary signal, only when the subagent wrote files in the event's workspace since its last boundary and one of them is still uncommitted there (never for work it committed, or did in a workspace of its own); on-done landing of its workspace. |
 | `Stop` | yes | yes | End of a turn: boundary signal; closes pending calls; on-done landing. |
 | `TaskCompleted` | yes | no | Boundary signal (agent teams). |
 | `UserPromptSubmit` | yes | yes | New turn: closes pending calls; delivers queued warnings at `interrupt` (not the digest, not the idle notice), as `additionalContext`. |
