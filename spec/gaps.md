@@ -145,7 +145,6 @@ Contract: every delivery checks, as the SDK does.
   step delivers): another host keeps them undelivered. Contract: every delivery is in its host's log.
 - **A delivered warning's sizes (`detail_json.delivered`) are not logged**, and a warning is matched on another host
   by its session, kind, path and the two works (the first undelivered match). Contract: the same, with sizes.
-- **SDK observations** replicate through the hook log. An SDK `read` of another work's uncommitted version still records its dirty-read dependency locally only.
 - **Hook events outside a workspace are not logged** (an event `MASCC_REPO` names no workspace for; such events record
   little: a session's lifecycle). Contract: logged, applied as the session's.
 - **A command on another host's work changes nothing and says nothing** (`abort --txn` of a work of another host):

@@ -284,3 +284,43 @@ fn typed_state_preserves_an_older_revision_and_future_fields() {
     assert_eq!(s.landing.extra["futureDetail"], true);
     assert_eq!(s.extra["futureField"], "preserved");
 }
+
+/// An attached work's observations name its own files (scope `repo`, its workspace), as its hook events do: an
+/// `external` access never leaves its host (spec/distributed.md §7), so another host would learn nothing of the work.
+#[test]
+fn an_attached_work_s_observations_are_logged_as_its_files() {
+    use mascc_stig_check::attached::{attach, AttachArgs};
+    use mascc_stig_hooks::log::export;
+    use mascc_stig_store::{SqliteStore, StoreOptions};
+    let r = Repo::new(&[("src/x.txt", "one\ntwo\n")], &[]);
+    let dir = r.base.join("attempt");
+    write(&dir, "src/x.txt", "one\ntwo\n");
+    let base = common::git(&r.main, &["rev-parse", "main"]);
+    // Opened before the attach (a host's long-lived server): its context has never heard of the directory.
+    let m = open(&r.main, OpenOptions::default()).unwrap();
+    let ctx = r.ctx();
+    let db = SqliteStore::open(&ctx.db_path, StoreOptions::default()).unwrap();
+    let args = AttachArgs {
+        dir: Some(&dir), no_dir: false, start: None, base: Some(&base), task: "t/x", target: None, agent: Some("alice"), title: None,
+        for_whom: None, max_per_delivery: None, interruptions_per_hour: None, lease_ttl_ms: 60_000, now: mascc_stig_core::clock::now_ms(), content: None,
+    };
+    let ws = attach(&db, &ctx, &args).unwrap().workspace;
+    let t = m.begin(BeginOptions::new(ws.id.as_str()).agent("alice").task("t/x")).unwrap();
+    t.observe(ReadObservation { content: Some("one\ntwo\n".into()), ..ReadObservation::new("src/x.txt") }).unwrap();
+    write(&dir, "src/x.txt", "one\nTWO\n");
+    t.observe(WriteObservation { before: Some("one\ntwo\n".into()), after: Some("one\nTWO\n".into()), ..WriteObservation::new("src/x.txt") }).unwrap();
+    let (batch, _) = export(&ctx, &db, None, 0, "full").unwrap();
+    let accesses: Vec<Value> = batch
+        .lines()
+        .skip(1)
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .filter(|e| e["kind"] == "hook")
+        .flat_map(|e| e["body"]["capture"]["accesses"].as_array().cloned().unwrap_or_default())
+        .collect();
+    let modes: Vec<&str> = accesses.iter().map(|a| a["mode"].as_str().unwrap()).collect();
+    assert_eq!(modes, ["read", "write"], "{batch}");
+    for a in &accesses {
+        assert_eq!((a["resource"]["scope"].as_str(), a["resource"]["path"].as_str()), (Some("repo"), Some("src/x.txt")), "{batch}");
+        assert_eq!(a["workspaceId"].as_str(), Some(ws.id.as_str()), "{batch}");
+    }
+}

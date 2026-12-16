@@ -101,3 +101,52 @@ def test_a_warning_about_another_hosts_work_names_its_host_and_global_id(env: Pa
         assert e.to_json()["who"]["host"] == "ha"
         text = m.format(ws)
         assert e.who.work not in text, text
+
+
+def test_an_agent_that_reports_only_through_observe_is_warned_about_on_the_other_host(env: Path, bin: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Work reported through the SDK alone (``begin`` and ``observe``, no hook) is in its host's log and syncs, as hook
+    events do (spec/distributed.md §3 "The log format", spec/sdk.md): each host's agent, still at work (its SDK open), is
+    warned about the other's after ``mascc sync --once``, both ways."""
+    sb = Sandbox(env, bin, files={"src/x.txt": X, "README.md": "# demo\n"}, setup=False)
+    remote = sb.base / "remote.git"
+    git(sb.base, "clone", "-q", "--bare", str(sb.main), str(remote))
+    base = git(remote, "rev-parse", "main")
+    ha, hb = Host(sb, remote, "ha"), Host(sb, remote, "hb")
+    da, wa = ha.attach(base, "t/alice-x", "alice")
+    db, wb = hb.attach(base, "t/bob-x", "bob")
+
+    def on(h: Host) -> None:
+        for k, v in h.env().items():
+            monkeypatch.setenv(k, v)
+
+    def edit(m: mascc.Mascc, d: Path, ws: str, who: str) -> mascc.Transaction:
+        """The agent reads x and rewrites its line 12, told to mascc only through observe()."""
+        t = m.begin(ws, agent=who, task=f"t/{who}-x", session=f"s-{who}")
+        t.observe(mascc.ReadObservation("src/x.txt", content=X))
+        new = X.replace("line 12 of x\n", f"{who} rewrote line 12\n")
+        sb.write(d, "src/x.txt", new)
+        t.observe(mascc.WriteObservation("src/x.txt", before=X, after=new))
+        return t
+
+    def told(m: mascc.Mascc, t: mascc.Transaction, h: Host, other: str, other_host: str) -> None:
+        got = t.invalidations(digest=True)
+        w = next((w for w in got if w.path == "src/x.txt"), None)
+        assert w is not None and w.envelope is not None, f"{t.agent} on {h.name} is told about {other}'s work: {list(got)}"
+        assert w.envelope.who.agent == other and w.envelope.who.host == other_host, w.envelope
+        assert w.envelope.who.work is not None and w.envelope.who.work.startswith(f"{other_host}:"), w.envelope
+        assert w.envelope.who.work not in m.format(got)
+
+    # Both agents stay at work (an SDK closed ends its sessions' leases, and an expired work's undelivered warnings are
+    # withdrawn, on one machine as on two).
+    on(hb)
+    with mascc.open(hb.repo) as mb:
+        bob = edit(mb, db, wb, "bob")
+        on(ha)
+        with mascc.open(ha.repo) as ma:
+            alice = edit(ma, da, wa, "alice")
+            # ha pushes alice's log; hb applies it and pushes bob's; ha applies bob's.
+            ha.mascc("sync", "--once")
+            hb.mascc("sync", "--once")
+            ha.mascc("sync", "--once")
+            told(mb, bob, hb, "alice", "ha")
+            told(ma, alice, ha, "bob", "hb")
