@@ -296,7 +296,17 @@ type GroupKey = (String, String);
 fn consolidate(list: &[Warning]) -> Vec<Group<'_>> {
     let mut keyed: Vec<(Option<GroupKey>, Vec<&Warning>)> = Vec::new();
     let off = mascc_stig_core::policy::tiers_off();
+    // Stale reads of what the work only read, whoever changed the files: one message when there are several.
+    let stale: Vec<&Warning> = if off { vec![] } else { list.iter().filter(|w| crate::live::groups_stale(&w.kind, &w.tier, &w.text)).collect() };
+    let stale = if stale.len() >= crate::live::STALE_GROUP_MIN { stale } else { vec![] };
+    let mut stale_placed = false;
     for w in list {
+        if stale.iter().any(|s| std::ptr::eq(*s, w)) {
+            if !std::mem::replace(&mut stale_placed, true) {
+                keyed.push((Some((String::new(), STALE_GROUP.into())), stale.clone()));
+            }
+            continue;
+        }
         let key = (!w.tier.is_empty() && !off).then(|| who_of(w).map(|who| (who, w.tier.clone()))).flatten();
         match keyed.iter_mut().find(|(k, _)| key.is_some() && *k == key) {
             Some((_, ws)) => ws.push(w),
@@ -309,6 +319,10 @@ fn consolidate(list: &[Warning]) -> Vec<Group<'_>> {
             out.extend(ws.into_iter().map(Group::One));
             continue;
         };
+        if class == STALE_GROUP {
+            out.push(stale_group(&ws));
+            continue;
+        }
         let plain = ws.iter().any(|w| w.plain);
         let severity = if plain { "" } else { ws.iter().map(|w| w.severity.as_str()).max_by_key(|s| crate::live::sev_rank(s)).unwrap_or("low") };
         let kind = ws.iter().all(|w| w.kind == ws[0].kind && !plain).then_some(ws[0].kind.as_str());
@@ -345,6 +359,51 @@ fn consolidate(list: &[Warning]) -> Vec<Group<'_>> {
         out.push(Group::Many { severity, kind, message, head, extra });
     }
     out
+}
+
+/// The group key's class of the stale reads grouped across works.
+const STALE_GROUP: &str = "stale_read:all";
+/// How many files a message of grouped stale reads names.
+const STALE_GROUP_NAMED: usize = 3;
+
+/// Several stale reads of what the work only read, as one message: how many files, the first few, who changed them,
+/// and where each one is (spec/hooks.md "Warning delivery"):
+/// `12 files you only read changed since you read them, in docs/: a.md, b.md, c.md and 9 more (bob (workspace wt-b, branch b)). None of them changed a signature or a name your code uses.`
+fn stale_group<'w>(ws: &[&'w Warning]) -> Group<'w> {
+    // An attached work's agent reads no severity and no finding id (crate::plain).
+    let plain = ws.iter().any(|w| w.plain);
+    let severity = if plain { "" } else { ws.iter().map(|w| w.severity.as_str()).max_by_key(|s| crate::live::sev_rank(s)).unwrap_or("low") };
+    let mut paths: Vec<&str> = Vec::new();
+    for p in ws.iter().filter_map(|w| w.path.as_deref()) {
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
+    let mut who: Vec<String> = Vec::new();
+    for w in ws {
+        if let Some(x) = who_of(w) {
+            if !who.contains(&x) {
+                who.push(x);
+            }
+        }
+    }
+    let dir = common_dir(&paths);
+    let named: Vec<&str> = paths.iter().take(STALE_GROUP_NAMED).map(|p| dir.as_deref().and_then(|d| p.strip_prefix(d)).unwrap_or(p)).collect();
+    let more = paths.len().saturating_sub(named.len());
+    let files = if paths.len() == 1 { "1 file".to_string() } else { format!("{} files", paths.len()) };
+    let by = match who.len() {
+        0 => String::new(),
+        1 => format!(" ({})", who[0]),
+        n => format!(" ({} and {} other {})", who[0], n - 1, if n == 2 { "work" } else { "works" }),
+    };
+    let message = format!(
+        "{files} you only read changed since you read them{}: {}{}{by}. None of them changed a signature or a name your code uses.",
+        dir.map(|d| format!(", in {d}")).unwrap_or_default(),
+        named.join(", "),
+        if more > 0 { format!(" and {more} more") } else { String::new() },
+    );
+    let extra = vec!["  Do: read a file again before you rely on it. Details: `mascc check --live`.".to_string()];
+    Group::Many { severity, kind: (!plain).then_some("stale_read"), message, head: vec![], extra }
 }
 
 /// An observation the SDK records (src/api.ts Observation).

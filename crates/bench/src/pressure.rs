@@ -652,9 +652,12 @@ impl Store {
         let rws = n.txn.and_then(|t| self.txns.get(&t)).and_then(|t| t.workspace.clone());
         let same_checkout = src.is_some_and(|s| s.workspace.is_some() && s.workspace == rws);
         let reread = n.path.as_deref().is_some_and(|p| self.accs(&session, p).iter().any(|a| !a.write && a.ts > n.created && a.ts < at));
+        // The reader's newest access of the file before the warning was queued, long before it (warn.reads_fade_after).
+        let last = n.path.as_deref().and_then(|p| self.accs(&session, p).iter().filter(|a| a.ts <= n.created).map(|a| a.ts).max());
+        let faded = last.is_some_and(|t| n.created - t > mascc_stig_core::policy::DEFAULT_READS_FADE_AFTER_MS);
         mascc_stig_live::tiers::Facts { lands: self.ix.lands.contains(&session) || self.ix.lands.is_empty(), shared_told: told, source_status, same_checkout, reread,
             // A replay has the store, not the works' files: it can't tell a copy equal to the target.
-            no_change: false, liveness: None }
+            no_change: false, liveness: None, faded }
     }
 }
 

@@ -48,6 +48,9 @@ pub struct Facts {
     /// The source work's liveness (spec/store.md §5.4), when it is open: idle or dormant when nothing was heard of it
     /// for `warn.idle_after` or `warn.dormant_after`. None: not known (a replay), or no source work.
     pub liveness: Option<Liveness>,
+    /// A stale read whose reader's newest access of the file came more than `warn.reads_fade_after` before the warning
+    /// was queued: the read is old news for the reader (spec/policy.md "Moot").
+    pub faded: bool,
 }
 
 /// The tier of one queued warning: its class and, when moot, why.
@@ -267,11 +270,23 @@ pub fn moot_of(n: &NotificationRow, class: &str, f: &Facts) -> Option<&'static s
     if f.no_change {
         return Some("no change");
     }
+    // What the work only read, read long before the change came: old news. A stale read its code depends on (`uses`)
+    // or that would stop its landing (`cannot_land`) is in another class, and stays.
+    if f.faded && (class == "stale_read" || (class == "idle" && own_class(n, f) == "stale_read")) && !rests_on_change(&n.message) {
+        return Some("faded read");
+    }
     let landed = n.dedupe_key.starts_with("landed:");
     if class == "stale_read" && f.reread && (f.same_checkout || status == Some("committed") || landed) {
         return Some("reread");
     }
     None
+}
+
+/// Does a stale read's text say the work's change uses what changed (the landing check's: `your change uses f, whose
+/// body changed`; `your change refers to <name> …, which main removed or renamed`), though its class is `stale_read`?
+/// Such a one is never faded nor grouped (spec/policy.md "Moot").
+pub fn rests_on_change(message: &str) -> bool {
+    message.contains("your change uses ") || (message.contains("your change refers to ") && !message.contains("your change refers to no name"))
 }
 
 /// The tier of a queued warning, its facts read from the store.
@@ -347,8 +362,29 @@ pub fn facts(db: &SqliteStore, policy: &Policy, n: &NotificationRow) -> StoreRes
                 params![path, root, n.created_at],
             )?
             .is_some();
+        f.faded = faded(db, policy, n, path, &root)?;
     }
     Ok(f)
+}
+
+/// Did the reader's newest access of `path` (its work's, else its top-level session's) come more than
+/// `warn.reads_fade_after` before the warning was queued? False when it can't be told.
+fn faded(db: &SqliteStore, policy: &Policy, n: &NotificationRow, path: &str, root: &str) -> StoreResult<bool> {
+    let Some(fade) = policy.warn.reads_fade_after_ms else { return Ok(false) };
+    let last: Option<i64> = match n.recipient_txn {
+        Some(t) => db.one(
+            "SELECT MAX(COALESCE(c.ts_post, c.ts_pre)) FROM access a JOIN resource r ON r.id = a.resource_id JOIN call c ON c.id = a.call_id
+             WHERE r.kind = 'file' AND r.path = ? AND c.txn_id = ?",
+            params![path, t],
+        )?,
+        None => db.one(
+            "SELECT MAX(COALESCE(c.ts_post, c.ts_pre)) FROM access a JOIN resource r ON r.id = a.resource_id JOIN call c ON c.id = a.call_id
+             LEFT JOIN session s ON s.id = c.session_id WHERE r.kind = 'file' AND r.path = ? AND COALESCE(s.parent_id, c.session_id) = ?",
+            params![path, root],
+        )?,
+    }
+    .flatten();
+    Ok(last.is_some_and(|t| n.created_at.saturating_sub(t) > fade))
 }
 
 /// Is the warning about the source work's change to its file, as live warnings judge it from recorded writes?
@@ -453,6 +489,20 @@ mod tests {
         let equal = Facts { source_status: Some("open".into()), no_change: true, ..Facts::default() };
         assert_eq!(moot_of(&ww, "ww", &equal), Some("no change"), "their copy is the integration branch's");
         assert_eq!(moot_of(&stale, "stale_read", &equal), Some("no change"));
+    }
+
+    #[test]
+    fn a_faded_read_is_moot_unless_the_work_depends_on_it() {
+        let faded = Facts { source_status: Some("open".into()), faded: true, ..Facts::default() };
+        let stale = note("stale_read", "docs/a.md: bob changed line 7 in their uncommitted work. You read lines 1–7 of it.", json!({}), "live:1");
+        assert_eq!(moot_of(&stale, "stale_read", &faded), Some("faded read"));
+        assert_eq!(moot_of(&stale, "uses", &faded), None, "its code uses what changed");
+        assert_eq!(moot_of(&stale, "cannot_land", &faded), None, "it stops the landing");
+        let body = note("stale_read", "a.py: main changed L4 since your snapshot — your change uses f, whose body changed", json!({}), "check:1");
+        assert_eq!(moot_of(&body, "stale_read", &faded), None);
+        let none = note("stale_read", "a.md: main changed L7 — Nothing needs to change: your change refers to no name that main removed", json!({}), "check:1");
+        assert_eq!(moot_of(&none, "stale_read", &faded), Some("faded read"));
+        assert_eq!(moot_of(&stale, "stale_read", &Facts { faded: false, ..faded.clone() }), None);
     }
 
     #[test]
